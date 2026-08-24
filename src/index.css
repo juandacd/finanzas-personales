@@ -4,6 +4,8 @@
 
 :root {
   color-scheme: light;
+  /* Acento del sistema para selección y foco de teclado (verde de marca). */
+  accent-color: #16a34a;
 }
 
 html,
@@ -12,10 +14,58 @@ body,
   height: 100%;
 }
 
+html {
+  /* Desplazamiento suave, como en las apps nativas. HIG · Motion. */
+  scroll-behavior: smooth;
+  /* Respeta el área segura del dispositivo (notch, indicador de inicio). */
+  -webkit-tap-highlight-color: transparent;
+}
+
 body {
   margin: 0;
-  font-family: system-ui, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial,
-    sans-serif;
+  /* Pila tipográfica del sistema (SF Pro en Apple). HIG · Typography. */
+  font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'SF Pro Display',
+    system-ui, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+  /* Lienzo gris tenue estilo iOS con tarjetas blancas encima. */
+  background-color: #f2f2f7;
+  color: #1c1c1e;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
+  text-rendering: optimizeLegibility;
+  font-feature-settings: 'kern', 'liga', 'calt';
+}
+
+@layer base {
+  /*
+   * Jerarquía tipográfica al estilo de los text styles de Apple: los títulos
+   * grandes usan un tracking ligeramente más ajustado (como SF Pro Display) y
+   * peso semibold/bold, evitando pesos finos poco legibles. HIG · Typography.
+   */
+  h1 {
+    letter-spacing: -0.021em;
+  }
+  h2,
+  h3 {
+    letter-spacing: -0.015em;
+  }
+
+  /*
+   * Foco de teclado visible y accesible en todos los controles interactivos
+   * (anillo de marca). HIG · Accessibility (foco perceptible).
+   */
+  a:focus-visible,
+  button:focus-visible,
+  input:focus-visible,
+  select:focus-visible,
+  textarea:focus-visible,
+  [tabindex]:focus-visible {
+    outline: 2px solid #16a34a;
+    outline-offset: 2px;
+    border-radius: 0.5rem;
+  }
+
+  /* Selección de texto coherente con el color de marca. */
+  ::selection {
+    background-color: rgb(22 163 74 / 0.18);
+  }
 }
