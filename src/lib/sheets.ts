@@ -131,6 +131,22 @@ const HOJAS: Record<HojaNombre, HojaDef> = {
       s('notas'),
     ],
   },
+  Inversiones: {
+    columnas: [
+      s('id'),
+      s('nombre'),
+      s('tipo'),
+      n('monto_invertido'),
+      n('monto_retornado'),
+      s('fecha'),
+      s('estado'),
+      s('tipo_registro'),
+      s('bolsillo_id'),
+      s('cuenta_id'),
+      s('movimiento_id'),
+      s('notas'),
+    ],
+  },
   Config: {
     columnas: [s('clave'), s('valor')],
   },

@@ -8,6 +8,7 @@ import {
   IconEstadisticas,
   IconMetas,
   IconPrestamos,
+  IconInversiones,
   IconConfiguracion,
 } from './icons'
 
@@ -32,5 +33,6 @@ export const navItems: NavItem[] = [
   { to: '/estadisticas', label: 'Estadísticas', corto: 'Stats', icon: IconEstadisticas },
   { to: '/metas', label: 'Metas', corto: 'Metas', icon: IconMetas },
   { to: '/prestamos', label: 'Préstamos', corto: 'Prést.', icon: IconPrestamos },
+  { to: '/inversiones', label: 'Inversiones', corto: 'Inv.', icon: IconInversiones },
   { to: '/configuracion', label: 'Configuración', corto: 'Ajustes', icon: IconConfiguracion },
 ]

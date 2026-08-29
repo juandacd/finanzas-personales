@@ -41,6 +41,18 @@ const ESTILOS: Record<TipoMovimiento, EstiloTipo> = {
     color: 'text-teal-600',
     signo: 1,
   },
+  inversion_realizada: {
+    etiqueta: 'Inversión realizada',
+    icono: '↗',
+    color: 'text-orange-600',
+    signo: -1,
+  },
+  inversion_retorno: {
+    etiqueta: 'Retorno de inversión',
+    icono: '↙',
+    color: 'text-teal-600',
+    signo: 1,
+  },
 }
 
 export default function Movimientos() {

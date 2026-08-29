@@ -23,6 +23,7 @@ import type {
   MetaRow,
   MovimientoRow,
   PrestamoRow,
+  InversionRow,
 } from '@/types/sheets'
 
 /** Mapa id → saldo. */
@@ -77,6 +78,16 @@ function aplicarMovimiento(
       break
     case 'prestamo_devuelto':
       // Regresa la plata prestada: suma bolsillo y cuenta.
+      aplicar(bolsillos, m.bolsillo_id, monto)
+      aplicar(cuentas, m.cuenta_id, monto)
+      break
+    case 'inversion_realizada':
+      // Sale plata (se invierte): resta bolsillo y cuenta.
+      aplicar(bolsillos, m.bolsillo_id, -monto)
+      aplicar(cuentas, m.cuenta_id, -monto)
+      break
+    case 'inversion_retorno':
+      // Regresa plata de una inversión: suma bolsillo y cuenta.
       aplicar(bolsillos, m.bolsillo_id, monto)
       aplicar(cuentas, m.cuenta_id, monto)
       break
@@ -849,6 +860,10 @@ function deltaTotalCuentas(m: MovimientoRow): number {
       return m.cuenta_id ? -monto : 0
     case 'prestamo_devuelto':
       return m.cuenta_id ? monto : 0
+    case 'inversion_realizada':
+      return m.cuenta_id ? -monto : 0
+    case 'inversion_retorno':
+      return m.cuenta_id ? monto : 0
     // Las transferencias entre cuentas no cambian el total; las de bolsillo tampoco.
     default:
       return 0
@@ -898,6 +913,10 @@ function deltaBolsillo(m: MovimientoRow, id: string): number {
     case 'prestamo_otorgado':
       return m.bolsillo_id === id ? -monto : 0
     case 'prestamo_devuelto':
+      return m.bolsillo_id === id ? monto : 0
+    case 'inversion_realizada':
+      return m.bolsillo_id === id ? -monto : 0
+    case 'inversion_retorno':
       return m.bolsillo_id === id ? monto : 0
     default:
       return 0
@@ -1121,4 +1140,37 @@ export function totalPorCobrar(prestamos: PrestamoRow[]): number {
     const pagado = Number(p.monto_pagado) || 0
     return pagado >= monto && monto > 0 ? acc : acc + montoPendiente(p)
   }, 0)
+}
+
+// ---------------------------------------------------------------------------
+// Inversiones
+// ---------------------------------------------------------------------------
+
+/** Resultado neto de una inversión (retornado − invertido). */
+export function resultadoInversion(inv: InversionRow): number {
+  return (Number(inv.monto_retornado) || 0) - (Number(inv.monto_invertido) || 0)
+}
+
+/** Total invertido en inversiones ACTIVAS. */
+export function totalInvertido(inversiones: InversionRow[]): number {
+  return inversiones
+    .filter((inv) => inv.estado === 'activa')
+    .reduce((acc, inv) => acc + (Number(inv.monto_invertido) || 0), 0)
+}
+
+/** Total retornado de TODAS las inversiones. */
+export function totalRetornado(inversiones: InversionRow[]): number {
+  return inversiones.reduce(
+    (acc, inv) => acc + (Number(inv.monto_retornado) || 0),
+    0,
+  )
+}
+
+/** Resultado neto global: total retornado − total invertido (todas). */
+export function resultadoNeto(inversiones: InversionRow[]): number {
+  const totalInvertidoAll = inversiones.reduce(
+    (acc, inv) => acc + (Number(inv.monto_invertido) || 0),
+    0,
+  )
+  return totalRetornado(inversiones) - totalInvertidoAll
 }

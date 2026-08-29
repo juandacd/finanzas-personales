@@ -22,6 +22,8 @@ export type TipoMovimiento =
   | 'ajuste'
   | 'prestamo_otorgado'
   | 'prestamo_devuelto'
+  | 'inversion_realizada'
+  | 'inversion_retorno'
 
 /** Tipo de categoría. */
 export type TipoCategoria = 'ingreso' | 'egreso'
@@ -148,6 +150,45 @@ export interface PrestamoRow {
   notas: string
 }
 
+/** Tipo de inversión. */
+export type TipoInversion =
+  | 'accion'
+  | 'trading'
+  | 'cripto'
+  | 'fondo'
+  | 'abono_capital'
+  | 'publicidad'
+  | 'negocio'
+  | 'otro'
+
+/** Estado de una inversión. */
+export type EstadoInversion = 'activa' | 'cerrada'
+
+/**
+ * Tipo de registro de una inversión:
+ * - `en_app`: creada con la app; descontó saldo (hay un movimiento asociado).
+ * - `inicial`: existía antes de usar la app; NO descontó saldo.
+ */
+export type TipoRegistroInversion = 'en_app' | 'inicial'
+
+/** Hoja "Inversiones". */
+export interface InversionRow {
+  id: string
+  nombre: string
+  tipo: TipoInversion
+  monto_invertido: number
+  monto_retornado: number
+  /** Fecha de la inversión (ISO 8601 yyyy-mm-dd). */
+  fecha: string
+  estado: EstadoInversion
+  tipo_registro: TipoRegistroInversion
+  bolsillo_id: string
+  cuenta_id: string
+  /** Id del movimiento de la inversión inicial (solo si tipo_registro = en_app). */
+  movimiento_id: string
+  notas: string
+}
+
 /** Hoja "Config" (pares clave/valor). */
 export interface ConfigRow {
   clave: string
@@ -166,6 +207,7 @@ export interface RowPorHoja {
   GastosFijos: GastoFijoRow
   Metas: MetaRow
   Prestamos: PrestamoRow
+  Inversiones: InversionRow
   Config: ConfigRow
 }
 

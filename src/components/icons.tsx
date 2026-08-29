@@ -91,6 +91,16 @@ export function IconPrestamos(props: IconProps) {
   )
 }
 
+export function IconInversiones(props: IconProps) {
+  return (
+    <svg {...base} {...props} aria-hidden="true">
+      <path d="M3 3v18h18" />
+      <path d="M7 16l4-4 3 3 7-7" />
+      <path d="M17 8h3v3" />
+    </svg>
+  )
+}
+
 export function IconEstadisticas(props: IconProps) {
   return (
     <svg {...base} {...props} aria-hidden="true">
