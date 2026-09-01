@@ -13,18 +13,18 @@ import { lazy, Suspense } from 'react'
 
 // Carga diferida: recharts es pesado, así que va en su propio chunk.
 const Estadisticas = lazy(() => import('./pages/Estadisticas'))
+const Inversiones = lazy(() => import('./pages/Inversiones'))
 
 function CargandoPagina() {
   return (
-    <div className="flex items-center gap-3 py-10 text-sm text-slate-500">
-      <span className="h-5 w-5 animate-spin rounded-full border-2 border-slate-300 border-t-brand-500" />
+    <div className="flex items-center gap-3 py-10 text-sm text-slate-500 dark:text-slate-400">
+      <span className="h-5 w-5 animate-spin rounded-full border-2 border-slate-300 dark:border-slate-600 border-t-brand-500" />
       Cargando…
     </div>
   )
 }
 import Metas from './pages/Metas'
 import Prestamos from './pages/Prestamos'
-import Inversiones from './pages/Inversiones'
 import Configuracion from './pages/Configuracion'
 import Diagnostico from './pages/Diagnostico'
 import NoEncontrado from './pages/NoEncontrado'
@@ -53,7 +53,14 @@ export const router = createBrowserRouter([
       },
       { path: 'metas', element: <Metas /> },
       { path: 'prestamos', element: <Prestamos /> },
-      { path: 'inversiones', element: <Inversiones /> },
+      {
+        path: 'inversiones',
+        element: (
+          <Suspense fallback={<CargandoPagina />}>
+            <Inversiones />
+          </Suspense>
+        ),
+      },
       { path: 'configuracion', element: <Configuracion /> },
       { path: 'diagnostico', element: <Diagnostico /> },
       { path: '*', element: <NoEncontrado /> },

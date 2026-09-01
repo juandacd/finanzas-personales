@@ -3,6 +3,7 @@ import { appendRow, deleteRowById, generarId, updateRowById } from '@/lib/sheets
 import { useFinanzas, type MetaCalculada } from '@/lib/FinanzasContext'
 import { formatCOP, hoyLocal, parseMontoInput } from '@/lib/format'
 import type { BolsilloRow, CuentaRow, EstadoMeta } from '@/types/sheets'
+import { Modal, Campo, Alerta, Acciones, inputCls } from '@/components/ui'
 
 const PALETA = [
   '#6366f1', '#10b981', '#f59e0b', '#3b82f6', '#ef4444',
@@ -25,7 +26,7 @@ export default function Metas() {
   return (
     <section>
       <div className="flex items-center justify-between">
-        <h1 className="text-2xl font-semibold text-slate-900">Metas</h1>
+        <h1 className="text-2xl font-semibold text-slate-900 dark:text-slate-100">Metas</h1>
         <button
           type="button"
           onClick={() => setForm({ modo: 'nuevo' })}
@@ -36,8 +37,8 @@ export default function Metas() {
       </div>
 
       {cargando && !metas.length ? (
-        <div className="mt-6 flex items-center gap-3 text-sm text-slate-500">
-          <span className="h-5 w-5 animate-spin rounded-full border-2 border-slate-300 border-t-brand-500" />
+        <div className="mt-6 flex items-center gap-3 text-sm text-slate-500 dark:text-slate-400">
+          <span className="h-5 w-5 animate-spin rounded-full border-2 border-slate-300 dark:border-slate-600 border-t-brand-500" />
           Cargando metas…
         </div>
       ) : (
@@ -53,7 +54,7 @@ export default function Metas() {
               />
             ))}
             {activas.length === 0 && (
-              <li className="rounded-xl border border-dashed border-slate-300 bg-white p-8 text-center text-sm text-slate-400">
+              <li className="rounded-xl border border-dashed border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-800 p-8 text-center text-sm text-slate-400 dark:text-slate-500">
                 Aún no tienes metas activas. Crea la primera.
               </li>
             )}
@@ -61,7 +62,7 @@ export default function Metas() {
 
           {cumplidas.length > 0 && (
             <>
-              <h2 className="mb-3 mt-8 text-sm font-semibold uppercase tracking-wide text-slate-400">
+              <h2 className="mb-3 mt-8 text-sm font-semibold uppercase tracking-wide text-slate-400 dark:text-slate-500">
                 Cumplidas
               </h2>
               <ul className="space-y-4">
@@ -127,16 +128,16 @@ export default function Metas() {
 
 function badgeMeta(mc: MetaCalculada): { texto: string; clase: string } {
   if (mc.meta.estado === 'pausada')
-    return { texto: 'Pausada', clase: 'bg-slate-200 text-slate-600' }
+    return { texto: 'Pausada', clase: 'bg-slate-200 text-slate-600 dark:text-slate-400' }
   switch (mc.estado) {
     case 'cumplida':
-      return { texto: 'Cumplida', clase: 'bg-green-100 text-green-700' }
+      return { texto: 'Cumplida', clase: 'bg-green-100 dark:bg-green-900/40 text-green-700 dark:text-green-400' }
     case 'en_camino':
       return { texto: 'En camino', clase: 'bg-blue-100 text-blue-700' }
     case 'atrasada':
-      return { texto: 'Atrasada', clase: 'bg-red-100 text-red-700' }
+      return { texto: 'Atrasada', clase: 'bg-red-100 dark:bg-red-900/40 text-red-700 dark:text-red-400' }
     default:
-      return { texto: 'Sin fecha', clase: 'bg-slate-100 text-slate-500' }
+      return { texto: 'Sin fecha', clase: 'bg-slate-100 dark:bg-slate-700 text-slate-500 dark:text-slate-400' }
   }
 }
 
@@ -156,7 +157,7 @@ function MetaCard({
   const badge = badgeMeta(mc)
 
   return (
-    <li className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
+    <li className="rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 p-5 shadow-sm">
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0">
           <div className="flex items-center gap-2">
@@ -165,9 +166,9 @@ function MetaCard({
               style={{ backgroundColor: color }}
               aria-hidden="true"
             />
-            <p className="truncate font-semibold text-slate-900">{meta.nombre}</p>
+            <p className="truncate font-semibold text-slate-900 dark:text-slate-100">{meta.nombre}</p>
           </div>
-          <p className="mt-0.5 text-xs text-slate-500">
+          <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">
             Objetivo {formatCOP(progreso.objetivo)}
             {meta.fecha_objetivo && <> · para {meta.fecha_objetivo.slice(0, 10)}</>}
           </p>
@@ -179,24 +180,24 @@ function MetaCard({
 
       {/* Barra de progreso */}
       <div className="mt-3">
-        <div className="h-2.5 w-full overflow-hidden rounded-full bg-slate-100">
+        <div className="h-2.5 w-full overflow-hidden rounded-full bg-slate-100 dark:bg-slate-700">
           <div
             className="h-full rounded-full"
             style={{ width: `${progreso.porcentaje}%`, backgroundColor: color }}
           />
         </div>
         <div className="mt-1.5 flex items-center justify-between text-xs">
-          <span className="text-slate-500">
+          <span className="text-slate-500 dark:text-slate-400">
             Llevas {formatCOP(progreso.actual)} de {formatCOP(progreso.objetivo)}
           </span>
-          <span className="font-medium text-slate-700">
+          <span className="font-medium text-slate-700 dark:text-slate-300">
             {progreso.porcentaje.toFixed(1)}%
           </span>
         </div>
       </div>
 
       {!progreso.cumplida && (
-        <p className="mt-2 text-sm text-slate-600">
+        <p className="mt-2 text-sm text-slate-600 dark:text-slate-400">
           Te falta <strong>{formatCOP(progreso.faltante)}</strong>.
           {aporte.quincenasRestantes !== null ? (
             <>
@@ -224,14 +225,14 @@ function MetaCard({
         <button
           type="button"
           onClick={onEditar}
-          className="rounded-lg border border-slate-300 px-3 py-1.5 text-sm font-medium text-slate-700 hover:bg-slate-50"
+          className="rounded-lg border border-slate-300 dark:border-slate-600 px-3 py-1.5 text-sm font-medium text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-700/50"
         >
           Editar
         </button>
         <button
           type="button"
           onClick={onEliminar}
-          className="rounded-lg px-3 py-1.5 text-sm font-medium text-red-600 hover:bg-red-50"
+          className="rounded-lg px-3 py-1.5 text-sm font-medium text-red-600 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-900/30"
         >
           Eliminar
         </button>
@@ -345,7 +346,7 @@ function FormMeta({
           />
         </Campo>
 
-        <div className="grid grid-cols-2 gap-4">
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
           <Campo label="Monto objetivo (COP)">
             <input
               type="text"
@@ -366,7 +367,7 @@ function FormMeta({
           </Campo>
         </div>
         {objetivoNum > 0 && (
-          <p className="-mt-2 text-right text-xs text-slate-400">
+          <p className="-mt-2 text-right text-xs text-slate-400 dark:text-slate-500">
             {formatCOP(objetivoNum)}
           </p>
         )}
@@ -556,7 +557,7 @@ function AportarModal({
   if (felicidad) {
     return (
       <Modal titulo="¡Meta cumplida! 🎉">
-        <p className="text-sm text-slate-600">
+        <p className="text-sm text-slate-600 dark:text-slate-400">
           Felicitaciones, alcanzaste tu meta <strong>{mc.meta.nombre}</strong> de{' '}
           {formatCOP(mc.progreso.objetivo)}. La marcamos como cumplida.
         </p>
@@ -576,7 +577,7 @@ function AportarModal({
   return (
     <Modal titulo={`Aportar a ${mc.meta.nombre}`}>
       {/* Selector de forma de aporte */}
-      <div className="mb-4 grid grid-cols-2 gap-2 rounded-lg bg-slate-100 p-1">
+      <div className="mb-4 grid grid-cols-2 gap-2 rounded-lg bg-slate-100 dark:bg-slate-700 p-1">
         <BotonModo activo={modo === 'bolsillo'} onClick={() => setModo('bolsillo')}>
           Desde un bolsillo
         </BotonModo>
@@ -585,7 +586,7 @@ function AportarModal({
         </BotonModo>
       </div>
 
-      <p className="text-sm text-slate-500">
+      <p className="text-sm text-slate-500 dark:text-slate-400">
         {modo === 'bolsillo'
           ? 'Mueve dinero que ya tienes de un bolsillo a la meta (no cambia tu patrimonio).'
           : 'Registra plata que entra de afuera directamente para esta meta.'}
@@ -600,7 +601,7 @@ function AportarModal({
             onChange={(e) => setMonto(e.target.value)}
             className={`${inputCls} text-right`}
           />
-          <p className="mt-1 text-right text-xs text-slate-400">
+          <p className="mt-1 text-right text-xs text-slate-400 dark:text-slate-500">
             {formatCOP(montoNum)} · sugerido {formatCOP(mc.aporte.aporte)}
           </p>
         </Campo>
@@ -619,7 +620,7 @@ function AportarModal({
               ))}
             </select>
             {seExcede && (
-              <label className="mt-2 flex items-center gap-2 text-sm text-amber-700">
+              <label className="mt-2 flex items-center gap-2 text-sm text-amber-700 dark:text-amber-400">
                 <input
                   type="checkbox"
                   checked={confirmarExceso}
@@ -684,7 +685,7 @@ function BotonModo({
       onClick={onClick}
       className={[
         'rounded-md px-3 py-2 text-xs font-medium transition-colors',
-        activo ? 'bg-white text-brand-700 shadow-sm' : 'text-slate-500 hover:text-slate-700',
+        activo ? 'bg-white dark:bg-slate-800 text-brand-700 dark:text-brand-300 shadow-sm' : 'text-slate-500 dark:text-slate-400 hover:text-slate-700 dark:hover:text-slate-300',
       ].join(' ')}
     >
       {children}
@@ -762,10 +763,10 @@ function EliminarModal({
 
   return (
     <Modal titulo="Eliminar meta">
-      <p className="text-sm text-slate-600">{mc.meta.nombre}</p>
+      <p className="text-sm text-slate-600 dark:text-slate-400">{mc.meta.nombre}</p>
       {hayque ? (
         <>
-          <p className="mt-3 rounded-lg bg-amber-50 px-3 py-2 text-sm text-amber-800">
+          <p className="mt-3 rounded-lg bg-amber-50 dark:bg-amber-900/30 px-3 py-2 text-sm text-amber-800 dark:text-amber-300">
             Esta meta tiene {formatCOP(saldoBolsillo)} guardados. Se moverán a otro
             bolsillo antes de eliminarla (no se pierde dinero).
           </p>
@@ -786,7 +787,7 @@ function EliminarModal({
           </div>
         </>
       ) : (
-        <p className="mt-3 text-sm text-slate-500">
+        <p className="mt-3 text-sm text-slate-500 dark:text-slate-400">
           El bolsillo de la meta no tiene saldo. Se marcará como inactivo.
         </p>
       )}
@@ -801,80 +802,5 @@ function EliminarModal({
         peligro
       />
     </Modal>
-  )
-}
-
-// ---------------------------------------------------------------------------
-// UI compartida
-// ---------------------------------------------------------------------------
-
-const inputCls =
-  'w-full rounded-md border border-slate-300 px-3 py-2 focus:border-brand-500 focus:outline-none focus:ring-1 focus:ring-brand-500'
-
-function Modal({ titulo, children }: { titulo: string; children: React.ReactNode }) {
-  return (
-    <div className="fixed inset-0 z-20 flex items-center justify-center bg-black/40 p-4">
-      <div className="max-h-[90vh] w-full max-w-md overflow-y-auto rounded-xl bg-white p-6 shadow-lg">
-        <h2 className="mb-4 text-lg font-semibold text-slate-900">{titulo}</h2>
-        {children}
-      </div>
-    </div>
-  )
-}
-
-function Campo({ label, children }: { label: string; children: React.ReactNode }) {
-  return (
-    <label className="block">
-      <span className="mb-1 block text-sm font-medium text-slate-700">{label}</span>
-      {children}
-    </label>
-  )
-}
-
-function Alerta({ children }: { children: React.ReactNode }) {
-  return (
-    <p className="mt-4 rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700">
-      {children}
-    </p>
-  )
-}
-
-function Acciones({
-  onCancelar,
-  onConfirmar,
-  cargando,
-  deshabilitado,
-  textoConfirmar,
-  peligro,
-}: {
-  onCancelar: () => void
-  onConfirmar: () => void
-  cargando: boolean
-  deshabilitado: boolean
-  textoConfirmar: string
-  peligro?: boolean
-}) {
-  return (
-    <div className="mt-6 flex justify-end gap-2">
-      <button
-        type="button"
-        onClick={onCancelar}
-        disabled={cargando}
-        className="px-4 py-2 text-sm font-medium text-slate-500 hover:text-slate-800"
-      >
-        Cancelar
-      </button>
-      <button
-        type="button"
-        onClick={onConfirmar}
-        disabled={deshabilitado}
-        className={[
-          'rounded-lg px-4 py-2 text-sm font-medium text-white disabled:cursor-not-allowed disabled:opacity-50',
-          peligro ? 'bg-red-600 hover:bg-red-700' : 'bg-brand-500 hover:bg-brand-600',
-        ].join(' ')}
-      >
-        {cargando ? 'Guardando…' : textoConfirmar}
-      </button>
-    </div>
   )
 }

@@ -13,7 +13,6 @@
  *   cuenta indicados.
  */
 
-import { getRows } from './sheets'
 import type {
   BolsilloRow,
   CategoriaRow,
@@ -120,25 +119,10 @@ export function calcularSaldosDesde(
   return { bolsillos, cuentas }
 }
 
-/**
- * Lee las hojas y calcula los saldos de todos los bolsillos y cuentas
- * (saldo_inicial + efecto de los movimientos).
- */
-export async function calcularSaldos(): Promise<SaldosCalculados> {
-  const [bolsillosRows, cuentasRows, movimientos] = await Promise.all([
-    getRows('Bolsillos'),
-    getRows('Cuentas'),
-    getRows('Movimientos'),
-  ])
-  return calcularSaldosDesde(bolsillosRows, cuentasRows, movimientos)
-}
-
 /** Suma todos los valores de un mapa de saldos. */
 export function sumarSaldos(mapa: MapaSaldos): number {
   return Object.values(mapa).reduce((acc, v) => acc + v, 0)
 }
-
-const sumar = sumarSaldos
 
 /**
  * Reparte un monto entre los bolsillos activos según su porcentaje.
@@ -174,24 +158,6 @@ export function calcularReparto(
   return resultado
 }
 
-/** Mapa bolsillo_id → saldo (saldo_inicial + efecto de movimientos). */
-export async function saldoPorBolsillo(): Promise<MapaSaldos> {
-  return (await calcularSaldos()).bolsillos
-}
-
-/** Mapa cuenta_id → saldo (saldo_inicial + efecto de movimientos). */
-export async function saldoPorCuenta(): Promise<MapaSaldos> {
-  return (await calcularSaldos()).cuentas
-}
-
-/**
- * Total del patrimonio líquido: suma de los saldos de todas las cuentas
- * (el dinero real disponible).
- */
-export async function saldoTotal(): Promise<number> {
-  return sumar((await calcularSaldos()).cuentas)
-}
-
 /** Estado de cuadre entre el total de cuentas y el total de bolsillos. */
 export interface Cuadre {
   totalCuentas: number
@@ -202,8 +168,8 @@ export interface Cuadre {
 
 /** Calcula el cuadre a partir de saldos ya calculados (función pura). */
 export function cuadreDesde(saldos: SaldosCalculados): Cuadre {
-  const totalCuentas = sumar(saldos.cuentas)
-  const totalBolsillos = sumar(saldos.bolsillos)
+  const totalCuentas = sumarSaldos(saldos.cuentas)
+  const totalBolsillos = sumarSaldos(saldos.bolsillos)
   const diferencia = totalCuentas - totalBolsillos
   return {
     totalCuentas,
@@ -211,14 +177,6 @@ export function cuadreDesde(saldos: SaldosCalculados): Cuadre {
     cuadrado: diferencia === 0,
     diferencia,
   }
-}
-
-/**
- * Verifica que el total de cuentas coincida con el total de bolsillos.
- * `diferencia` = totalCuentas − totalBolsillos (0 si está cuadrado).
- */
-export async function verificarCuadre(): Promise<Cuadre> {
-  return cuadreDesde(await calcularSaldos())
 }
 
 // ---------------------------------------------------------------------------
@@ -718,41 +676,6 @@ export interface MesIngresoEgreso {
   ingresos: number
   egresos: number
   neto: number
-}
-
-/**
- * Serie de ingresos vs egresos por mes para los últimos `nMeses` (incluye el
- * mes actual). Rellena con 0 los meses sin datos.
- */
-export function ingresoVsEgresoPorMes(
-  movimientos: MovimientoRow[],
-  nMeses: number,
-): MesIngresoEgreso[] {
-  const hoy = new Date()
-  const meses: MesIngresoEgreso[] = []
-  for (let i = nMeses - 1; i >= 0; i--) {
-    const d = new Date(hoy.getFullYear(), hoy.getMonth() - i, 1)
-    const mes = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`
-    meses.push({
-      mes,
-      etiqueta: `${MESES[d.getMonth()]} ${d.getFullYear()}`,
-      ingresos: 0,
-      egresos: 0,
-      neto: 0,
-    })
-  }
-  const indice = new Map(meses.map((m, i) => [m.mes, i]))
-  for (const m of movimientos) {
-    if (m.tipo !== 'ingreso' && m.tipo !== 'egreso') continue
-    const mes = fecha10(m).slice(0, 7)
-    const i = indice.get(mes)
-    if (i === undefined) continue
-    const monto = Number(m.monto) || 0
-    if (m.tipo === 'ingreso') meses[i].ingresos += monto
-    else meses[i].egresos += monto
-  }
-  for (const m of meses) m.neto = m.ingresos - m.egresos
-  return meses
 }
 
 /**

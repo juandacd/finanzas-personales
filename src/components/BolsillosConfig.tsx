@@ -146,7 +146,7 @@ export default function BolsillosConfig() {
 
   return (
     <div className="space-y-4">
-      <p className="rounded-lg bg-slate-50 px-3 py-2 text-xs text-slate-500">
+      <p className="rounded-lg bg-slate-50 dark:bg-slate-700/50 px-3 py-2 text-xs text-slate-500 dark:text-slate-400">
         Cambiar un porcentaje solo afecta el reparto de <strong>ingresos futuros</strong>;
         los movimientos ya registrados no se recalculan (son históricos).
       </p>
@@ -155,7 +155,7 @@ export default function BolsillosConfig() {
         {filas.map((f) => (
           <div
             key={f.key}
-            className="rounded-lg border border-slate-200 p-3"
+            className="rounded-lg border border-slate-200 dark:border-slate-700 p-3"
           >
             <div className="grid grid-cols-1 gap-2 sm:grid-cols-[1fr_auto_auto]">
               <input
@@ -163,7 +163,7 @@ export default function BolsillosConfig() {
                 value={f.nombre}
                 onChange={(e) => cambiar(f.key, 'nombre', e.target.value)}
                 placeholder="Nombre"
-                className="rounded-md border border-slate-300 px-3 py-2 text-sm focus:border-brand-500 focus:outline-none focus:ring-1 focus:ring-brand-500"
+                className="rounded-md border border-slate-300 dark:border-slate-600 px-3 py-2 text-sm dark:bg-slate-700 dark:text-slate-100 focus:border-brand-500 focus:outline-none focus:ring-1 focus:ring-brand-500"
               />
               <div className="flex items-center gap-1">
                 <input
@@ -171,14 +171,14 @@ export default function BolsillosConfig() {
                   inputMode="decimal"
                   value={f.porcentaje}
                   onChange={(e) => cambiar(f.key, 'porcentaje', e.target.value)}
-                  className="w-20 rounded-md border border-slate-300 px-2 py-2 text-right text-sm focus:border-brand-500 focus:outline-none focus:ring-1 focus:ring-brand-500"
+                  className="w-20 rounded-md border border-slate-300 dark:border-slate-600 px-2 py-2 text-right text-sm dark:bg-slate-700 dark:text-slate-100 focus:border-brand-500 focus:outline-none focus:ring-1 focus:ring-brand-500"
                 />
-                <span className="text-sm text-slate-400">%</span>
+                <span className="text-sm text-slate-400 dark:text-slate-500">%</span>
               </div>
               <select
                 value={f.tipo}
                 onChange={(e) => cambiar(f.key, 'tipo', e.target.value)}
-                className="rounded-md border border-slate-300 px-2 py-2 text-sm focus:border-brand-500 focus:outline-none focus:ring-1 focus:ring-brand-500"
+                className="rounded-md border border-slate-300 dark:border-slate-600 px-2 py-2 text-sm dark:bg-slate-700 dark:text-slate-100 focus:border-brand-500 focus:outline-none focus:ring-1 focus:ring-brand-500"
               >
                 <option value="acumula">acumula</option>
                 <option value="gasto">gasto</option>
@@ -194,7 +194,7 @@ export default function BolsillosConfig() {
                     onClick={() => cambiar(f.key, 'color', c)}
                     className={[
                       'h-5 w-5 rounded-full',
-                      f.color === c ? 'ring-2 ring-slate-900 ring-offset-1' : '',
+                      f.color === c ? 'ring-2 ring-slate-900 dark:ring-slate-100 ring-offset-1' : '',
                     ].join(' ')}
                     style={{ backgroundColor: c }}
                     aria-label={`Color ${c}`}
@@ -206,7 +206,7 @@ export default function BolsillosConfig() {
                 onClick={() =>
                   f.nuevo ? quitarNuevo(f.key) : setAEliminar(f)
                 }
-                className="text-xs font-medium text-red-600 hover:underline"
+                className="text-xs font-medium text-red-600 dark:text-red-400 hover:underline"
               >
                 {f.nuevo ? 'Quitar' : 'Eliminar'}
               </button>
@@ -218,7 +218,7 @@ export default function BolsillosConfig() {
       <button
         type="button"
         onClick={agregar}
-        className="w-full rounded-lg border border-dashed border-slate-300 py-2 text-sm font-medium text-slate-500 hover:bg-slate-50"
+        className="w-full rounded-lg border border-dashed border-slate-300 dark:border-slate-600 py-2 text-sm font-medium text-slate-500 dark:text-slate-400 hover:bg-slate-50 dark:hover:bg-slate-700/50"
       >
         + Agregar bolsillo
       </button>
@@ -227,7 +227,7 @@ export default function BolsillosConfig() {
       <div
         className={[
           'flex items-center justify-between rounded-lg px-3 py-2 text-sm font-medium',
-          sumaOk ? 'bg-green-50 text-green-700' : 'bg-red-50 text-red-700',
+          sumaOk ? 'bg-green-50 dark:bg-green-900/30 text-green-700 dark:text-green-400' : 'bg-red-50 dark:bg-red-900/30 text-red-700 dark:text-red-400',
         ].join(' ')}
       >
         <span>Suma de porcentajes (reparto)</span>
@@ -239,14 +239,14 @@ export default function BolsillosConfig() {
       </div>
 
       {!tieneGasto && (
-        <p className="rounded-lg bg-amber-50 px-3 py-2 text-sm text-amber-800">
+        <p className="rounded-lg bg-amber-50 dark:bg-amber-900/30 px-3 py-2 text-sm text-amber-800 dark:text-amber-300">
           Debe existir al menos un bolsillo tipo <strong>gasto</strong> (lo usan el
           velocímetro y las estadísticas de ritmo).
         </p>
       )}
 
       {error && (
-        <p className="rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700">{error}</p>
+        <p className="rounded-lg bg-red-50 dark:bg-red-900/30 px-3 py-2 text-sm text-red-700 dark:text-red-400" role="alert">{error}</p>
       )}
 
       <div className="flex items-center gap-3">
@@ -259,7 +259,7 @@ export default function BolsillosConfig() {
           {guardando ? 'Guardando…' : 'Guardar cambios'}
         </button>
         {okMsg && !guardando && (
-          <span className="text-sm font-medium text-green-700">✓ {okMsg}</span>
+          <span className="text-sm font-medium text-green-700 dark:text-green-400">✓ {okMsg}</span>
         )}
       </div>
 
@@ -354,13 +354,13 @@ function ModalEliminar({
   }
 
   return (
-    <div className="fixed inset-0 z-20 flex items-center justify-center bg-black/40 p-4">
-      <div className="w-full max-w-sm rounded-xl bg-white p-6 shadow-lg">
-        <h2 className="text-lg font-semibold text-slate-900">Eliminar bolsillo</h2>
-        <p className="mt-2 text-sm text-slate-600">{bolsillo.nombre}</p>
+    <div className="fixed inset-0 z-20 flex items-center justify-center bg-black/40 p-4" role="dialog" aria-modal="true">
+      <div className="w-full max-w-sm rounded-xl bg-white dark:bg-slate-800 p-6 shadow-lg">
+        <h2 className="text-lg font-semibold text-slate-900 dark:text-slate-100">Eliminar bolsillo</h2>
+        <p className="mt-2 text-sm text-slate-600 dark:text-slate-400">{bolsillo.nombre}</p>
 
         {esUltimoGasto ? (
-          <p className="mt-3 rounded-lg bg-amber-50 px-3 py-2 text-sm text-amber-800">
+          <p className="mt-3 rounded-lg bg-amber-50 dark:bg-amber-900/30 px-3 py-2 text-sm text-amber-800 dark:text-amber-300">
             No puedes eliminarlo: es el único bolsillo de tipo <strong>gasto</strong>.
             Crea otro de tipo gasto primero.
           </p>
@@ -368,18 +368,18 @@ function ModalEliminar({
           <>
             {debeMover ? (
               <>
-                <p className="mt-3 rounded-lg bg-amber-50 px-3 py-2 text-sm text-amber-800">
+                <p className="mt-3 rounded-lg bg-amber-50 dark:bg-amber-900/30 px-3 py-2 text-sm text-amber-800 dark:text-amber-300">
                   Tiene {formatCOP(saldo)} guardados. Se moverán a otro bolsillo
                   antes de eliminarlo (no se pierde dinero).
                 </p>
                 <label className="mt-3 block">
-                  <span className="mb-1 block text-sm font-medium text-slate-700">
+                  <span className="mb-1 block text-sm font-medium text-slate-700 dark:text-slate-300">
                     Mover el saldo a
                   </span>
                   <select
                     value={destinoId}
                     onChange={(e) => setDestinoId(e.target.value)}
-                    className="w-full rounded-md border border-slate-300 px-3 py-2 focus:border-brand-500 focus:outline-none focus:ring-1 focus:ring-brand-500"
+                    className="w-full rounded-md border border-slate-300 dark:border-slate-600 px-3 py-2 dark:bg-slate-700 dark:text-slate-100 focus:border-brand-500 focus:outline-none focus:ring-1 focus:ring-brand-500"
                   >
                     {destinos.map((b) => (
                       <option key={b.id} value={b.id}>
@@ -390,11 +390,11 @@ function ModalEliminar({
                 </label>
               </>
             ) : borradoFisico ? (
-              <p className="mt-3 text-sm text-slate-500">
+              <p className="mt-3 text-sm text-slate-500 dark:text-slate-400">
                 No tiene saldo ni movimientos. Se eliminará por completo.
               </p>
             ) : (
-              <p className="mt-3 text-sm text-slate-500">
+              <p className="mt-3 text-sm text-slate-500 dark:text-slate-400">
                 No tiene saldo pero sí movimientos históricos. Se marcará como
                 inactivo para conservar el historial.
               </p>
@@ -403,7 +403,7 @@ function ModalEliminar({
         )}
 
         {error && (
-          <p className="mt-3 rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700">
+          <p className="mt-3 rounded-lg bg-red-50 dark:bg-red-900/30 px-3 py-2 text-sm text-red-700 dark:text-red-400" role="alert">
             {error}
           </p>
         )}
@@ -413,7 +413,7 @@ function ModalEliminar({
             type="button"
             onClick={onCerrar}
             disabled={guardando}
-            className="px-4 py-2 text-sm font-medium text-slate-500 hover:text-slate-800"
+            className="px-4 py-2 text-sm font-medium text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-slate-200"
           >
             Cancelar
           </button>

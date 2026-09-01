@@ -28,6 +28,7 @@ import {
   totalesPeriodo,
 } from '@/lib/calculos'
 import { formatCOP } from '@/lib/format'
+import { useChartTheme } from '@/lib/useChartTheme'
 
 type PeriodoTipo =
   | 'quincenaActual'
@@ -106,6 +107,7 @@ export default function Estadisticas() {
     desde: ymd(hoy.getFullYear(), hoy.getMonth(), 1),
     hasta: ymd(hoy.getFullYear(), hoy.getMonth(), ultimoDia(hoy.getFullYear(), hoy.getMonth())),
   })
+  const ct = useChartTheme()
 
   // Quincenas (ciclos) derivadas de mis ingresos ancla, ordenadas por fecha.
   const ciclos = useMemo(
@@ -224,7 +226,7 @@ export default function Estadisticas() {
 
   return (
     <section className="space-y-6">
-      <h1 className="text-2xl font-semibold text-slate-900">Estadísticas</h1>
+      <h1 className="text-2xl font-semibold text-slate-900 dark:text-slate-100">Estadísticas</h1>
 
       {/* Selector de periodo */}
       <div className="space-y-3">
@@ -238,7 +240,7 @@ export default function Estadisticas() {
                 'rounded-full px-3 py-1.5 text-sm font-medium transition-colors',
                 tipo === o.value
                   ? 'bg-brand-500 text-white'
-                  : 'bg-white text-slate-600 ring-1 ring-slate-200 hover:bg-slate-50',
+                  : 'bg-white dark:bg-slate-800 text-slate-600 dark:text-slate-400 ring-1 ring-slate-200 dark:ring-slate-600 hover:bg-slate-50 dark:hover:bg-slate-700/50',
               ].join(' ')}
             >
               {o.label}
@@ -248,33 +250,33 @@ export default function Estadisticas() {
         {tipo === 'custom' && (
           <div className="flex flex-wrap items-end gap-3">
             <label className="text-sm">
-              <span className="mb-1 block text-slate-500">Desde</span>
+              <span className="mb-1 block text-slate-500 dark:text-slate-400">Desde</span>
               <input
                 type="date"
                 value={custom.desde}
                 onChange={(e) => setCustom((c) => ({ ...c, desde: e.target.value }))}
-                className="rounded-md border border-slate-300 px-3 py-1.5 focus:border-brand-500 focus:outline-none"
+                className="rounded-md border border-slate-300 dark:border-slate-600 px-3 py-1.5 dark:bg-slate-700 dark:text-slate-100 focus:border-brand-500 focus:outline-none"
               />
             </label>
             <label className="text-sm">
-              <span className="mb-1 block text-slate-500">Hasta</span>
+              <span className="mb-1 block text-slate-500 dark:text-slate-400">Hasta</span>
               <input
                 type="date"
                 value={custom.hasta}
                 onChange={(e) => setCustom((c) => ({ ...c, hasta: e.target.value }))}
-                className="rounded-md border border-slate-300 px-3 py-1.5 focus:border-brand-500 focus:outline-none"
+                className="rounded-md border border-slate-300 dark:border-slate-600 px-3 py-1.5 dark:bg-slate-700 dark:text-slate-100 focus:border-brand-500 focus:outline-none"
               />
             </label>
           </div>
         )}
-        <p className="text-xs text-slate-400">
+        <p className="text-xs text-slate-400 dark:text-slate-500">
           Periodo: {desde} → {hasta}
         </p>
       </div>
 
       {cargando && !movimientos.length ? (
-        <div className="flex items-center gap-3 text-sm text-slate-500">
-          <span className="h-5 w-5 animate-spin rounded-full border-2 border-slate-300 border-t-brand-500" />
+        <div className="flex items-center gap-3 text-sm text-slate-500 dark:text-slate-400">
+          <span className="h-5 w-5 animate-spin rounded-full border-2 border-slate-300 dark:border-slate-600 border-t-brand-500" />
           Cargando…
         </div>
       ) : (
@@ -288,15 +290,15 @@ export default function Estadisticas() {
               valor={totales.neto}
               color={totales.neto >= 0 ? 'text-green-600' : 'text-red-600'}
             />
-            <div className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
-              <p className="text-xs uppercase tracking-wide text-slate-400">
+            <div className="rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 p-4 shadow-sm">
+              <p className="text-xs uppercase tracking-wide text-slate-400 dark:text-slate-500">
                 Tasa de ahorro
               </p>
               <p
                 className={[
                   'mt-1 text-base font-bold sm:text-xl',
                   tasaAhorro === null
-                    ? 'text-slate-400'
+                    ? 'text-slate-400 dark:text-slate-500'
                     : tasaAhorro >= 0
                       ? 'text-green-600'
                       : 'text-red-600',
@@ -308,32 +310,34 @@ export default function Estadisticas() {
           </div>
 
           {/* Ingresos vs egresos (granularidad según periodo) */}
-          <div className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
-            <h2 className="mb-3 text-sm font-semibold text-slate-700">
+          <div className="rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 p-4 shadow-sm">
+            <h2 className="mb-3 text-sm font-semibold text-slate-700 dark:text-slate-300">
               Ingresos vs egresos ({porDia ? 'por día' : 'por mes'})
             </h2>
             {hayIngEg ? (
               <div className="h-64 w-full sm:h-72">
                 <ResponsiveContainer width="100%" height="100%">
                   <BarChart data={datosBar} margin={{ top: 8, right: 8, left: 8, bottom: 4 }}>
-                    <CartesianGrid strokeDasharray="3 3" stroke="#f1f5f9" />
+                    <CartesianGrid strokeDasharray="3 3" stroke={ct.gridStroke} />
                     <XAxis
                       dataKey="etiqueta"
-                      tick={{ fontSize: 11 }}
+                      tick={{ fill: ct.tickFill, fontSize: 11 }}
                       interval={porDia ? 'preserveStartEnd' : 0}
                     />
                     <YAxis
-                      tick={{ fontSize: 11 }}
+                      tick={{ fill: ct.tickFill, fontSize: 11 }}
                       width={48}
                       tickFormatter={(v: number) => abreviar(v)}
                     />
                     <Tooltip
+                      contentStyle={ct.tooltipStyle}
                       formatter={(v, name) => [
                         formatCOP(Number(v)),
                         name === 'ingresos' ? 'Ingresos' : 'Egresos',
                       ]}
                     />
                     <Legend
+                      wrapperStyle={{ color: ct.tickFill }}
                       formatter={(v) => (v === 'ingresos' ? 'Ingresos' : 'Egresos')}
                     />
                     <Bar dataKey="ingresos" fill="#16a34a" radius={[4, 4, 0, 0]} />
@@ -347,8 +351,8 @@ export default function Estadisticas() {
           </div>
 
           {/* Gasto por categoría */}
-          <div className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
-            <h2 className="mb-3 text-sm font-semibold text-slate-700">
+          <div className="rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 p-4 shadow-sm">
+            <h2 className="mb-3 text-sm font-semibold text-slate-700 dark:text-slate-300">
               Gasto por categoría
             </h2>
             {cats.length > 0 ? (
@@ -374,14 +378,14 @@ export default function Estadisticas() {
                           <Cell key={d.name} fill={d.color} />
                         ))}
                       </Pie>
-                      <Tooltip formatter={(v) => formatCOP(Number(v))} />
-                      <Legend />
+                      <Tooltip contentStyle={ct.tooltipStyle} formatter={(v) => formatCOP(Number(v))} />
+                      <Legend wrapperStyle={{ color: ct.tickFill }} />
                     </PieChart>
                   </ResponsiveContainer>
                 </div>
 
                 {/* Mini-tabla */}
-                <ul className="mt-4 divide-y divide-slate-100">
+                <ul className="mt-4 divide-y divide-slate-100 dark:divide-slate-700/50">
                   {cats.map((c, i) => (
                     <li
                       key={c.categoria}
@@ -392,23 +396,23 @@ export default function Estadisticas() {
                         style={{ backgroundColor: PALETA[i % PALETA.length] }}
                         aria-hidden="true"
                       />
-                      <span className="flex-1 truncate text-slate-700">
+                      <span className="flex-1 truncate text-slate-700 dark:text-slate-300">
                         {c.nombre}
                       </span>
-                      <span className="text-slate-400">
+                      <span className="text-slate-400 dark:text-slate-500">
                         {totalCats > 0
                           ? `${((c.total / totalCats) * 100).toFixed(1)}%`
                           : '—'}
                       </span>
-                      <span className="w-28 text-right font-medium text-slate-900">
+                      <span className="w-28 text-right font-medium text-slate-900 dark:text-slate-100">
                         {formatCOP(c.total)}
                       </span>
                     </li>
                   ))}
                   <li className="flex items-center gap-3 py-2 text-sm font-semibold">
                     <span className="h-3 w-3 shrink-0" aria-hidden="true" />
-                    <span className="flex-1 text-slate-700">Total</span>
-                    <span className="w-28 text-right text-slate-900">
+                    <span className="flex-1 text-slate-700 dark:text-slate-300">Total</span>
+                    <span className="w-28 text-right text-slate-900 dark:text-slate-100">
                       {formatCOP(totalCats)}
                     </span>
                   </li>
@@ -420,18 +424,18 @@ export default function Estadisticas() {
           </div>
 
           {/* Sección 4 — Evolución del patrimonio */}
-          <div className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
+          <div className="rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 p-4 shadow-sm">
             <div className="mb-3 flex items-center justify-between gap-2">
-              <h2 className="text-sm font-semibold text-slate-700">
+              <h2 className="text-sm font-semibold text-slate-700 dark:text-slate-300">
                 Evolución del patrimonio
               </h2>
-              <div className="flex rounded-lg bg-slate-100 p-0.5 text-xs">
+              <div className="flex rounded-lg bg-slate-100 dark:bg-slate-700 p-0.5 text-xs">
                 <button
                   type="button"
                   onClick={() => setPatrimonioModo('periodo')}
                   className={[
                     'rounded-md px-2.5 py-1 font-medium',
-                    patrimonioModo === 'periodo' ? 'bg-white shadow-sm text-brand-700' : 'text-slate-500',
+                    patrimonioModo === 'periodo' ? 'bg-white dark:bg-slate-800 shadow-sm text-brand-700 dark:text-brand-300' : 'text-slate-500 dark:text-slate-400',
                   ].join(' ')}
                 >
                   Periodo
@@ -441,7 +445,7 @@ export default function Estadisticas() {
                   onClick={() => setPatrimonioModo('todo')}
                   className={[
                     'rounded-md px-2.5 py-1 font-medium',
-                    patrimonioModo === 'todo' ? 'bg-white shadow-sm text-brand-700' : 'text-slate-500',
+                    patrimonioModo === 'todo' ? 'bg-white dark:bg-slate-800 shadow-sm text-brand-700 dark:text-brand-300' : 'text-slate-500 dark:text-slate-400',
                   ].join(' ')}
                 >
                   Todo
@@ -452,18 +456,18 @@ export default function Estadisticas() {
               <div className="h-64 w-full sm:h-72">
                 <ResponsiveContainer width="100%" height="100%">
                   <LineChart data={seriePatrimonio} margin={{ top: 8, right: 12, left: 8, bottom: 4 }}>
-                    <CartesianGrid strokeDasharray="3 3" stroke="#f1f5f9" />
+                    <CartesianGrid strokeDasharray="3 3" stroke={ct.gridStroke} />
                     <XAxis
                       dataKey="fecha"
-                      tick={{ fontSize: 11 }}
+                      tick={{ fill: ct.tickFill, fontSize: 11 }}
                       tickFormatter={(f: string) => f.slice(5)}
                     />
                     <YAxis
-                      tick={{ fontSize: 11 }}
+                      tick={{ fill: ct.tickFill, fontSize: 11 }}
                       width={48}
                       tickFormatter={(v: number) => abreviar(v)}
                     />
-                    <Tooltip formatter={(v) => formatCOP(Number(v))} />
+                    <Tooltip contentStyle={ct.tooltipStyle} formatter={(v) => formatCOP(Number(v))} />
                     <Line
                       type="monotone"
                       dataKey="saldo"
@@ -480,8 +484,8 @@ export default function Estadisticas() {
           </div>
 
           {/* Sección 5 — Gasto por bolsillo + evolución de un bolsillo */}
-          <div className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
-            <h2 className="mb-3 text-sm font-semibold text-slate-700">
+          <div className="rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 p-4 shadow-sm">
+            <h2 className="mb-3 text-sm font-semibold text-slate-700 dark:text-slate-300">
               Gasto por bolsillo (periodo)
             </h2>
             {gastosBolsillo.length > 0 ? (
@@ -492,40 +496,40 @@ export default function Estadisticas() {
                     layout="vertical"
                     margin={{ top: 4, right: 12, left: 8, bottom: 4 }}
                   >
-                    <CartesianGrid strokeDasharray="3 3" stroke="#f1f5f9" horizontal={false} />
+                    <CartesianGrid strokeDasharray="3 3" stroke={ct.gridStroke} horizontal={false} />
                     <XAxis
                       type="number"
-                      tick={{ fontSize: 11 }}
+                      tick={{ fill: ct.tickFill, fontSize: 11 }}
                       tickFormatter={(v: number) => abreviar(v)}
                     />
                     <YAxis
                       type="category"
                       dataKey="nombre"
-                      tick={{ fontSize: 11 }}
+                      tick={{ fill: ct.tickFill, fontSize: 11 }}
                       width={110}
                     />
-                    <Tooltip formatter={(v) => formatCOP(Number(v))} />
+                    <Tooltip contentStyle={ct.tooltipStyle} formatter={(v) => formatCOP(Number(v))} />
                     <Bar dataKey="total" radius={[0, 4, 4, 0]}>
                       {gastosBolsillo.map((g) => (
                         <Cell key={g.bolsillo} fill={g.color} />
-                      ))}
-                    </Bar>
-                  </BarChart>
+                    ))}
+                  </Bar>
+                </BarChart>
                 </ResponsiveContainer>
               </div>
             ) : (
               <SinDatos texto="No hay gastos por bolsillo en el periodo." />
             )}
 
-            <div className="mt-6 border-t border-slate-100 pt-4">
+            <div className="mt-6 border-t border-slate-100 dark:border-slate-700/50 pt-4">
               <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-                <h3 className="text-sm font-semibold text-slate-700">
+                <h3 className="text-sm font-semibold text-slate-700 dark:text-slate-300">
                   Evolución del saldo de un bolsillo
                 </h3>
                 <select
                   value={serieBolsilloId}
                   onChange={(e) => setBolsilloSerieId(e.target.value)}
-                  className="rounded-md border border-slate-300 px-3 py-1.5 text-sm focus:border-brand-500 focus:outline-none"
+                  className="rounded-md border border-slate-300 dark:border-slate-600 px-3 py-1.5 text-sm dark:bg-slate-700 dark:text-slate-100 focus:border-brand-500 focus:outline-none"
                 >
                   {bolsillosActivos.map((b) => (
                     <option key={b.id} value={b.id}>
@@ -538,18 +542,18 @@ export default function Estadisticas() {
                 <div className="h-64 w-full">
                   <ResponsiveContainer width="100%" height="100%">
                     <LineChart data={serieBolsillo} margin={{ top: 8, right: 12, left: 8, bottom: 4 }}>
-                      <CartesianGrid strokeDasharray="3 3" stroke="#f1f5f9" />
+                      <CartesianGrid strokeDasharray="3 3" stroke={ct.gridStroke} />
                       <XAxis
                         dataKey="fecha"
-                        tick={{ fontSize: 11 }}
+                        tick={{ fill: ct.tickFill, fontSize: 11 }}
                         tickFormatter={(f: string) => f.slice(5)}
                       />
                       <YAxis
-                        tick={{ fontSize: 11 }}
+                        tick={{ fill: ct.tickFill, fontSize: 11 }}
                         width={48}
                         tickFormatter={(v: number) => abreviar(v)}
                       />
-                      <Tooltip formatter={(v) => formatCOP(Number(v))} />
+                      <Tooltip contentStyle={ct.tooltipStyle} formatter={(v) => formatCOP(Number(v))} />
                       <Line
                         type="monotone"
                         dataKey="saldo"
@@ -570,11 +574,11 @@ export default function Estadisticas() {
           <div
             className={[
               'rounded-xl border p-5 shadow-sm',
-              excedidoCiclo ? 'border-red-300 bg-red-50' : 'border-brand-100 bg-brand-50',
+              excedidoCiclo ? 'border-red-300 dark:border-red-700 bg-red-50 dark:bg-red-900/30' : 'border-brand-100 dark:border-brand-900/40 bg-brand-50 dark:bg-brand-900/30',
             ].join(' ')}
           >
             <div className="flex items-center justify-between">
-              <h2 className="text-sm font-semibold text-slate-700">
+              <h2 className="text-sm font-semibold text-slate-700 dark:text-slate-300">
                 Ritmo de gasto (quincena actual)
               </h2>
               <span
@@ -587,19 +591,19 @@ export default function Estadisticas() {
               </span>
             </div>
 
-            <p className="mt-3 text-lg font-semibold text-slate-900">
+            <p className="mt-3 text-lg font-semibold text-slate-900 dark:text-slate-100">
               Llevas gastado {formatCOP(ritmo.gastado)} de{' '}
               {formatCOP(ritmo.ingresadoCiclo)} ingresado este ciclo
             </p>
 
-            <div className="mt-2 h-3 w-full overflow-hidden rounded-full bg-white/70">
+            <div className="mt-2 h-3 w-full overflow-hidden rounded-full bg-white/70 dark:bg-slate-700/70">
               <div
                 className={excedidoCiclo ? 'h-full bg-red-500' : 'h-full bg-brand-500'}
                 style={{ width: `${ritmo.ingresadoCiclo > 0 ? pctCiclo : 0}%` }}
               />
             </div>
 
-            <p className="mt-3 text-sm text-slate-600">
+            <p className="mt-3 text-sm text-slate-600 dark:text-slate-400">
               Vas a un ritmo de <strong>{formatCOP(ritmoDia)}/día</strong> (día{' '}
               {ritmo.diasTranscurridos} de {ritmo.diasTotales}). A este paso
               terminarás el ciclo en{' '}
@@ -620,13 +624,13 @@ function interpretarRitmo(
 ): { texto: string; clase: string } {
   if (ingresado <= 0) {
     return gastado > 0
-      ? { texto: 'Te estás pasando', clase: 'bg-red-100 text-red-700' }
-      : { texto: 'Vas bien', clase: 'bg-green-100 text-green-700' }
+      ? { texto: 'Te estás pasando', clase: 'bg-red-100 text-red-700 dark:bg-red-900/40 dark:text-red-400' }
+      : { texto: 'Vas bien', clase: 'bg-green-100 text-green-700 dark:bg-green-900/40 dark:text-green-400' }
   }
   const ratio = proyeccion / ingresado
-  if (ratio <= 0.9) return { texto: 'Vas bien', clase: 'bg-green-100 text-green-700' }
-  if (ratio <= 1.0) return { texto: 'Vas ajustado', clase: 'bg-amber-100 text-amber-700' }
-  return { texto: 'Te estás pasando', clase: 'bg-red-100 text-red-700' }
+  if (ratio <= 0.9) return { texto: 'Vas bien', clase: 'bg-green-100 text-green-700 dark:bg-green-900/40 dark:text-green-400' }
+  if (ratio <= 1.0) return { texto: 'Vas ajustado', clase: 'bg-amber-100 text-amber-700 dark:bg-amber-900/40 dark:text-amber-400' }
+  return { texto: 'Te estás pasando', clase: 'bg-red-100 text-red-700 dark:bg-red-900/40 dark:text-red-400' }
 }
 
 function Kpi({
@@ -639,8 +643,8 @@ function Kpi({
   color: string
 }) {
   return (
-    <div className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
-      <p className="text-xs uppercase tracking-wide text-slate-400">{titulo}</p>
+    <div className="rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 p-4 shadow-sm">
+      <p className="text-xs uppercase tracking-wide text-slate-400 dark:text-slate-500">{titulo}</p>
       <p className={`mt-1 break-words text-base font-bold sm:text-xl ${color}`}>
         {formatCOP(valor)}
       </p>
@@ -650,7 +654,7 @@ function Kpi({
 
 function SinDatos({ texto }: { texto: string }) {
   return (
-    <div className="flex h-40 items-center justify-center rounded-lg border border-dashed border-slate-300 text-center text-sm text-slate-400">
+    <div className="flex h-40 items-center justify-center rounded-lg border border-dashed border-slate-300 dark:border-slate-600 text-center text-sm text-slate-400 dark:text-slate-500">
       {texto}
     </div>
   )

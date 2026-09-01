@@ -9,7 +9,7 @@ export default function Cuentas() {
   return (
     <section>
       <div className="flex items-center justify-between">
-        <h1 className="text-2xl font-semibold text-slate-900">Cuentas</h1>
+        <h1 className="text-2xl font-semibold text-slate-900 dark:text-slate-100">Cuentas</h1>
         <Link
           to="/transferir"
           className="rounded-lg bg-brand-500 px-4 py-2 text-sm font-medium text-white hover:bg-brand-600"
@@ -19,14 +19,14 @@ export default function Cuentas() {
       </div>
 
       {error && (
-        <p className="mt-4 rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700">
+        <p className="mt-4 rounded-lg bg-red-50 dark:bg-red-900/30 px-3 py-2 text-sm text-red-700 dark:text-red-400" role="alert">
           {error}
         </p>
       )}
 
       {cargando && !cuentas.length ? (
-        <div className="mt-6 flex items-center gap-3 text-sm text-slate-500">
-          <span className="h-5 w-5 animate-spin rounded-full border-2 border-slate-300 border-t-brand-500" />
+        <div className="mt-6 flex items-center gap-3 text-sm text-slate-500 dark:text-slate-400">
+          <span className="h-5 w-5 animate-spin rounded-full border-2 border-slate-300 dark:border-slate-600 border-t-brand-500" />
           Cargando cuentas…
         </div>
       ) : (
@@ -34,13 +34,13 @@ export default function Cuentas() {
           {activas.map((c) => (
             <li
               key={c.id}
-              className="flex items-center justify-between rounded-xl border border-slate-200 bg-white p-5 shadow-sm"
+              className="flex items-center justify-between rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 p-5 shadow-sm"
             >
               <div>
-                <p className="font-medium text-slate-900">{c.nombre}</p>
-                <p className="text-xs text-slate-400">{c.tipo}</p>
+                <p className="font-medium text-slate-900 dark:text-slate-100">{c.nombre}</p>
+                <p className="text-xs text-slate-400 dark:text-slate-500">{c.tipo}</p>
               </div>
-              <p className="text-xl font-semibold text-slate-900">
+              <p className="text-xl font-semibold text-slate-900 dark:text-slate-100">
                 {formatCOP(saldos.cuentas[c.id] ?? 0)}
               </p>
             </li>

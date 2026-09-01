@@ -5,6 +5,7 @@ import { calcularReparto } from '@/lib/calculos'
 import { useFinanzas } from '@/lib/FinanzasContext'
 import { formatCOP, hoyLocal, parseMontoInput } from '@/lib/format'
 import type { MovimientoRow } from '@/types/sheets'
+import { Campo } from '@/components/ui'
 
 type Modo = 'reparto' | 'completo'
 
@@ -153,29 +154,29 @@ export default function RegistrarIngreso() {
   return (
     <section className="space-y-6">
       <div>
-        <Link to="/movimientos" className="text-sm text-brand-600 hover:underline">
+        <Link to="/movimientos" className="text-sm text-brand-600 dark:text-brand-400 hover:underline">
           ← Movimientos
         </Link>
-        <h1 className="mt-1 text-2xl font-semibold text-slate-900">
+        <h1 className="mt-1 text-2xl font-semibold text-slate-900 dark:text-slate-100">
           Registrar ingreso
         </h1>
       </div>
 
-      <div className="space-y-4 rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
+      <div className="space-y-4 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 p-5 shadow-sm">
         <Campo label="Monto (COP)">
           <div className="flex items-center gap-1">
-            <span className="text-slate-400">$</span>
+            <span className="text-slate-400 dark:text-slate-500">$</span>
             <input
               type="text"
               inputMode="numeric"
               value={monto}
               onChange={(e) => setMonto(e.target.value)}
               placeholder="0"
-              className="w-full rounded-md border border-slate-300 px-3 py-2 text-right text-lg font-medium focus:border-brand-500 focus:outline-none focus:ring-1 focus:ring-brand-500"
+              className="w-full rounded-md border border-slate-300 dark:border-slate-600 px-3 py-2 text-right text-lg font-medium focus:border-brand-500 focus:outline-none focus:ring-1 focus:ring-brand-500 dark:bg-slate-700 dark:text-slate-100"
             />
           </div>
           {montoNum > 0 && (
-            <p className="mt-1 text-right text-xs text-slate-400">
+            <p className="mt-1 text-right text-xs text-slate-400 dark:text-slate-500">
               {formatCOP(montoNum)}
             </p>
           )}
@@ -185,7 +186,7 @@ export default function RegistrarIngreso() {
           <select
             value={cuentaId}
             onChange={(e) => setCuentaId(e.target.value)}
-            className="w-full rounded-md border border-slate-300 px-3 py-2 focus:border-brand-500 focus:outline-none focus:ring-1 focus:ring-brand-500"
+            className="w-full rounded-md border border-slate-300 dark:border-slate-600 px-3 py-2 focus:border-brand-500 focus:outline-none focus:ring-1 focus:ring-brand-500 dark:bg-slate-700 dark:text-slate-100"
           >
             {cuentas.map((c) => (
               <option key={c.id} value={c.id}>
@@ -201,7 +202,7 @@ export default function RegistrarIngreso() {
               type="date"
               value={fecha}
               onChange={(e) => setFecha(e.target.value)}
-              className="w-full rounded-md border border-slate-300 px-3 py-2 focus:border-brand-500 focus:outline-none focus:ring-1 focus:ring-brand-500"
+              className="w-full rounded-md border border-slate-300 dark:border-slate-600 px-3 py-2 focus:border-brand-500 focus:outline-none focus:ring-1 focus:ring-brand-500 dark:bg-slate-700 dark:text-slate-100"
             />
           </Campo>
 
@@ -209,7 +210,7 @@ export default function RegistrarIngreso() {
             <select
               value={categoriaId}
               onChange={(e) => setCategoriaId(e.target.value)}
-              className="w-full rounded-md border border-slate-300 px-3 py-2 focus:border-brand-500 focus:outline-none focus:ring-1 focus:ring-brand-500"
+              className="w-full rounded-md border border-slate-300 dark:border-slate-600 px-3 py-2 focus:border-brand-500 focus:outline-none focus:ring-1 focus:ring-brand-500 dark:bg-slate-700 dark:text-slate-100"
             >
               <option value="">— Sin categoría —</option>
               {categorias.map((c) => (
@@ -227,22 +228,22 @@ export default function RegistrarIngreso() {
             value={descripcion}
             onChange={(e) => setDescripcion(e.target.value)}
             placeholder="Ej: Quincena junio"
-            className="w-full rounded-md border border-slate-300 px-3 py-2 focus:border-brand-500 focus:outline-none focus:ring-1 focus:ring-brand-500"
+            className="w-full rounded-md border border-slate-300 dark:border-slate-600 px-3 py-2 focus:border-brand-500 focus:outline-none focus:ring-1 focus:ring-brand-500 dark:bg-slate-700 dark:text-slate-100"
           />
         </Campo>
 
-        <label className="flex cursor-pointer items-start gap-3 rounded-lg border border-slate-200 bg-slate-50 p-3">
+        <label className="flex cursor-pointer items-start gap-3 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-700/50 p-3">
           <input
             type="checkbox"
             checked={esQuincena}
             onChange={(e) => setEsQuincena(e.target.checked)}
-            className="mt-0.5 h-4 w-4 shrink-0 rounded border-slate-300 text-brand-600 focus:ring-brand-500"
+            className="mt-0.5 h-4 w-4 shrink-0 rounded border-slate-300 dark:border-slate-600 text-brand-600 dark:text-brand-400 focus:ring-brand-500"
           />
           <span className="min-w-0">
-            <span className="block text-sm font-medium text-slate-800">
+            <span className="block text-sm font-medium text-slate-800 dark:text-slate-200">
               Este es mi pago de quincena (inicia un nuevo ciclo)
             </span>
-            <span className="mt-0.5 block text-xs text-slate-500">
+            <span className="mt-0.5 block text-xs text-slate-500 dark:text-slate-400">
               Marca esto cuando registres tu sueldo/quincena, para que la app
               cuente el ciclo desde hoy.
             </span>
@@ -250,8 +251,8 @@ export default function RegistrarIngreso() {
         </label>
       </div>
 
-      <div className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
-        <div className="mb-4 grid grid-cols-2 gap-2 rounded-lg bg-slate-100 p-1">
+      <div className="rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 p-5 shadow-sm">
+        <div className="mb-4 grid grid-cols-2 gap-2 rounded-lg bg-slate-100 dark:bg-slate-700 p-1">
           <BotonToggle activo={modo === 'reparto'} onClick={() => setModo('reparto')}>
             Repartir automático por %
           </BotonToggle>
@@ -263,17 +264,17 @@ export default function RegistrarIngreso() {
         {modo === 'reparto' ? (
           <div className="space-y-2">
             <div className="flex items-center justify-between">
-              <p className="text-sm text-slate-500">Previsualización del reparto</p>
+              <p className="text-sm text-slate-500 dark:text-slate-400">Previsualización del reparto</p>
               <button
                 type="button"
                 onClick={restablecerReparto}
-                className="text-xs text-brand-600 hover:underline"
+                className="text-xs text-brand-600 dark:text-brand-400 hover:underline"
               >
                 Recalcular por %
               </button>
             </div>
 
-            <div className="divide-y divide-slate-100 rounded-lg border border-slate-200">
+            <div className="divide-y divide-slate-100 dark:divide-slate-700/50 rounded-lg border border-slate-200 dark:border-slate-700">
               {bolsillosReparto.map((b) => (
                 <div key={b.id} className="flex items-center gap-3 px-3 py-2.5">
                   <span
@@ -282,23 +283,23 @@ export default function RegistrarIngreso() {
                     aria-hidden="true"
                   />
                   <div className="min-w-0 flex-1">
-                    <p className="truncate text-sm font-medium text-slate-800">
+                    <p className="truncate text-sm font-medium text-slate-800 dark:text-slate-200">
                       {b.nombre}
                     </p>
-                    <p className="text-xs text-slate-400">{b.porcentaje}%</p>
+                    <p className="text-xs text-slate-400 dark:text-slate-500">{b.porcentaje}%</p>
                   </div>
                   <div className="text-right">
                     <div className="flex items-center gap-1">
-                      <span className="text-slate-400">$</span>
+                      <span className="text-slate-400 dark:text-slate-500">$</span>
                       <input
                         type="text"
                         inputMode="numeric"
                         value={reparto[b.id] ?? ''}
                         onChange={(e) => cambiarReparto(b.id, e.target.value)}
-                        className="w-28 rounded-md border border-slate-300 px-2 py-1.5 text-right text-sm focus:border-brand-500 focus:outline-none focus:ring-1 focus:ring-brand-500"
+                        className="w-28 rounded-md border border-slate-300 dark:border-slate-600 px-2 py-1.5 text-right text-sm focus:border-brand-500 focus:outline-none focus:ring-1 focus:ring-brand-500 dark:bg-slate-700 dark:text-slate-100"
                       />
                     </div>
-                    <p className="mt-0.5 text-xs text-slate-400">
+                    <p className="mt-0.5 text-xs text-slate-400 dark:text-slate-500">
                       {formatCOP(parseMontoInput(reparto[b.id] ?? ''))}
                     </p>
                   </div>
@@ -310,8 +311,8 @@ export default function RegistrarIngreso() {
               className={[
                 'flex justify-between rounded-lg px-3 py-2 text-sm',
                 diferenciaReparto === 0
-                  ? 'bg-green-50 text-green-700'
-                  : 'bg-red-50 text-red-700',
+                  ? 'bg-green-50 dark:bg-green-900/30 text-green-700 dark:text-green-400'
+                  : 'bg-red-50 dark:bg-red-900/30 text-red-700 dark:text-red-400',
               ].join(' ')}
             >
               <span>Suma del reparto</span>
@@ -327,7 +328,7 @@ export default function RegistrarIngreso() {
             <select
               value={bolsilloCompletoId}
               onChange={(e) => setBolsilloCompletoId(e.target.value)}
-              className="w-full rounded-md border border-slate-300 px-3 py-2 focus:border-brand-500 focus:outline-none focus:ring-1 focus:ring-brand-500"
+              className="w-full rounded-md border border-slate-300 dark:border-slate-600 px-3 py-2 focus:border-brand-500 focus:outline-none focus:ring-1 focus:ring-brand-500 dark:bg-slate-700 dark:text-slate-100"
             >
               {bolsillos.map((b) => (
                 <option key={b.id} value={b.id}>
@@ -336,7 +337,7 @@ export default function RegistrarIngreso() {
               ))}
             </select>
             {montoNum > 0 && bolsilloCompletoId && (
-              <p className="mt-2 text-sm text-slate-500">
+              <p className="mt-2 text-sm text-slate-500 dark:text-slate-400">
                 Entrarán {formatCOP(montoNum)} a{' '}
                 <strong>
                   {bolsillos.find((b) => b.id === bolsilloCompletoId)?.nombre}
@@ -349,7 +350,7 @@ export default function RegistrarIngreso() {
       </div>
 
       {errorGuardar && (
-        <p className="rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700">
+        <p className="rounded-lg bg-red-50 dark:bg-red-900/30 px-3 py-2 text-sm text-red-700 dark:text-red-400" role="alert">
           {errorGuardar}
         </p>
       )}
@@ -365,30 +366,15 @@ export default function RegistrarIngreso() {
         </button>
         <Link
           to="/movimientos"
-          className="text-sm font-medium text-slate-500 hover:text-slate-800"
+          className="text-sm font-medium text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-slate-200"
         >
           Cancelar
         </Link>
       </div>
       {!guardando && errores.length > 0 && montoNum > 0 && (
-        <p className="text-xs text-slate-400">{errores[0]}</p>
+        <p className="text-xs text-slate-400 dark:text-slate-500">{errores[0]}</p>
       )}
     </section>
-  )
-}
-
-function Campo({
-  label,
-  children,
-}: {
-  label: string
-  children: React.ReactNode
-}) {
-  return (
-    <label className="block">
-      <span className="mb-1 block text-sm font-medium text-slate-700">{label}</span>
-      {children}
-    </label>
   )
 }
 
@@ -408,8 +394,8 @@ function BotonToggle({
       className={[
         'rounded-md px-3 py-2 text-xs font-medium transition-colors',
         activo
-          ? 'bg-white text-brand-700 shadow-sm'
-          : 'text-slate-500 hover:text-slate-700',
+          ? 'bg-white dark:bg-slate-800 text-brand-700 dark:text-brand-300 shadow-sm'
+          : 'text-slate-500 dark:text-slate-400 hover:text-slate-700 dark:hover:text-slate-300',
       ].join(' ')}
     >
       {children}

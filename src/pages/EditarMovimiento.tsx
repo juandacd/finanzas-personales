@@ -4,11 +4,14 @@ import { updateRowById } from '@/lib/sheets'
 import { useFinanzas } from '@/lib/FinanzasContext'
 import { formatCOP, parseMontoInput } from '@/lib/format'
 import type { MovimientoRow } from '@/types/sheets'
+import { Campo } from '@/components/ui'
 
 export default function EditarMovimiento() {
   const { id } = useParams<{ id: string }>()
   const navigate = useNavigate()
-  const { movimientos, bolsillos, cuentas, categorias, refrescar } = useFinanzas()
+  const { movimientos, bolsillos: bolsillosAll, cuentas: cuentasAll, categorias, refrescar } = useFinanzas()
+  const bolsillos = useMemo(() => bolsillosAll.filter((b) => b.activo), [bolsillosAll])
+  const cuentas = useMemo(() => cuentasAll.filter((c) => c.activo), [cuentasAll])
 
   const original = useMemo(
     () => movimientos.find((m) => m.id === id) ?? null,
@@ -45,10 +48,10 @@ export default function EditarMovimiento() {
   if (!original) {
     return (
       <section className="space-y-4">
-        <Link to="/movimientos" className="text-sm text-brand-600 hover:underline">
+        <Link to="/movimientos" className="text-sm text-brand-600 dark:text-brand-400 hover:underline">
           ← Movimientos
         </Link>
-        <p className="text-sm text-slate-500">
+        <p className="text-sm text-slate-500 dark:text-slate-400">
           No se encontró el movimiento. Puede que se haya borrado.
         </p>
       </section>
@@ -57,6 +60,8 @@ export default function EditarMovimiento() {
 
   const tipo = original.tipo
   const montoNum = parseMontoInput(monto)
+  const bolsillosActivos = bolsillos.filter((b) => b.activo)
+  const cuentasActivas = cuentas.filter((c) => c.activo)
   const categoriasTipo = categorias.filter((c) =>
     tipo === 'ingreso' ? c.tipo === 'ingreso' : c.tipo === 'egreso',
   )
@@ -112,29 +117,29 @@ export default function EditarMovimiento() {
   return (
     <section className="space-y-6">
       <div>
-        <Link to="/movimientos" className="text-sm text-brand-600 hover:underline">
+        <Link to="/movimientos" className="text-sm text-brand-600 dark:text-brand-400 hover:underline">
           ← Movimientos
         </Link>
-        <h1 className="mt-1 text-2xl font-semibold text-slate-900">
+        <h1 className="mt-1 text-2xl font-semibold text-slate-900 dark:text-slate-100">
           Editar movimiento
         </h1>
-        <p className="mt-1 text-sm text-slate-500">Tipo: {tipo}</p>
+        <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">Tipo: {tipo}</p>
       </div>
 
-      <div className="space-y-4 rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
+      <div className="space-y-4 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 p-5 shadow-sm">
         <Campo label="Monto (COP)">
           <div className="flex items-center gap-1">
-            <span className="text-slate-400">$</span>
+            <span className="text-slate-400 dark:text-slate-500">$</span>
             <input
               type="text"
               inputMode="numeric"
               value={monto}
               onChange={(e) => setMonto(e.target.value)}
-              className="w-full rounded-md border border-slate-300 px-3 py-2 text-right text-lg font-medium focus:border-brand-500 focus:outline-none focus:ring-1 focus:ring-brand-500"
+              className="w-full rounded-md border border-slate-300 dark:border-slate-600 px-3 py-2 text-right text-lg font-medium focus:border-brand-500 focus:outline-none focus:ring-1 focus:ring-brand-500 dark:bg-slate-700 dark:text-slate-100"
             />
           </div>
           {montoNum > 0 && (
-            <p className="mt-1 text-right text-xs text-slate-400">
+            <p className="mt-1 text-right text-xs text-slate-400 dark:text-slate-500">
               {formatCOP(montoNum)}
             </p>
           )}
@@ -145,7 +150,7 @@ export default function EditarMovimiento() {
             type="date"
             value={fecha}
             onChange={(e) => setFecha(e.target.value)}
-            className="w-full rounded-md border border-slate-300 px-3 py-2 focus:border-brand-500 focus:outline-none focus:ring-1 focus:ring-brand-500"
+            className="w-full rounded-md border border-slate-300 dark:border-slate-600 px-3 py-2 focus:border-brand-500 focus:outline-none focus:ring-1 focus:ring-brand-500 dark:bg-slate-700 dark:text-slate-100"
           />
         </Campo>
 
@@ -158,9 +163,9 @@ export default function EditarMovimiento() {
             <select
               value={bolsilloId}
               onChange={(e) => setBolsilloId(e.target.value)}
-              className="w-full rounded-md border border-slate-300 px-3 py-2 focus:border-brand-500 focus:outline-none focus:ring-1 focus:ring-brand-500"
+              className="w-full rounded-md border border-slate-300 dark:border-slate-600 px-3 py-2 focus:border-brand-500 focus:outline-none focus:ring-1 focus:ring-brand-500 dark:bg-slate-700 dark:text-slate-100"
             >
-              {bolsillos.map((b) => (
+              {bolsillosActivos.map((b) => (
                 <option key={b.id} value={b.id}>
                   {b.nombre}
                 </option>
@@ -174,9 +179,9 @@ export default function EditarMovimiento() {
             <select
               value={bolsilloDestinoId}
               onChange={(e) => setBolsilloDestinoId(e.target.value)}
-              className="w-full rounded-md border border-slate-300 px-3 py-2 focus:border-brand-500 focus:outline-none focus:ring-1 focus:ring-brand-500"
+              className="w-full rounded-md border border-slate-300 dark:border-slate-600 px-3 py-2 focus:border-brand-500 focus:outline-none focus:ring-1 focus:ring-brand-500 dark:bg-slate-700 dark:text-slate-100"
             >
-              {bolsillos.map((b) => (
+              {bolsillosActivos.map((b) => (
                 <option key={b.id} value={b.id}>
                   {b.nombre}
                 </option>
@@ -192,9 +197,9 @@ export default function EditarMovimiento() {
             <select
               value={cuentaId}
               onChange={(e) => setCuentaId(e.target.value)}
-              className="w-full rounded-md border border-slate-300 px-3 py-2 focus:border-brand-500 focus:outline-none focus:ring-1 focus:ring-brand-500"
+              className="w-full rounded-md border border-slate-300 dark:border-slate-600 px-3 py-2 focus:border-brand-500 focus:outline-none focus:ring-1 focus:ring-brand-500 dark:bg-slate-700 dark:text-slate-100"
             >
-              {cuentas.map((c) => (
+              {cuentasActivas.map((c) => (
                 <option key={c.id} value={c.id}>
                   {c.nombre}
                 </option>
@@ -208,9 +213,9 @@ export default function EditarMovimiento() {
             <select
               value={cuentaDestinoId}
               onChange={(e) => setCuentaDestinoId(e.target.value)}
-              className="w-full rounded-md border border-slate-300 px-3 py-2 focus:border-brand-500 focus:outline-none focus:ring-1 focus:ring-brand-500"
+              className="w-full rounded-md border border-slate-300 dark:border-slate-600 px-3 py-2 focus:border-brand-500 focus:outline-none focus:ring-1 focus:ring-brand-500 dark:bg-slate-700 dark:text-slate-100"
             >
-              {cuentas.map((c) => (
+              {cuentasActivas.map((c) => (
                 <option key={c.id} value={c.id}>
                   {c.nombre}
                 </option>
@@ -224,7 +229,7 @@ export default function EditarMovimiento() {
             <select
               value={categoriaId}
               onChange={(e) => setCategoriaId(e.target.value)}
-              className="w-full rounded-md border border-slate-300 px-3 py-2 focus:border-brand-500 focus:outline-none focus:ring-1 focus:ring-brand-500"
+              className="w-full rounded-md border border-slate-300 dark:border-slate-600 px-3 py-2 focus:border-brand-500 focus:outline-none focus:ring-1 focus:ring-brand-500 dark:bg-slate-700 dark:text-slate-100"
             >
               <option value="">— Sin categoría —</option>
               {categoriasTipo.map((c) => (
@@ -241,13 +246,13 @@ export default function EditarMovimiento() {
             type="text"
             value={descripcion}
             onChange={(e) => setDescripcion(e.target.value)}
-            className="w-full rounded-md border border-slate-300 px-3 py-2 focus:border-brand-500 focus:outline-none focus:ring-1 focus:ring-brand-500"
+            className="w-full rounded-md border border-slate-300 dark:border-slate-600 px-3 py-2 focus:border-brand-500 focus:outline-none focus:ring-1 focus:ring-brand-500 dark:bg-slate-700 dark:text-slate-100"
           />
         </Campo>
       </div>
 
       {errorGuardar && (
-        <p className="rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700">
+        <p className="rounded-lg bg-red-50 dark:bg-red-900/30 px-3 py-2 text-sm text-red-700 dark:text-red-400" role="alert">
           {errorGuardar}
         </p>
       )}
@@ -263,29 +268,14 @@ export default function EditarMovimiento() {
         </button>
         <Link
           to="/movimientos"
-          className="text-sm font-medium text-slate-500 hover:text-slate-800"
+          className="text-sm font-medium text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-slate-200"
         >
           Cancelar
         </Link>
       </div>
       {!guardando && errores.length > 0 && (
-        <p className="text-xs text-slate-400">{errores[0]}</p>
+        <p className="text-xs text-slate-400 dark:text-slate-500">{errores[0]}</p>
       )}
     </section>
-  )
-}
-
-function Campo({
-  label,
-  children,
-}: {
-  label: string
-  children: React.ReactNode
-}) {
-  return (
-    <label className="block">
-      <span className="mb-1 block text-sm font-medium text-slate-700">{label}</span>
-      {children}
-    </label>
   )
 }

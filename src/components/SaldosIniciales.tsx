@@ -1,21 +1,13 @@
 import { useEffect, useMemo, useState } from 'react'
 import { getRows, updateRow } from '@/lib/sheets'
 import { useFinanzas } from '@/lib/FinanzasContext'
-import { formatCOP } from '@/lib/format'
+import { formatCOP, parseMontoInput } from '@/lib/format'
 import type { BolsilloRow, CuentaRow } from '@/types/sheets'
 
 /** Fila de datos junto con su número de fila en la hoja (para updateRow). */
 interface ConFila<T> {
   row: T
   fila: number
-}
-
-/** Convierte texto libre en un entero (permite escribir "280.622" o "280622"). */
-function parseMonto(texto: string): number {
-  const limpio = texto.replace(/[^\d-]/g, '')
-  if (limpio === '' || limpio === '-') return 0
-  const n = Number(limpio)
-  return Number.isFinite(n) ? n : 0
 }
 
 export default function SaldosIniciales() {
@@ -59,12 +51,12 @@ export default function SaldosIniciales() {
   useEffect(cargar, [])
 
   const totalCuentas = useMemo(
-    () => cuentas.reduce((acc, { row }) => acc + parseMonto(valores[row.id] ?? ''), 0),
+    () => cuentas.reduce((acc, { row }) => acc + parseMontoInput(valores[row.id] ?? ''), 0),
     [cuentas, valores],
   )
   const totalBolsillos = useMemo(
     () =>
-      bolsillos.reduce((acc, { row }) => acc + parseMonto(valores[row.id] ?? ''), 0),
+      bolsillos.reduce((acc, { row }) => acc + parseMontoInput(valores[row.id] ?? ''), 0),
     [bolsillos, valores],
   )
   const diferencia = totalCuentas - totalBolsillos
@@ -83,13 +75,13 @@ export default function SaldosIniciales() {
       for (const { row, fila } of cuentas) {
         await updateRow('Cuentas', fila, {
           ...row,
-          saldo_inicial: parseMonto(valores[row.id] ?? ''),
+          saldo_inicial: parseMontoInput(valores[row.id] ?? ''),
         })
       }
       for (const { row, fila } of bolsillos) {
         await updateRow('Bolsillos', fila, {
           ...row,
-          saldo_inicial: parseMonto(valores[row.id] ?? ''),
+          saldo_inicial: parseMontoInput(valores[row.id] ?? ''),
         })
       }
       setGuardadoOk(true)
@@ -108,8 +100,8 @@ export default function SaldosIniciales() {
 
   if (cargando) {
     return (
-      <div className="flex items-center gap-3 text-sm text-slate-500">
-        <span className="h-4 w-4 animate-spin rounded-full border-2 border-slate-300 border-t-brand-500" />
+      <div className="flex items-center gap-3 text-sm text-slate-500 dark:text-slate-400">
+        <span className="h-4 w-4 animate-spin rounded-full border-2 border-slate-300 dark:border-slate-600 border-t-brand-500" />
         Cargando saldos…
       </div>
     )
@@ -119,8 +111,8 @@ export default function SaldosIniciales() {
     <div className="space-y-6">
       {/* Cuentas */}
       <div>
-        <h3 className="mb-2 text-sm font-semibold text-slate-700">Cuentas</h3>
-        <div className="divide-y divide-slate-100 rounded-lg border border-slate-200">
+        <h3 className="mb-2 text-sm font-semibold text-slate-700 dark:text-slate-300">Cuentas</h3>
+        <div className="divide-y divide-slate-100 dark:divide-slate-700/50 rounded-lg border border-slate-200 dark:border-slate-700">
           {cuentas.map(({ row }) => (
             <FilaSaldo
               key={row.id}
@@ -136,8 +128,8 @@ export default function SaldosIniciales() {
 
       {/* Bolsillos */}
       <div>
-        <h3 className="mb-2 text-sm font-semibold text-slate-700">Bolsillos</h3>
-        <div className="divide-y divide-slate-100 rounded-lg border border-slate-200">
+        <h3 className="mb-2 text-sm font-semibold text-slate-700 dark:text-slate-300">Bolsillos</h3>
+        <div className="divide-y divide-slate-100 dark:divide-slate-700/50 rounded-lg border border-slate-200 dark:border-slate-700">
           {bolsillos.map(({ row }) => (
             <FilaSaldo
               key={row.id}
@@ -153,11 +145,11 @@ export default function SaldosIniciales() {
 
       {/* Indicador de cuadre */}
       {cuadrado ? (
-        <div className="rounded-lg bg-green-50 px-4 py-3 text-sm font-medium text-green-700">
+        <div className="rounded-lg bg-green-50 dark:bg-green-900/30 px-4 py-3 text-sm font-medium text-green-700 dark:text-green-400">
           ✓ Cuadrado — cuentas y bolsillos suman lo mismo ({formatCOP(totalCuentas)}).
         </div>
       ) : (
-        <div className="rounded-lg bg-red-50 px-4 py-3 text-sm text-red-700">
+        <div className="rounded-lg bg-red-50 dark:bg-red-900/30 px-4 py-3 text-sm text-red-700 dark:text-red-400">
           <p className="font-medium">
             Diferencia: {formatCOP(Math.abs(diferencia))}{' '}
             {diferencia > 0 ? '(sobra en cuentas)' : '(sobra en bolsillos)'}
@@ -171,7 +163,7 @@ export default function SaldosIniciales() {
       {error && (
         <p
           role="alert"
-          className="rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700"
+          className="rounded-lg bg-red-50 dark:bg-red-900/30 px-3 py-2 text-sm text-red-700 dark:text-red-400"
         >
           {error}
         </p>
@@ -187,7 +179,7 @@ export default function SaldosIniciales() {
           {guardando ? 'Guardando…' : 'Guardar saldos iniciales'}
         </button>
         {guardadoOk && !guardando && (
-          <span className="text-sm font-medium text-green-700">
+          <span className="text-sm font-medium text-green-700 dark:text-green-400">
             ✓ Guardado
           </span>
         )}
@@ -209,7 +201,7 @@ function FilaSaldo({
   valor: string
   onChange: (texto: string) => void
 }) {
-  const monto = parseMonto(valor)
+  const monto = parseMontoInput(valor)
   return (
     <div className="flex items-center gap-3 px-3 py-2.5">
       {color && (
@@ -220,22 +212,22 @@ function FilaSaldo({
         />
       )}
       <div className="min-w-0 flex-1">
-        <p className="truncate text-sm font-medium text-slate-800">{nombre}</p>
-        {etiqueta && <p className="text-xs text-slate-400">{etiqueta}</p>}
+        <p className="truncate text-sm font-medium text-slate-800 dark:text-slate-200">{nombre}</p>
+        {etiqueta && <p className="text-xs text-slate-400 dark:text-slate-500">{etiqueta}</p>}
       </div>
       <div className="text-right">
         <div className="flex items-center gap-1">
-          <span className="text-slate-400">$</span>
+          <span className="text-slate-400 dark:text-slate-500">$</span>
           <input
             type="text"
             inputMode="numeric"
             value={valor}
             onChange={(e) => onChange(e.target.value)}
-            className="w-32 rounded-md border border-slate-300 px-2 py-1.5 text-right text-sm focus:border-brand-500 focus:outline-none focus:ring-1 focus:ring-brand-500"
+            className="w-32 rounded-md border border-slate-300 dark:border-slate-600 px-2 py-1.5 text-right text-sm dark:bg-slate-700 dark:text-slate-100 focus:border-brand-500 focus:outline-none focus:ring-1 focus:ring-brand-500"
             placeholder="0"
           />
         </div>
-        <p className="mt-0.5 text-xs text-slate-400">{formatCOP(monto)}</p>
+        <p className="mt-0.5 text-xs text-slate-400 dark:text-slate-500">{formatCOP(monto)}</p>
       </div>
     </div>
   )
@@ -244,8 +236,8 @@ function FilaSaldo({
 function TotalLinea({ label, valor }: { label: string; valor: number }) {
   return (
     <div className="mt-2 flex justify-between px-1 text-sm">
-      <span className="text-slate-500">{label}</span>
-      <span className="font-semibold text-slate-900">{formatCOP(valor)}</span>
+      <span className="text-slate-500 dark:text-slate-400">{label}</span>
+      <span className="font-semibold text-slate-900 dark:text-slate-100">{formatCOP(valor)}</span>
     </div>
   )
 }

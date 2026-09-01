@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { appendRow, generarId } from '@/lib/sheets'
 import { useFinanzas } from '@/lib/FinanzasContext'
 import { formatCOP, hoyLocal, parseMontoInput } from '@/lib/format'
+import { inputCls } from '@/components/ui'
 
 export default function PrestamosIniciales() {
   const { prestamos, refrescar } = useFinanzas()
@@ -53,7 +54,7 @@ export default function PrestamosIniciales() {
 
   return (
     <div className="space-y-4">
-      <p className="rounded-lg bg-slate-50 px-3 py-2 text-xs text-slate-500">
+      <p className="rounded-lg bg-slate-50 dark:bg-slate-700/50 px-3 py-2 text-xs text-slate-500 dark:text-slate-400">
         Dinero que ya te debían <strong>antes</strong> de usar la app. No descuenta
         saldo (esa plata salió antes). Cuando te paguen, regístralo en la página
         Préstamos y ahí sí entrará a tu cuenta.
@@ -65,35 +66,35 @@ export default function PrestamosIniciales() {
           value={persona}
           onChange={(e) => setPersona(e.target.value)}
           placeholder="Persona"
-          className={inputCls}
+          className={`${inputCls} text-sm`}
         />
         <div className="flex items-center gap-1">
-          <span className="text-slate-400">$</span>
+          <span className="text-slate-400 dark:text-slate-500">$</span>
           <input
             type="text"
             inputMode="numeric"
             value={monto}
             onChange={(e) => setMonto(e.target.value)}
             placeholder="Monto"
-            className={`${inputCls} text-right`}
+            className={`${inputCls} text-right text-sm`}
           />
         </div>
         <label className="text-sm">
-          <span className="mb-1 block text-slate-500">Fecha del préstamo</span>
+          <span className="mb-1 block text-slate-500 dark:text-slate-400">Fecha del préstamo</span>
           <input
             type="date"
             value={fechaPrestamo}
             onChange={(e) => setFechaPrestamo(e.target.value)}
-            className={inputCls}
+            className={`${inputCls} text-sm`}
           />
         </label>
         <label className="text-sm">
-          <span className="mb-1 block text-slate-500">Fecha esperada (opcional)</span>
+          <span className="mb-1 block text-slate-500 dark:text-slate-400">Fecha esperada (opcional)</span>
           <input
             type="date"
             value={fechaEsperada}
             onChange={(e) => setFechaEsperada(e.target.value)}
-            className={inputCls}
+            className={`${inputCls} text-sm`}
           />
         </label>
         <input
@@ -101,12 +102,12 @@ export default function PrestamosIniciales() {
           value={notas}
           onChange={(e) => setNotas(e.target.value)}
           placeholder="Notas (opcional)"
-          className={`${inputCls} sm:col-span-2`}
+          className={`${inputCls} text-sm sm:col-span-2`}
         />
       </div>
 
       {error && (
-        <p className="rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700">{error}</p>
+        <p className="rounded-lg bg-red-50 dark:bg-red-900/30 px-3 py-2 text-sm text-red-700 dark:text-red-400" role="alert">{error}</p>
       )}
 
       <div className="flex items-center gap-3">
@@ -119,21 +120,21 @@ export default function PrestamosIniciales() {
           {guardando ? 'Agregando…' : 'Agregar préstamo inicial'}
         </button>
         {okMsg && !guardando && (
-          <span className="text-sm font-medium text-green-700">✓ {okMsg}</span>
+          <span className="text-sm font-medium text-green-700 dark:text-green-400">✓ {okMsg}</span>
         )}
       </div>
 
       {iniciales.length > 0 && (
-        <ul className="divide-y divide-slate-100 rounded-lg border border-slate-200">
+        <ul className="divide-y divide-slate-100 dark:divide-slate-700/50 rounded-lg border border-slate-200 dark:border-slate-700">
           {iniciales.map(({ prestamo, pendiente }) => (
             <li
               key={prestamo.id}
               className="flex items-center justify-between gap-3 px-3 py-2 text-sm"
             >
-              <span className="min-w-0 truncate text-slate-800">
+              <span className="min-w-0 truncate text-slate-800 dark:text-slate-200">
                 {prestamo.persona}
               </span>
-              <span className="shrink-0 text-slate-500">
+              <span className="shrink-0 text-slate-500 dark:text-slate-400">
                 pendiente {formatCOP(pendiente)}
               </span>
             </li>
@@ -143,6 +144,3 @@ export default function PrestamosIniciales() {
     </div>
   )
 }
-
-const inputCls =
-  'w-full rounded-md border border-slate-300 px-3 py-2 text-sm focus:border-brand-500 focus:outline-none focus:ring-1 focus:ring-brand-500'

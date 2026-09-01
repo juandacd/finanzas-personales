@@ -32,18 +32,18 @@ export default function Inicio() {
 
   return (
     <section>
-      <h1 className="text-3xl font-bold text-slate-900">Mis Finanzas</h1>
-      <p className="mt-1 text-slate-600">Bienvenido. Este es el resumen de tu dinero.</p>
+      <h1 className="text-3xl font-bold text-slate-900 dark:text-slate-100">Mis Finanzas</h1>
+      <p className="mt-1 text-slate-600 dark:text-slate-400">Bienvenido. Este es el resumen de tu dinero.</p>
 
       {error && (
-        <p className="mt-6 rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700">
+        <p className="mt-6 rounded-lg bg-red-50 dark:bg-red-900/30 px-3 py-2 text-sm text-red-700 dark:text-red-400" role="alert">
           {error}
         </p>
       )}
 
       {cargando && !bolsillos.length ? (
-        <div className="mt-8 flex items-center gap-3 text-sm text-slate-500">
-          <span className="h-5 w-5 animate-spin rounded-full border-2 border-slate-300 border-t-brand-500" />
+        <div className="mt-8 flex items-center gap-3 text-sm text-slate-500 dark:text-slate-400">
+          <span className="h-5 w-5 animate-spin rounded-full border-2 border-slate-300 dark:border-slate-600 border-t-brand-500" />
           Cargando…
         </div>
       ) : (
@@ -68,22 +68,22 @@ export default function Inicio() {
 
           {/* Te deben (préstamos por cobrar) — NO forma parte del saldo real */}
           {prestamosPendientes.length > 0 && (
-            <div className="mt-4 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+            <div className="mt-4 rounded-2xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 p-5 shadow-sm">
               <div className="flex items-start justify-between gap-2">
                 <div>
-                  <p className="text-xs uppercase tracking-wide text-slate-400">
+                  <p className="text-xs uppercase tracking-wide text-slate-400 dark:text-slate-500">
                     Te deben
                   </p>
-                  <p className="mt-0.5 text-2xl font-bold text-slate-900">
+                  <p className="mt-0.5 text-2xl font-bold text-slate-900 dark:text-slate-100">
                     {formatCOP(totalPorCobrar)}
                   </p>
-                  <span className="mt-1 inline-block rounded-full bg-slate-100 px-2 py-0.5 text-[11px] font-medium text-slate-500">
+                  <span className="mt-1 inline-block rounded-full bg-slate-100 dark:bg-slate-700 px-2 py-0.5 text-[11px] font-medium text-slate-500 dark:text-slate-400">
                     No incluido en tu saldo
                   </span>
                 </div>
                 <Link
                   to="/prestamos"
-                  className="shrink-0 text-xs font-medium text-brand-600 hover:underline"
+                  className="shrink-0 text-xs font-medium text-brand-600 dark:text-brand-400 hover:underline"
                 >
                   Ver todos
                 </Link>
@@ -97,18 +97,18 @@ export default function Inicio() {
                       key={prestamo.id}
                       className={[
                         'flex items-center justify-between gap-2 rounded-lg border px-3 py-2 text-sm',
-                        vencido ? 'border-red-300 bg-red-50' : 'border-slate-100',
+                        vencido ? 'border-red-300 bg-red-50 dark:bg-red-900/30' : 'border-slate-100 dark:border-slate-700/50',
                       ].join(' ')}
                     >
-                      <span className="min-w-0 truncate font-medium text-slate-800">
+                      <span className="min-w-0 truncate font-medium text-slate-800 dark:text-slate-200">
                         {prestamo.persona}
                         {vencido && (
-                          <span className="ml-2 rounded-full bg-red-100 px-1.5 py-0.5 text-[10px] font-medium text-red-700">
+                          <span className="ml-2 rounded-full bg-red-100 dark:bg-red-900/40 px-1.5 py-0.5 text-[10px] font-medium text-red-700 dark:text-red-400">
                             Vencido
                           </span>
                         )}
                       </span>
-                      <span className="shrink-0 font-semibold text-slate-900">
+                      <span className="shrink-0 font-semibold text-slate-900 dark:text-slate-100">
                         {formatCOP(pendiente)}
                       </span>
                     </li>
@@ -120,7 +120,7 @@ export default function Inicio() {
 
           {/* Indicador global de pagos próximos (≤ 7 días o vencidos) */}
           {pendientes.length > 0 && (
-            <div className="mt-4 rounded-xl border border-amber-300 bg-amber-50 px-4 py-3 text-sm text-amber-800">
+            <div className="mt-4 rounded-xl border border-amber-300 bg-amber-50 dark:bg-amber-900/30 px-4 py-3 text-sm text-amber-800 dark:text-amber-300">
               Tienes <strong>{pendientes.length}</strong>{' '}
               {pendientes.length === 1 ? 'pago próximo' : 'pagos próximos'} por{' '}
               <strong>{formatCOP(totalPendiente)}</strong> en los próximos 7 días.
@@ -137,17 +137,17 @@ export default function Inicio() {
             </Link>
             <Link
               to="/gasto"
-              className="rounded-xl border border-slate-300 bg-white px-4 py-4 text-center text-base font-semibold text-slate-700 shadow-sm hover:bg-slate-50"
+              className="rounded-xl border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-800 px-4 py-4 text-center text-base font-semibold text-slate-700 dark:text-slate-300 shadow-sm hover:bg-slate-50 dark:hover:bg-slate-700/50"
             >
               + Gasto
             </Link>
           </div>
 
           {/* Bolsillos en filas compactas */}
-          <h2 className="mb-2 mt-8 text-sm font-semibold uppercase tracking-wide text-slate-400">
+          <h2 className="mb-2 mt-8 text-sm font-semibold uppercase tracking-wide text-slate-400 dark:text-slate-500">
             Bolsillos
           </h2>
-          <ul className="divide-y divide-slate-100 rounded-xl border border-slate-200 bg-white">
+          <ul className="divide-y divide-slate-100 dark:divide-slate-700/50 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800">
             {activos.map((b) => (
               <li key={b.id} className="flex items-center gap-3 px-4 py-3">
                 <span
@@ -155,10 +155,10 @@ export default function Inicio() {
                   style={{ backgroundColor: b.color }}
                   aria-hidden="true"
                 />
-                <span className="flex-1 text-sm font-medium text-slate-800">
+                <span className="flex-1 text-sm font-medium text-slate-800 dark:text-slate-200">
                   {b.nombre}
                 </span>
-                <span className="text-sm font-semibold text-slate-900">
+                <span className="shrink-0 whitespace-nowrap text-sm font-semibold text-slate-900 dark:text-slate-100">
                   {formatCOP(saldos.bolsillos[b.id] ?? 0)}
                 </span>
               </li>
@@ -169,10 +169,10 @@ export default function Inicio() {
           {metasActivas.length > 0 && (
             <>
               <div className="mb-2 mt-8 flex items-center justify-between">
-                <h2 className="text-sm font-semibold uppercase tracking-wide text-slate-400">
+                <h2 className="text-sm font-semibold uppercase tracking-wide text-slate-400 dark:text-slate-500">
                   Metas
                 </h2>
-                <Link to="/metas" className="text-xs font-medium text-brand-600 hover:underline">
+                <Link to="/metas" className="text-xs font-medium text-brand-600 dark:text-brand-400 hover:underline">
                   Ver todas
                 </Link>
               </div>
@@ -182,23 +182,23 @@ export default function Inicio() {
                   return (
                     <li
                       key={mc.meta.id}
-                      className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm"
+                      className="rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 p-4 shadow-sm"
                     >
                       <div className="flex items-center justify-between gap-2 text-sm">
-                        <span className="truncate font-medium text-slate-800">
+                        <span className="truncate font-medium text-slate-800 dark:text-slate-200">
                           {mc.meta.nombre}
                         </span>
-                        <span className="shrink-0 text-slate-500">
+                        <span className="shrink-0 whitespace-nowrap text-slate-500 dark:text-slate-400">
                           {formatCOP(mc.progreso.actual)} / {formatCOP(mc.progreso.objetivo)}
                         </span>
                       </div>
-                      <div className="mt-2 h-2 w-full overflow-hidden rounded-full bg-slate-100">
+                      <div className="mt-2 h-2 w-full overflow-hidden rounded-full bg-slate-100 dark:bg-slate-700">
                         <div
                           className="h-full rounded-full"
                           style={{ width: `${mc.progreso.porcentaje}%`, backgroundColor: color }}
                         />
                       </div>
-                      <p className="mt-1 text-right text-xs text-slate-400">
+                      <p className="mt-1 text-right text-xs text-slate-400 dark:text-slate-500">
                         {mc.progreso.porcentaje.toFixed(0)}%
                       </p>
                     </li>
@@ -211,7 +211,7 @@ export default function Inicio() {
           {/* Próximos pagos */}
           {proximosPagos.length > 0 && (
             <>
-              <h2 className="mb-2 mt-8 text-sm font-semibold uppercase tracking-wide text-slate-400">
+              <h2 className="mb-2 mt-8 text-sm font-semibold uppercase tracking-wide text-slate-400 dark:text-slate-500">
                 Próximos pagos
               </h2>
               <ul className="space-y-2">
@@ -234,14 +234,14 @@ function FilaProximoPago({ pago }: { pago: ProximoPago }) {
     <li
       className={[
         'flex items-center justify-between gap-3 rounded-xl border p-4 shadow-sm',
-        resaltar ? 'border-red-300 bg-red-50' : 'border-slate-200 bg-white',
+        resaltar ? 'border-red-300 bg-red-50 dark:bg-red-900/30' : 'border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800',
       ].join(' ')}
     >
       <div className="min-w-0">
-        <p className="truncate font-medium text-slate-900">{gasto.nombre}</p>
+        <p className="truncate font-medium text-slate-900 dark:text-slate-100">{gasto.nombre}</p>
         <div className="mt-1 flex items-center gap-2">
           <BadgePago estado={estado} dias={diasRestantes} fecha={proximoPago} />
-          <span className="text-sm text-slate-500">{formatCOP(gasto.monto)}</span>
+          <span className="text-sm text-slate-500 dark:text-slate-400">{formatCOP(gasto.monto)}</span>
         </div>
       </div>
       <Link
@@ -265,10 +265,10 @@ function BadgePago({
   fecha: string
 }) {
   const estilos: Record<EstadoPago, string> = {
-    vencido: 'bg-red-100 text-red-700',
-    vence_hoy: 'bg-amber-100 text-amber-700',
-    proximo: 'bg-amber-50 text-amber-700',
-    futuro: 'bg-slate-100 text-slate-600',
+    vencido: 'bg-red-100 dark:bg-red-900/40 text-red-700 dark:text-red-400',
+    vence_hoy: 'bg-amber-100 dark:bg-amber-900/40 text-amber-700 dark:text-amber-400',
+    proximo: 'bg-amber-50 dark:bg-amber-900/30 text-amber-700 dark:text-amber-400',
+    futuro: 'bg-slate-100 dark:bg-slate-700 text-slate-600 dark:text-slate-400',
   }
   const texto =
     estado === 'vencido'

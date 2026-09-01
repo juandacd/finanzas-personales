@@ -4,17 +4,18 @@ import { useFinanzas, type PrestamoCalculado } from '@/lib/FinanzasContext'
 import type { EstadoPrestamoCalc } from '@/lib/calculos'
 import { formatCOP, hoyLocal, parseMontoInput } from '@/lib/format'
 import type { BolsilloRow, CuentaRow, EstadoPrestamo } from '@/types/sheets'
+import { Modal, Campo, Alerta, Acciones, inputCls } from '@/components/ui'
 
 function badge(estado: EstadoPrestamoCalc): { texto: string; clase: string } {
   switch (estado) {
     case 'pagado':
-      return { texto: 'Pagado', clase: 'bg-green-100 text-green-700' }
+      return { texto: 'Pagado', clase: 'bg-green-100 dark:bg-green-900/40 text-green-700 dark:text-green-400' }
     case 'vencido':
-      return { texto: 'Vencido', clase: 'bg-red-100 text-red-700' }
+      return { texto: 'Vencido', clase: 'bg-red-100 dark:bg-red-900/40 text-red-700 dark:text-red-400' }
     case 'parcial':
-      return { texto: 'Parcial', clase: 'bg-amber-100 text-amber-700' }
+      return { texto: 'Parcial', clase: 'bg-amber-100 dark:bg-amber-900/40 text-amber-700 dark:text-amber-400' }
     default:
-      return { texto: 'Pendiente', clase: 'bg-slate-100 text-slate-600' }
+      return { texto: 'Pendiente', clase: 'bg-slate-100 dark:bg-slate-700 text-slate-600 dark:text-slate-400' }
   }
 }
 
@@ -42,7 +43,7 @@ export default function Prestamos() {
   return (
     <section>
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <h1 className="text-2xl font-semibold text-slate-900">Préstamos</h1>
+        <h1 className="text-2xl font-semibold text-slate-900 dark:text-slate-100">Préstamos</h1>
         <button
           type="button"
           onClick={() => setForm({ modo: 'nuevo' })}
@@ -63,8 +64,8 @@ export default function Prestamos() {
       </div>
 
       {cargando && !prestamos.length ? (
-        <div className="mt-6 flex items-center gap-3 text-sm text-slate-500">
-          <span className="h-5 w-5 animate-spin rounded-full border-2 border-slate-300 border-t-brand-500" />
+        <div className="mt-6 flex items-center gap-3 text-sm text-slate-500 dark:text-slate-400">
+          <span className="h-5 w-5 animate-spin rounded-full border-2 border-slate-300 dark:border-slate-600 border-t-brand-500" />
           Cargando préstamos…
         </div>
       ) : (
@@ -80,7 +81,7 @@ export default function Prestamos() {
               />
             ))}
             {activos.length === 0 && (
-              <li className="rounded-xl border border-dashed border-slate-300 bg-white p-8 text-center text-sm text-slate-400">
+              <li className="rounded-xl border border-dashed border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-800 p-8 text-center text-sm text-slate-400 dark:text-slate-500">
                 No tienes préstamos pendientes.
               </li>
             )}
@@ -88,7 +89,7 @@ export default function Prestamos() {
 
           {pagados.length > 0 && (
             <>
-              <h2 className="mb-3 mt-8 text-sm font-semibold uppercase tracking-wide text-slate-400">
+              <h2 className="mb-3 mt-8 text-sm font-semibold uppercase tracking-wide text-slate-400 dark:text-slate-500">
                 Pagados
               </h2>
               <ul className="space-y-3">
@@ -164,11 +165,11 @@ function TarjetaPrestamo({
   const { prestamo, pendiente, estado } = pc
   const b = badge(estado)
   return (
-    <li className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
+    <li className="rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 p-5 shadow-sm">
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0">
-          <p className="truncate font-semibold text-slate-900">{prestamo.persona}</p>
-          <p className="mt-0.5 text-xs text-slate-500">
+          <p className="truncate font-semibold text-slate-900 dark:text-slate-100">{prestamo.persona}</p>
+          <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">
             Prestado {formatCOP(prestamo.monto)}
             {prestamo.fecha_esperada && <> · vence {prestamo.fecha_esperada.slice(0, 10)}</>}
           </p>
@@ -178,16 +179,16 @@ function TarjetaPrestamo({
         </span>
       </div>
 
-      <p className="mt-2 text-sm text-slate-600">
+      <p className="mt-2 text-sm text-slate-600 dark:text-slate-400">
         Pagado {formatCOP(Number(prestamo.monto_pagado) || 0)} ·{' '}
         {estado === 'pagado' ? (
-          <span className="font-medium text-green-700">saldado</span>
+          <span className="font-medium text-green-700 dark:text-green-400">saldado</span>
         ) : (
           <>te faltan cobrar <strong>{formatCOP(pendiente)}</strong></>
         )}
       </p>
       {prestamo.notas && (
-        <p className="mt-1 text-xs text-slate-400">{prestamo.notas}</p>
+        <p className="mt-1 text-xs text-slate-400 dark:text-slate-500">{prestamo.notas}</p>
       )}
 
       <div className="mt-4 flex flex-wrap gap-2">
@@ -203,14 +204,14 @@ function TarjetaPrestamo({
         <button
           type="button"
           onClick={onEditar}
-          className="rounded-lg border border-slate-300 px-3 py-1.5 text-sm font-medium text-slate-700 hover:bg-slate-50"
+          className="rounded-lg border border-slate-300 dark:border-slate-600 px-3 py-1.5 text-sm font-medium text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-700/50"
         >
           Editar
         </button>
         <button
           type="button"
           onClick={onEliminar}
-          className="rounded-lg px-3 py-1.5 text-sm font-medium text-red-600 hover:bg-red-50"
+          className="rounded-lg px-3 py-1.5 text-sm font-medium text-red-600 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-900/30"
         >
           Eliminar
         </button>
@@ -355,11 +356,11 @@ function FormPrestamo({
             className={`${inputCls} text-right`}
           />
           {montoNum > 0 && (
-            <p className="mt-1 text-right text-xs text-slate-400">{formatCOP(montoNum)}</p>
+            <p className="mt-1 text-right text-xs text-slate-400 dark:text-slate-500">{formatCOP(montoNum)}</p>
           )}
         </Campo>
 
-        <div className="grid grid-cols-2 gap-4">
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
           <Campo label="Fecha del préstamo">
             <input
               type="date"
@@ -407,11 +408,11 @@ function FormPrestamo({
               </select>
             </Campo>
             {seExcede && (
-              <div className="rounded-lg border border-amber-300 bg-amber-50 p-3">
-                <p className="text-sm font-medium text-amber-800">
+              <div className="rounded-lg border border-amber-300 bg-amber-50 dark:bg-amber-900/30 p-3">
+                <p className="text-sm font-medium text-amber-800 dark:text-amber-300">
                   El bolsillo solo tiene {formatCOP(saldoBolsillo)}.
                 </p>
-                <label className="mt-2 flex items-center gap-2 text-sm text-amber-800">
+                <label className="mt-2 flex items-center gap-2 text-sm text-amber-800 dark:text-amber-300">
                   <input
                     type="checkbox"
                     checked={confirmarExceso}
@@ -522,7 +523,7 @@ function RegistrarPago({
 
   return (
     <Modal titulo={`Registrar pago de ${pc.prestamo.persona}`}>
-      <p className="text-sm text-slate-500">
+      <p className="text-sm text-slate-500 dark:text-slate-400">
         Registra lo que te devolvieron. Suma a tu bolsillo y cuenta destino.
       </p>
       <div className="mt-4 space-y-4">
@@ -534,7 +535,7 @@ function RegistrarPago({
             onChange={(e) => setMonto(e.target.value)}
             className={`${inputCls} text-right`}
           />
-          <p className="mt-1 text-right text-xs text-slate-400">
+          <p className="mt-1 text-right text-xs text-slate-400 dark:text-slate-500">
             {formatCOP(montoNum)} · pendiente {formatCOP(pendiente)}
           </p>
         </Campo>
@@ -624,13 +625,13 @@ function EliminarPrestamo({
 
   return (
     <Modal titulo="Eliminar préstamo">
-      <p className="text-sm text-slate-600">
+      <p className="text-sm text-slate-600 dark:text-slate-400">
         {prestamo.persona} · {formatCOP(prestamo.monto)}
       </p>
 
       {puedeRevertir ? (
-        <div className="mt-3 rounded-lg bg-slate-50 p-3">
-          <label className="flex items-start gap-2 text-sm text-slate-700">
+        <div className="mt-3 rounded-lg bg-slate-50 dark:bg-slate-700/50 p-3">
+          <label className="flex items-start gap-2 text-sm text-slate-700 dark:text-slate-300">
             <input
               type="checkbox"
               checked={revertir}
@@ -645,7 +646,7 @@ function EliminarPrestamo({
           </label>
         </div>
       ) : (
-        <p className="mt-3 text-sm text-slate-500">
+        <p className="mt-3 text-sm text-slate-500 dark:text-slate-400">
           Este préstamo es un registro inicial (no descontó saldo). Solo se borrará
           la ficha.
         </p>
@@ -661,78 +662,5 @@ function EliminarPrestamo({
         peligro
       />
     </Modal>
-  )
-}
-
-// ---------------------------------------------------------------------------
-// UI compartida
-// ---------------------------------------------------------------------------
-
-const inputCls =
-  'w-full rounded-md border border-slate-300 px-3 py-2 focus:border-brand-500 focus:outline-none focus:ring-1 focus:ring-brand-500'
-
-function Modal({ titulo, children }: { titulo: string; children: React.ReactNode }) {
-  return (
-    <div className="fixed inset-0 z-20 flex items-center justify-center bg-black/40 p-4">
-      <div className="max-h-[90vh] w-full max-w-md overflow-y-auto rounded-xl bg-white p-6 shadow-lg">
-        <h2 className="mb-4 text-lg font-semibold text-slate-900">{titulo}</h2>
-        {children}
-      </div>
-    </div>
-  )
-}
-
-function Campo({ label, children }: { label: string; children: React.ReactNode }) {
-  return (
-    <label className="block">
-      <span className="mb-1 block text-sm font-medium text-slate-700">{label}</span>
-      {children}
-    </label>
-  )
-}
-
-function Alerta({ children }: { children: React.ReactNode }) {
-  return (
-    <p className="mt-4 rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700">{children}</p>
-  )
-}
-
-function Acciones({
-  onCancelar,
-  onConfirmar,
-  cargando,
-  deshabilitado,
-  textoConfirmar,
-  peligro,
-}: {
-  onCancelar: () => void
-  onConfirmar: () => void
-  cargando: boolean
-  deshabilitado: boolean
-  textoConfirmar: string
-  peligro?: boolean
-}) {
-  return (
-    <div className="mt-6 flex justify-end gap-2">
-      <button
-        type="button"
-        onClick={onCancelar}
-        disabled={cargando}
-        className="px-4 py-2 text-sm font-medium text-slate-500 hover:text-slate-800"
-      >
-        Cancelar
-      </button>
-      <button
-        type="button"
-        onClick={onConfirmar}
-        disabled={deshabilitado}
-        className={[
-          'rounded-lg px-4 py-2 text-sm font-medium text-white disabled:cursor-not-allowed disabled:opacity-50',
-          peligro ? 'bg-red-600 hover:bg-red-700' : 'bg-brand-500 hover:bg-brand-600',
-        ].join(' ')}
-      >
-        {cargando ? 'Guardando…' : textoConfirmar}
-      </button>
-    </div>
   )
 }

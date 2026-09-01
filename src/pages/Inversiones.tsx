@@ -4,6 +4,8 @@ import { useFinanzas, type InversionCalculada } from '@/lib/FinanzasContext'
 import { formatCOP, hoyLocal, parseMontoInput } from '@/lib/format'
 import type { BolsilloRow, CuentaRow, EstadoInversion, TipoInversion } from '@/types/sheets'
 import { PieChart, Pie, Cell, Tooltip, ResponsiveContainer } from 'recharts'
+import { Modal, Campo, Alerta, Acciones, inputCls } from '@/components/ui'
+import { useChartTheme } from '@/lib/useChartTheme'
 
 // ---------------------------------------------------------------------------
 // Etiquetas amigables para tipos de inversión
@@ -45,11 +47,11 @@ const TIPO_COLORS: Record<TipoInversion, string> = {
 function badgeEstado(estado: EstadoInversion): { texto: string; clase: string } {
   switch (estado) {
     case 'activa':
-      return { texto: 'Activa', clase: 'bg-green-100 text-green-700' }
+      return { texto: 'Activa', clase: 'bg-green-100 text-green-700 dark:bg-green-900/40 dark:text-green-400' }
     case 'cerrada':
-      return { texto: 'Cerrada', clase: 'bg-slate-100 text-slate-600' }
+      return { texto: 'Cerrada', clase: 'bg-slate-100 text-slate-600 dark:bg-slate-700 dark:text-slate-300' }
     default:
-      return { texto: estado, clase: 'bg-slate-100 text-slate-600' }
+      return { texto: estado, clase: 'bg-slate-100 text-slate-600 dark:bg-slate-700 dark:text-slate-300' }
   }
 }
 
@@ -74,6 +76,7 @@ export default function Inversiones() {
   const [retorno, setRetorno] = useState<InversionCalculada | null>(null)
   const [cerrar, setCerrar] = useState<InversionCalculada | null>(null)
   const [eliminar, setEliminar] = useState<InversionCalculada | null>(null)
+  const ct = useChartTheme()
 
   const activas = inversiones.filter((ic) => ic.inversion.estado === 'activa')
   const cerradas = inversiones.filter((ic) => ic.inversion.estado === 'cerrada')
@@ -93,7 +96,7 @@ export default function Inversiones() {
   return (
     <section>
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <h1 className="text-2xl font-semibold text-slate-900">Inversiones</h1>
+        <h1 className="text-2xl font-semibold text-slate-900 dark:text-slate-100">Inversiones</h1>
         <button
           type="button"
           onClick={() => setForm({ modo: 'nuevo' })}
@@ -131,16 +134,16 @@ export default function Inversiones() {
       </div>
 
       {cargando && !inversiones.length ? (
-        <div className="mt-6 flex items-center gap-3 text-sm text-slate-500">
-          <span className="h-5 w-5 animate-spin rounded-full border-2 border-slate-300 border-t-brand-500" />
+        <div className="mt-6 flex items-center gap-3 text-sm text-slate-500 dark:text-slate-400">
+          <span className="h-5 w-5 animate-spin rounded-full border-2 border-slate-300 dark:border-slate-600 border-t-brand-500" />
           Cargando inversiones…
         </div>
       ) : (
         <>
           {/* Dona de distribución por tipo */}
           {datosDona.length > 0 && (
-            <div className="mt-6 rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
-              <h2 className="mb-3 text-sm font-semibold uppercase tracking-wide text-slate-400">
+            <div className="mt-6 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 p-5 shadow-sm">
+              <h2 className="mb-3 text-sm font-semibold uppercase tracking-wide text-slate-400 dark:text-slate-500">
                 Distribución por tipo
               </h2>
               <div className="h-52">
@@ -162,14 +165,14 @@ export default function Inversiones() {
                     </Pie>
                     <Tooltip
                       formatter={(value: unknown) => formatCOP(Number(value) || 0)}
-                      contentStyle={{ fontSize: 12, borderRadius: 8 }}
+                      contentStyle={ct.tooltipStyle}
                     />
                   </PieChart>
                 </ResponsiveContainer>
               </div>
               <div className="mt-2 flex flex-wrap gap-3">
                 {datosDona.map((d) => (
-                  <span key={d.tipo} className="flex items-center gap-1.5 text-xs text-slate-600">
+                  <span key={d.tipo} className="flex items-center gap-1.5 text-xs text-slate-600 dark:text-slate-300">
                     <span
                       className="inline-block h-2.5 w-2.5 rounded-full"
                       style={{ backgroundColor: TIPO_COLORS[d.tipo] }}
@@ -195,7 +198,7 @@ export default function Inversiones() {
               />
             ))}
             {activas.length === 0 && (
-              <li className="rounded-xl border border-dashed border-slate-300 bg-white p-8 text-center text-sm text-slate-400">
+              <li className="rounded-xl border border-dashed border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-800 p-8 text-center text-sm text-slate-400 dark:text-slate-500">
                 No tienes inversiones activas.
               </li>
             )}
@@ -204,7 +207,7 @@ export default function Inversiones() {
           {/* Inversiones cerradas */}
           {cerradas.length > 0 && (
             <>
-              <h2 className="mb-3 mt-8 text-sm font-semibold uppercase tracking-wide text-slate-400">
+              <h2 className="mb-3 mt-8 text-sm font-semibold uppercase tracking-wide text-slate-400 dark:text-slate-500">
                 Cerradas
               </h2>
               <ul className="space-y-3">
@@ -323,28 +326,28 @@ function TarjetaInversion({
   const esActiva = inversion.estado === 'activa'
 
   return (
-    <li className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
+    <li className="rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 p-5 shadow-sm">
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0">
-          <p className="truncate font-semibold text-slate-900">{inversion.nombre}</p>
-          <p className="mt-0.5 text-xs text-slate-500">{tipoLabel}</p>
+          <p className="truncate font-semibold text-slate-900 dark:text-slate-100">{inversion.nombre}</p>
+          <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">{tipoLabel}</p>
         </div>
         <span className={`shrink-0 rounded-full px-2.5 py-0.5 text-xs font-medium ${b.clase}`}>
           {b.texto}
         </span>
       </div>
 
-      <div className="mt-2 text-sm text-slate-600">
+      <div className="mt-2 text-sm text-slate-600 dark:text-slate-400">
         <span>Invertido {formatCOP(montoInvertido)}</span>
         {' · '}
         <span>Retornado {formatCOP(montoRetornado)}</span>
         {' · '}
-        <span className={resultado >= 0 ? 'font-medium text-green-700' : 'font-medium text-red-600'}>
+        <span className={resultado >= 0 ? 'font-medium text-green-700 dark:text-green-400' : 'font-medium text-red-600'}>
           Resultado {formatCOP(resultado)}
         </span>
       </div>
       {inversion.notas && (
-        <p className="mt-1 text-xs text-slate-400">{inversion.notas}</p>
+        <p className="mt-1 text-xs text-slate-400 dark:text-slate-500">{inversion.notas}</p>
       )}
 
       <div className="mt-4 flex flex-wrap gap-2">
@@ -360,14 +363,14 @@ function TarjetaInversion({
             <button
               type="button"
               onClick={onRetorno}
-              className="rounded-lg border border-green-400 px-3 py-1.5 text-sm font-medium text-green-700 hover:bg-green-50"
+              className="rounded-lg border border-green-400 dark:border-green-600 px-3 py-1.5 text-sm font-medium text-green-700 dark:text-green-400 hover:bg-green-50 dark:hover:bg-green-900/30"
             >
               Registrar retorno
             </button>
             <button
               type="button"
               onClick={onCerrar}
-              className="rounded-lg border border-slate-300 px-3 py-1.5 text-sm font-medium text-slate-700 hover:bg-slate-50"
+              className="rounded-lg border border-slate-300 dark:border-slate-600 px-3 py-1.5 text-sm font-medium text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-700/50"
             >
               Cerrar
             </button>
@@ -376,14 +379,14 @@ function TarjetaInversion({
         <button
           type="button"
           onClick={onEditar}
-          className="rounded-lg border border-slate-300 px-3 py-1.5 text-sm font-medium text-slate-700 hover:bg-slate-50"
+          className="rounded-lg border border-slate-300 dark:border-slate-600 px-3 py-1.5 text-sm font-medium text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-700/50"
         >
           Editar
         </button>
         <button
           type="button"
           onClick={onEliminar}
-          className="rounded-lg px-3 py-1.5 text-sm font-medium text-red-600 hover:bg-red-50"
+          className="rounded-lg px-3 py-1.5 text-sm font-medium text-red-600 hover:bg-red-50 dark:hover:bg-red-900/30"
         >
           Eliminar
         </button>
@@ -539,7 +542,7 @@ function FormInversion({
             className={`${inputCls} text-right`}
           />
           {montoNum > 0 && (
-            <p className="mt-1 text-right text-xs text-slate-400">{formatCOP(montoNum)}</p>
+            <p className="mt-1 text-right text-xs text-slate-400 dark:text-slate-500">{formatCOP(montoNum)}</p>
           )}
         </Campo>
 
@@ -581,16 +584,16 @@ function FormInversion({
               </select>
             </Campo>
             {seExcede && (
-              <div className="rounded-lg border border-amber-300 bg-amber-50 p-3">
-                <p className="text-sm font-medium text-amber-800">
+              <div className="rounded-lg border border-amber-300 dark:border-amber-700 bg-amber-50 dark:bg-amber-900/30 p-3">
+                <p className="text-sm font-medium text-amber-800 dark:text-amber-200">
                   El bolsillo solo tiene {formatCOP(saldoBolsillo)}.
                 </p>
-                <label className="mt-2 flex items-center gap-2 text-sm text-amber-800">
+                <label className="mt-2 flex items-center gap-2 text-sm text-amber-800 dark:text-amber-200">
                   <input
                     type="checkbox"
                     checked={confirmarExceso}
                     onChange={(e) => setConfirmarExceso(e.target.checked)}
-                    className="h-4 w-4 rounded border-amber-400"
+                    className="h-4 w-4 rounded border-amber-400 dark:border-amber-600"
                   />
                   Continuar de todas formas.
                 </label>
@@ -698,7 +701,7 @@ function AportarMas({
 
   return (
     <Modal titulo={`Aportar a ${inversion.nombre}`}>
-      <p className="text-sm text-slate-500">
+      <p className="text-sm text-slate-500 dark:text-slate-400">
         Registra un aporte adicional. Resta de tu bolsillo y cuenta de origen.
       </p>
       <div className="mt-4 space-y-4">
@@ -711,7 +714,7 @@ function AportarMas({
             className={`${inputCls} text-right`}
           />
           {montoNum > 0 && (
-            <p className="mt-1 text-right text-xs text-slate-400">{formatCOP(montoNum)}</p>
+            <p className="mt-1 text-right text-xs text-slate-400 dark:text-slate-500">{formatCOP(montoNum)}</p>
           )}
         </Campo>
         <Campo label="Bolsillo de origen">
@@ -835,7 +838,7 @@ function RegistrarRetorno({
 
   return (
     <Modal titulo={`Registrar retorno de ${inversion.nombre}`}>
-      <p className="text-sm text-slate-500">
+      <p className="text-sm text-slate-500 dark:text-slate-400">
         Registra lo que te devolvió la inversión. Suma a tu bolsillo y cuenta destino.
       </p>
       <div className="mt-4 space-y-4">
@@ -848,7 +851,7 @@ function RegistrarRetorno({
             className={`${inputCls} text-right`}
           />
           {montoNum > 0 && (
-            <p className="mt-1 text-right text-xs text-slate-400">{formatCOP(montoNum)}</p>
+            <p className="mt-1 text-right text-xs text-slate-400 dark:text-slate-500">{formatCOP(montoNum)}</p>
           )}
         </Campo>
         <Campo label="Cuenta destino">
@@ -980,7 +983,7 @@ function CerrarInversion({
 
   return (
     <Modal titulo={`Cerrar ${inversion.nombre}`}>
-      <p className="text-sm text-slate-500">
+      <p className="text-sm text-slate-500 dark:text-slate-400">
         Cierra esta inversión. Si recibiste un producto final, ingrésalo abajo.
       </p>
       <div className="mt-4 space-y-4">
@@ -994,7 +997,7 @@ function CerrarInversion({
             className={`${inputCls} text-right`}
           />
           {montoFinalNum > 0 && (
-            <p className="mt-1 text-right text-xs text-slate-400">{formatCOP(montoFinalNum)}</p>
+            <p className="mt-1 text-right text-xs text-slate-400 dark:text-slate-500">{formatCOP(montoFinalNum)}</p>
           )}
         </Campo>
         {montoFinalNum > 0 && (
@@ -1087,18 +1090,18 @@ function EliminarInversion({
 
   return (
     <Modal titulo="Eliminar inversión">
-      <p className="text-sm text-slate-600">
+      <p className="text-sm text-slate-600 dark:text-slate-400">
         {inversion.nombre} · {formatCOP(Number(inversion.monto_invertido) || 0)}
       </p>
 
       {puedeRevertir ? (
-        <div className="mt-3 rounded-lg bg-slate-50 p-3">
-          <label className="flex items-start gap-2 text-sm text-slate-700">
+        <div className="mt-3 rounded-lg bg-slate-50 dark:bg-slate-700/50 p-3">
+          <label className="flex items-start gap-2 text-sm text-slate-700 dark:text-slate-300">
             <input
               type="checkbox"
               checked={revertir}
               onChange={(e) => setRevertir(e.target.checked)}
-              className="mt-0.5 h-4 w-4 rounded border-slate-400"
+              className="mt-0.5 h-4 w-4 rounded border-slate-400 dark:border-slate-500"
             />
             <span>
               Revertir también el movimiento de inversión, para que{' '}
@@ -1108,7 +1111,7 @@ function EliminarInversion({
           </label>
         </div>
       ) : (
-        <p className="mt-3 text-sm text-slate-500">
+        <p className="mt-3 text-sm text-slate-500 dark:text-slate-400">
           Esta inversión es un registro inicial (no descontó saldo). Solo se borrará
           la ficha.
         </p>
@@ -1124,78 +1127,5 @@ function EliminarInversion({
         peligro
       />
     </Modal>
-  )
-}
-
-// ---------------------------------------------------------------------------
-// UI compartida
-// ---------------------------------------------------------------------------
-
-const inputCls =
-  'w-full rounded-md border border-slate-300 px-3 py-2 focus:border-brand-500 focus:outline-none focus:ring-1 focus:ring-brand-500'
-
-function Modal({ titulo, children }: { titulo: string; children: React.ReactNode }) {
-  return (
-    <div className="fixed inset-0 z-20 flex items-center justify-center bg-black/40 p-4">
-      <div className="max-h-[90vh] w-full max-w-md overflow-y-auto rounded-xl bg-white p-6 shadow-lg">
-        <h2 className="mb-4 text-lg font-semibold text-slate-900">{titulo}</h2>
-        {children}
-      </div>
-    </div>
-  )
-}
-
-function Campo({ label, children }: { label: string; children: React.ReactNode }) {
-  return (
-    <label className="block">
-      <span className="mb-1 block text-sm font-medium text-slate-700">{label}</span>
-      {children}
-    </label>
-  )
-}
-
-function Alerta({ children }: { children: React.ReactNode }) {
-  return (
-    <p className="mt-4 rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700">{children}</p>
-  )
-}
-
-function Acciones({
-  onCancelar,
-  onConfirmar,
-  cargando,
-  deshabilitado,
-  textoConfirmar,
-  peligro,
-}: {
-  onCancelar: () => void
-  onConfirmar: () => void
-  cargando: boolean
-  deshabilitado: boolean
-  textoConfirmar: string
-  peligro?: boolean
-}) {
-  return (
-    <div className="mt-6 flex justify-end gap-2">
-      <button
-        type="button"
-        onClick={onCancelar}
-        disabled={cargando}
-        className="px-4 py-2 text-sm font-medium text-slate-500 hover:text-slate-800"
-      >
-        Cancelar
-      </button>
-      <button
-        type="button"
-        onClick={onConfirmar}
-        disabled={deshabilitado}
-        className={[
-          'rounded-lg px-4 py-2 text-sm font-medium text-white disabled:cursor-not-allowed disabled:opacity-50',
-          peligro ? 'bg-red-600 hover:bg-red-700' : 'bg-brand-500 hover:bg-brand-600',
-        ].join(' ')}
-      >
-        {cargando ? 'Guardando…' : textoConfirmar}
-      </button>
-    </div>
   )
 }

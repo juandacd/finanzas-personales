@@ -3,6 +3,7 @@ import { appendRow, generarId } from '@/lib/sheets'
 import { useFinanzas } from '@/lib/FinanzasContext'
 import { formatCOP, hoyLocal, parseMontoInput } from '@/lib/format'
 import type { TipoInversion } from '@/types/sheets'
+import { inputCls } from '@/components/ui'
 
 const TIPO_OPTIONS: { key: TipoInversion; label: string }[] = [
   { key: 'accion', label: 'Acción' },
@@ -66,7 +67,7 @@ export default function InversionesIniciales() {
 
   return (
     <div className="space-y-4">
-      <p className="rounded-lg bg-slate-50 px-3 py-2 text-xs text-slate-500">
+      <p className="rounded-lg bg-slate-50 dark:bg-slate-700/50 px-3 py-2 text-xs text-slate-500 dark:text-slate-400">
         Inversiones que ya tenías <strong>antes</strong> de usar la app. No descuenta
         saldo (esa plata salió antes). Cuando registres un retorno, ahí sí entrará a tu
         cuenta.
@@ -78,12 +79,12 @@ export default function InversionesIniciales() {
           value={nombre}
           onChange={(e) => setNombre(e.target.value)}
           placeholder="Nombre"
-          className={inputCls}
+          className={`${inputCls} text-sm`}
         />
         <select
           value={tipo}
           onChange={(e) => setTipo(e.target.value as TipoInversion)}
-          className={inputCls}
+          className={`${inputCls} text-sm`}
         >
           {TIPO_OPTIONS.map((opt) => (
             <option key={opt.key} value={opt.key}>
@@ -92,23 +93,23 @@ export default function InversionesIniciales() {
           ))}
         </select>
         <div className="flex items-center gap-1">
-          <span className="text-slate-400">$</span>
+          <span className="text-slate-400 dark:text-slate-500">$</span>
           <input
             type="text"
             inputMode="numeric"
             value={monto}
             onChange={(e) => setMonto(e.target.value)}
             placeholder="Monto invertido"
-            className={`${inputCls} text-right`}
+            className={`${inputCls} text-right text-sm`}
           />
         </div>
         <label className="text-sm">
-          <span className="mb-1 block text-slate-500">Fecha</span>
+          <span className="mb-1 block text-slate-500 dark:text-slate-400">Fecha</span>
           <input
             type="date"
             value={fecha}
             onChange={(e) => setFecha(e.target.value)}
-            className={inputCls}
+            className={`${inputCls} text-sm`}
           />
         </label>
         <input
@@ -116,12 +117,12 @@ export default function InversionesIniciales() {
           value={notas}
           onChange={(e) => setNotas(e.target.value)}
           placeholder="Notas (opcional)"
-          className={`${inputCls} sm:col-span-2`}
+          className={`${inputCls} text-sm sm:col-span-2`}
         />
       </div>
 
       {error && (
-        <p className="rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700">{error}</p>
+        <p className="rounded-lg bg-red-50 dark:bg-red-900/30 px-3 py-2 text-sm text-red-700 dark:text-red-400" role="alert">{error}</p>
       )}
 
       <div className="flex items-center gap-3">
@@ -134,21 +135,21 @@ export default function InversionesIniciales() {
           {guardando ? 'Agregando…' : 'Agregar inversión inicial'}
         </button>
         {okMsg && !guardando && (
-          <span className="text-sm font-medium text-green-700">✓ {okMsg}</span>
+          <span className="text-sm font-medium text-green-700 dark:text-green-400">✓ {okMsg}</span>
         )}
       </div>
 
       {iniciales.length > 0 && (
-        <ul className="divide-y divide-slate-100 rounded-lg border border-slate-200">
+        <ul className="divide-y divide-slate-100 dark:divide-slate-700/50 rounded-lg border border-slate-200 dark:border-slate-700">
           {iniciales.map(({ inversion, resultado }) => (
             <li
               key={inversion.id}
               className="flex items-center justify-between gap-3 px-3 py-2 text-sm"
             >
-              <span className="min-w-0 truncate text-slate-800">
+              <span className="min-w-0 truncate text-slate-800 dark:text-slate-200">
                 {inversion.nombre}
               </span>
-              <span className="shrink-0 text-slate-500">
+              <span className="shrink-0 text-slate-500 dark:text-slate-400">
                 {formatCOP(Number(inversion.monto_invertido) || 0)}
                 {resultado !== 0 && (
                   <> · resultado {formatCOP(resultado)}</>
@@ -161,6 +162,3 @@ export default function InversionesIniciales() {
     </div>
   )
 }
-
-const inputCls =
-  'w-full rounded-md border border-slate-300 px-3 py-2 text-sm focus:border-brand-500 focus:outline-none focus:ring-1 focus:ring-brand-500'

@@ -108,19 +108,19 @@ export default function CuentasConfig() {
         {filas.map((f) => (
           <div
             key={f.key}
-            className="grid grid-cols-1 gap-2 rounded-lg border border-slate-200 p-3 sm:grid-cols-[1fr_auto_auto]"
+            className="grid grid-cols-1 gap-2 rounded-lg border border-slate-200 dark:border-slate-700 p-3 sm:grid-cols-[1fr_auto_auto]"
           >
             <input
               type="text"
               value={f.nombre}
               onChange={(e) => cambiar(f.key, 'nombre', e.target.value)}
               placeholder="Nombre"
-              className="rounded-md border border-slate-300 px-3 py-2 text-sm focus:border-brand-500 focus:outline-none focus:ring-1 focus:ring-brand-500"
+              className="rounded-md border border-slate-300 dark:border-slate-600 px-3 py-2 text-sm dark:bg-slate-700 dark:text-slate-100 focus:border-brand-500 focus:outline-none focus:ring-1 focus:ring-brand-500"
             />
             <select
               value={f.tipo}
               onChange={(e) => cambiar(f.key, 'tipo', e.target.value)}
-              className="rounded-md border border-slate-300 px-2 py-2 text-sm focus:border-brand-500 focus:outline-none focus:ring-1 focus:ring-brand-500"
+              className="rounded-md border border-slate-300 dark:border-slate-600 px-2 py-2 text-sm dark:bg-slate-700 dark:text-slate-100 focus:border-brand-500 focus:outline-none focus:ring-1 focus:ring-brand-500"
             >
               {TIPOS.map((t) => (
                 <option key={t} value={t}>
@@ -131,13 +131,13 @@ export default function CuentasConfig() {
               {!TIPOS.includes(f.tipo) && <option value={f.tipo}>{f.tipo}</option>}
             </select>
             <div className="flex items-center justify-between gap-3 sm:justify-end">
-              <span className="text-sm text-slate-500">
+              <span className="text-sm text-slate-500 dark:text-slate-400">
                 {formatCOP(saldos.cuentas[f.id] ?? 0)}
               </span>
               <button
                 type="button"
                 onClick={() => setAEliminar(f.original)}
-                className="text-xs font-medium text-red-600 hover:underline"
+                className="text-xs font-medium text-red-600 dark:text-red-400 hover:underline"
               >
                 Eliminar
               </button>
@@ -145,14 +145,14 @@ export default function CuentasConfig() {
           </div>
         ))}
         {filas.length === 0 && (
-          <p className="rounded-lg border border-dashed border-slate-300 px-3 py-3 text-center text-xs text-slate-400">
+          <p className="rounded-lg border border-dashed border-slate-300 dark:border-slate-600 px-3 py-3 text-center text-xs text-slate-400 dark:text-slate-500">
             No hay cuentas activas.
           </p>
         )}
       </div>
 
       {error && (
-        <p className="rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700">{error}</p>
+        <p className="rounded-lg bg-red-50 dark:bg-red-900/30 px-3 py-2 text-sm text-red-700 dark:text-red-400" role="alert">{error}</p>
       )}
 
       <div className="flex items-center gap-3">
@@ -165,25 +165,25 @@ export default function CuentasConfig() {
           {guardando ? 'Guardando…' : 'Guardar cambios'}
         </button>
         {okMsg && !guardando && (
-          <span className="text-sm font-medium text-green-700">✓ {okMsg}</span>
+          <span className="text-sm font-medium text-green-700 dark:text-green-400">✓ {okMsg}</span>
         )}
       </div>
 
       {/* Crear cuenta */}
-      <div className="rounded-lg border border-slate-200 p-3">
-        <p className="mb-2 text-sm font-medium text-slate-700">Nueva cuenta</p>
+      <div className="rounded-lg border border-slate-200 dark:border-slate-700 p-3">
+        <p className="mb-2 text-sm font-medium text-slate-700 dark:text-slate-300">Nueva cuenta</p>
         <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
           <input
             type="text"
             value={nombre}
             onChange={(e) => setNombre(e.target.value)}
             placeholder="Nombre (ej. Davivienda)"
-            className="rounded-md border border-slate-300 px-3 py-2 text-sm focus:border-brand-500 focus:outline-none focus:ring-1 focus:ring-brand-500"
+            className="rounded-md border border-slate-300 dark:border-slate-600 px-3 py-2 text-sm dark:bg-slate-700 dark:text-slate-100 focus:border-brand-500 focus:outline-none focus:ring-1 focus:ring-brand-500"
           />
           <select
             value={tipo}
             onChange={(e) => setTipo(e.target.value)}
-            className="rounded-md border border-slate-300 px-2 py-2 text-sm focus:border-brand-500 focus:outline-none focus:ring-1 focus:ring-brand-500"
+            className="rounded-md border border-slate-300 dark:border-slate-600 px-2 py-2 text-sm dark:bg-slate-700 dark:text-slate-100 focus:border-brand-500 focus:outline-none focus:ring-1 focus:ring-brand-500"
           >
             {TIPOS.map((t) => (
               <option key={t} value={t}>
@@ -192,7 +192,7 @@ export default function CuentasConfig() {
             ))}
           </select>
           <div className="flex items-center gap-1">
-            <span className="text-slate-400">$</span>
+            <span className="text-slate-400 dark:text-slate-500">$</span>
             <input
               type="text"
               inputMode="numeric"
@@ -204,7 +204,7 @@ export default function CuentasConfig() {
           </div>
         </div>
         {parseMontoInput(saldoInicial) > 0 && (
-          <p className="mt-1 text-xs text-amber-600">
+          <p className="mt-1 text-xs text-amber-600 dark:text-amber-400">
             Nota: un saldo inicial &gt; 0 sube el total de cuentas y puede
             descuadrar con los bolsillos hasta que lo ajustes en “Saldos iniciales”.
           </p>
@@ -302,26 +302,26 @@ function ModalEliminar({
   }
 
   return (
-    <div className="fixed inset-0 z-20 flex items-center justify-center bg-black/40 p-4">
-      <div className="w-full max-w-sm rounded-xl bg-white p-6 shadow-lg">
-        <h2 className="text-lg font-semibold text-slate-900">Eliminar cuenta</h2>
-        <p className="mt-2 text-sm text-slate-600">{cuenta.nombre}</p>
+    <div className="fixed inset-0 z-20 flex items-center justify-center bg-black/40 p-4" role="dialog" aria-modal="true">
+      <div className="w-full max-w-sm rounded-xl bg-white dark:bg-slate-800 p-6 shadow-lg">
+        <h2 className="text-lg font-semibold text-slate-900 dark:text-slate-100">Eliminar cuenta</h2>
+        <p className="mt-2 text-sm text-slate-600 dark:text-slate-400">{cuenta.nombre}</p>
 
         {debeMover ? (
           <>
-            <p className="mt-3 rounded-lg bg-amber-50 px-3 py-2 text-sm text-amber-800">
+            <p className="mt-3 rounded-lg bg-amber-50 dark:bg-amber-900/30 px-3 py-2 text-sm text-amber-800 dark:text-amber-300">
               Tiene {formatCOP(saldo)}. Se moverán a otra cuenta antes de
               eliminarla (no se pierde dinero).
             </p>
             {destinos.length > 0 ? (
               <label className="mt-3 block">
-                <span className="mb-1 block text-sm font-medium text-slate-700">
+                <span className="mb-1 block text-sm font-medium text-slate-700 dark:text-slate-300">
                   Mover el saldo a
                 </span>
                 <select
                   value={destinoId}
                   onChange={(e) => setDestinoId(e.target.value)}
-                  className="w-full rounded-md border border-slate-300 px-3 py-2 focus:border-brand-500 focus:outline-none focus:ring-1 focus:ring-brand-500"
+                  className="w-full rounded-md border border-slate-300 dark:border-slate-600 px-3 py-2 dark:bg-slate-700 dark:text-slate-100 focus:border-brand-500 focus:outline-none focus:ring-1 focus:ring-brand-500"
                 >
                   {destinos.map((c) => (
                     <option key={c.id} value={c.id}>
@@ -331,25 +331,25 @@ function ModalEliminar({
                 </select>
               </label>
             ) : (
-              <p className="mt-3 text-sm text-red-700">
+              <p className="mt-3 text-sm text-red-700 dark:text-red-400">
                 No hay otra cuenta activa a la que mover el saldo. Crea otra cuenta
                 primero.
               </p>
             )}
           </>
         ) : borradoFisico ? (
-          <p className="mt-3 text-sm text-slate-500">
+          <p className="mt-3 text-sm text-slate-500 dark:text-slate-400">
             No tiene saldo ni movimientos. Se eliminará por completo.
           </p>
         ) : (
-          <p className="mt-3 text-sm text-slate-500">
+          <p className="mt-3 text-sm text-slate-500 dark:text-slate-400">
             No tiene saldo pero sí movimientos históricos. Se marcará como inactiva
             para conservar el historial.
           </p>
         )}
 
         {error && (
-          <p className="mt-3 rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700">
+          <p className="mt-3 rounded-lg bg-red-50 dark:bg-red-900/30 px-3 py-2 text-sm text-red-700 dark:text-red-400" role="alert">
             {error}
           </p>
         )}
@@ -359,7 +359,7 @@ function ModalEliminar({
             type="button"
             onClick={onCerrar}
             disabled={guardando}
-            className="px-4 py-2 text-sm font-medium text-slate-500 hover:text-slate-800"
+            className="px-4 py-2 text-sm font-medium text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-slate-200"
           >
             Cancelar
           </button>

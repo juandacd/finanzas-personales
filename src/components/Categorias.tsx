@@ -90,20 +90,20 @@ export default function Categorias() {
   return (
     <div className="space-y-6">
       {/* Crear */}
-      <div className="rounded-lg border border-slate-200 p-3">
-        <p className="mb-2 text-sm font-medium text-slate-700">Nueva categoría</p>
+      <div className="rounded-lg border border-slate-200 dark:border-slate-700 p-3">
+        <p className="mb-2 text-sm font-medium text-slate-700 dark:text-slate-300">Nueva categoría</p>
         <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
           <input
             type="text"
             value={nombre}
             onChange={(e) => setNombre(e.target.value)}
             placeholder="Nombre"
-            className="rounded-md border border-slate-300 px-3 py-2 text-sm focus:border-brand-500 focus:outline-none focus:ring-1 focus:ring-brand-500"
+            className="rounded-md border border-slate-300 dark:border-slate-600 px-3 py-2 text-sm dark:bg-slate-700 dark:text-slate-100 focus:border-brand-500 focus:outline-none focus:ring-1 focus:ring-brand-500"
           />
           <select
             value={tipo}
             onChange={(e) => setTipo(e.target.value as TipoCategoria)}
-            className="rounded-md border border-slate-300 px-3 py-2 text-sm focus:border-brand-500 focus:outline-none focus:ring-1 focus:ring-brand-500"
+            className="rounded-md border border-slate-300 dark:border-slate-600 px-3 py-2 text-sm dark:bg-slate-700 dark:text-slate-100 focus:border-brand-500 focus:outline-none focus:ring-1 focus:ring-brand-500"
           >
             <option value="egreso">Egreso</option>
             <option value="ingreso">Ingreso</option>
@@ -111,7 +111,7 @@ export default function Categorias() {
           <select
             value={bolsilloDef}
             onChange={(e) => setBolsilloDef(e.target.value)}
-            className="rounded-md border border-slate-300 px-3 py-2 text-sm focus:border-brand-500 focus:outline-none focus:ring-1 focus:ring-brand-500 sm:col-span-2"
+            className="rounded-md border border-slate-300 dark:border-slate-600 px-3 py-2 text-sm dark:bg-slate-700 dark:text-slate-100 focus:border-brand-500 focus:outline-none focus:ring-1 focus:ring-brand-500 sm:col-span-2"
           >
             <option value="">Bolsillo por defecto (opcional)</option>
             {bolsillosActivos.map((b) => (
@@ -132,7 +132,7 @@ export default function Categorias() {
       </div>
 
       {error && (
-        <p className="rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700">
+        <p className="rounded-lg bg-red-50 dark:bg-red-900/30 px-3 py-2 text-sm text-red-700 dark:text-red-400" role="alert">
           {error}
         </p>
       )}
@@ -194,14 +194,14 @@ function Grupo({
 }) {
   return (
     <div>
-      <h3 className="mb-2 text-sm font-semibold text-slate-700">{titulo}</h3>
-      <ul className="divide-y divide-slate-100 rounded-lg border border-slate-200">
+      <h3 className="mb-2 text-sm font-semibold text-slate-700 dark:text-slate-300">{titulo}</h3>
+      <ul className="divide-y divide-slate-100 dark:divide-slate-700/50 rounded-lg border border-slate-200 dark:border-slate-700">
         {items.map((c) => (
           <li key={c.id} className="flex items-center gap-3 px-3 py-2.5">
             <span className="min-w-0 flex-1">
-              <span className="text-sm font-medium text-slate-800">{c.nombre}</span>
+              <span className="text-sm font-medium text-slate-800 dark:text-slate-200">{c.nombre}</span>
               {c.bolsillo_default_id && (
-                <span className="ml-2 inline-flex items-center gap-1 text-xs text-slate-400">
+                <span className="ml-2 inline-flex items-center gap-1 text-xs text-slate-400 dark:text-slate-500">
                   <span
                     className="h-2.5 w-2.5 rounded-full"
                     style={{ backgroundColor: colorDeBolsillo(c.bolsillo_default_id) }}
@@ -214,21 +214,21 @@ function Grupo({
             <button
               type="button"
               onClick={() => onEditar(c)}
-              className="text-xs text-brand-600 hover:underline"
+              className="text-xs text-brand-600 dark:text-brand-400 hover:underline"
             >
               Editar
             </button>
             <button
               type="button"
               onClick={() => onBorrar(c)}
-              className="text-xs text-red-600 hover:underline"
+              className="text-xs text-red-600 dark:text-red-400 hover:underline"
             >
               Borrar
             </button>
           </li>
         ))}
         {items.length === 0 && (
-          <li className="px-3 py-3 text-center text-xs text-slate-400">
+          <li className="px-3 py-3 text-center text-xs text-slate-400 dark:text-slate-500">
             Sin categorías.
           </li>
         )}
@@ -254,27 +254,27 @@ function ModalEditar({
   const [bolsillo, setBolsillo] = useState(categoria.bolsillo_default_id)
 
   return (
-    <div className="fixed inset-0 z-20 flex items-center justify-center bg-black/40 p-4">
-      <div className="w-full max-w-sm rounded-xl bg-white p-6 shadow-lg">
-        <h2 className="text-lg font-semibold text-slate-900">Editar categoría</h2>
+    <div className="fixed inset-0 z-20 flex items-center justify-center bg-black/40 p-4" role="dialog" aria-modal="true">
+      <div className="w-full max-w-sm rounded-xl bg-white dark:bg-slate-800 p-6 shadow-lg">
+        <h2 className="text-lg font-semibold text-slate-900 dark:text-slate-100">Editar categoría</h2>
         <div className="mt-4 space-y-3">
           <label className="block">
-            <span className="mb-1 block text-sm font-medium text-slate-700">Nombre</span>
+            <span className="mb-1 block text-sm font-medium text-slate-700 dark:text-slate-300">Nombre</span>
             <input
               type="text"
               value={nombre}
               onChange={(e) => setNombre(e.target.value)}
-              className="w-full rounded-md border border-slate-300 px-3 py-2 focus:border-brand-500 focus:outline-none focus:ring-1 focus:ring-brand-500"
+              className="w-full rounded-md border border-slate-300 dark:border-slate-600 px-3 py-2 dark:bg-slate-700 dark:text-slate-100 focus:border-brand-500 focus:outline-none focus:ring-1 focus:ring-brand-500"
             />
           </label>
           <label className="block">
-            <span className="mb-1 block text-sm font-medium text-slate-700">
+            <span className="mb-1 block text-sm font-medium text-slate-700 dark:text-slate-300">
               Bolsillo por defecto
             </span>
             <select
               value={bolsillo}
               onChange={(e) => setBolsillo(e.target.value)}
-              className="w-full rounded-md border border-slate-300 px-3 py-2 focus:border-brand-500 focus:outline-none focus:ring-1 focus:ring-brand-500"
+              className="w-full rounded-md border border-slate-300 dark:border-slate-600 px-3 py-2 dark:bg-slate-700 dark:text-slate-100 focus:border-brand-500 focus:outline-none focus:ring-1 focus:ring-brand-500"
             >
               <option value="">— Ninguno —</option>
               {bolsillos.map((b) => (
@@ -290,7 +290,7 @@ function ModalEditar({
             type="button"
             onClick={onCancelar}
             disabled={ocupado}
-            className="px-4 py-2 text-sm font-medium text-slate-500 hover:text-slate-800"
+            className="px-4 py-2 text-sm font-medium text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-slate-200"
           >
             Cancelar
           </button>
@@ -322,17 +322,17 @@ function ModalBorrar({
   onConfirmar: () => void
 }) {
   return (
-    <div className="fixed inset-0 z-20 flex items-center justify-center bg-black/40 p-4">
-      <div className="w-full max-w-sm rounded-xl bg-white p-6 shadow-lg">
-        <h2 className="text-lg font-semibold text-slate-900">Borrar categoría</h2>
-        <p className="mt-2 text-sm text-slate-600">{categoria.nombre}</p>
+    <div className="fixed inset-0 z-20 flex items-center justify-center bg-black/40 p-4" role="dialog" aria-modal="true">
+      <div className="w-full max-w-sm rounded-xl bg-white dark:bg-slate-800 p-6 shadow-lg">
+        <h2 className="text-lg font-semibold text-slate-900 dark:text-slate-100">Borrar categoría</h2>
+        <p className="mt-2 text-sm text-slate-600 dark:text-slate-400">{categoria.nombre}</p>
         {usos > 0 ? (
-          <p className="mt-3 rounded-lg bg-amber-50 px-3 py-2 text-sm text-amber-800">
+          <p className="mt-3 rounded-lg bg-amber-50 dark:bg-amber-900/30 px-3 py-2 text-sm text-amber-800 dark:text-amber-300">
             {usos} {usos === 1 ? 'movimiento usa' : 'movimientos usan'} esta
             categoría. No se borrarán, pero quedarán <strong>sin categoría</strong>.
           </p>
         ) : (
-          <p className="mt-3 text-sm text-slate-500">
+          <p className="mt-3 text-sm text-slate-500 dark:text-slate-400">
             Ningún movimiento usa esta categoría.
           </p>
         )}
@@ -341,7 +341,7 @@ function ModalBorrar({
             type="button"
             onClick={onCancelar}
             disabled={ocupado}
-            className="px-4 py-2 text-sm font-medium text-slate-500 hover:text-slate-800"
+            className="px-4 py-2 text-sm font-medium text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-slate-200"
           >
             Cancelar
           </button>

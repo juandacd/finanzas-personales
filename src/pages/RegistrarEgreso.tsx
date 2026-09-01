@@ -4,6 +4,7 @@ import { appendRow, generarId } from '@/lib/sheets'
 import { useFinanzas } from '@/lib/FinanzasContext'
 import { formatCOP, hoyLocal, parseMontoInput } from '@/lib/format'
 import type { MovimientoRow } from '@/types/sheets'
+import { Campo } from '@/components/ui'
 
 export default function RegistrarEgreso() {
   const navigate = useNavigate()
@@ -106,29 +107,29 @@ export default function RegistrarEgreso() {
   return (
     <section className="space-y-6">
       <div>
-        <Link to="/movimientos" className="text-sm text-brand-600 hover:underline">
+        <Link to="/movimientos" className="text-sm text-brand-600 dark:text-brand-400 hover:underline">
           ← Movimientos
         </Link>
-        <h1 className="mt-1 text-2xl font-semibold text-slate-900">
+        <h1 className="mt-1 text-2xl font-semibold text-slate-900 dark:text-slate-100">
           Registrar gasto
         </h1>
       </div>
 
-      <div className="space-y-4 rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
+      <div className="space-y-4 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 p-5 shadow-sm">
         <Campo label="Monto (COP)">
           <div className="flex items-center gap-1">
-            <span className="text-slate-400">$</span>
+            <span className="text-slate-400 dark:text-slate-500">$</span>
             <input
               type="text"
               inputMode="numeric"
               value={monto}
               onChange={(e) => setMonto(e.target.value)}
               placeholder="0"
-              className="w-full rounded-md border border-slate-300 px-3 py-2 text-right text-lg font-medium focus:border-brand-500 focus:outline-none focus:ring-1 focus:ring-brand-500"
+              className="w-full rounded-md border border-slate-300 dark:border-slate-600 px-3 py-2 text-right text-lg font-medium focus:border-brand-500 focus:outline-none focus:ring-1 focus:ring-brand-500 dark:bg-slate-700 dark:text-slate-100"
             />
           </div>
           {montoNum > 0 && (
-            <p className="mt-1 text-right text-xs text-slate-400">
+            <p className="mt-1 text-right text-xs text-slate-400 dark:text-slate-500">
               {formatCOP(montoNum)}
             </p>
           )}
@@ -138,7 +139,7 @@ export default function RegistrarEgreso() {
           <select
             value={bolsilloId}
             onChange={(e) => setBolsilloId(e.target.value)}
-            className="w-full rounded-md border border-slate-300 px-3 py-2 focus:border-brand-500 focus:outline-none focus:ring-1 focus:ring-brand-500"
+            className="w-full rounded-md border border-slate-300 dark:border-slate-600 px-3 py-2 focus:border-brand-500 focus:outline-none focus:ring-1 focus:ring-brand-500 dark:bg-slate-700 dark:text-slate-100"
           >
             {bolsillos.map((b) => {
               const r = reservas[b.id] ?? 0
@@ -152,7 +153,7 @@ export default function RegistrarEgreso() {
             })}
           </select>
           {bolsilloId && (
-            <p className="mt-1 text-xs text-slate-500">
+            <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
               Disponible real: {formatCOP(dispReal)}
               {reservado > 0 && (
                 <>
@@ -168,7 +169,7 @@ export default function RegistrarEgreso() {
           <select
             value={cuentaId}
             onChange={(e) => setCuentaId(e.target.value)}
-            className="w-full rounded-md border border-slate-300 px-3 py-2 focus:border-brand-500 focus:outline-none focus:ring-1 focus:ring-brand-500"
+            className="w-full rounded-md border border-slate-300 dark:border-slate-600 px-3 py-2 focus:border-brand-500 focus:outline-none focus:ring-1 focus:ring-brand-500 dark:bg-slate-700 dark:text-slate-100"
           >
             {cuentas.map((c) => (
               <option key={c.id} value={c.id}>
@@ -183,7 +184,7 @@ export default function RegistrarEgreso() {
             <select
               value={categoriaId}
               onChange={(e) => setCategoriaId(e.target.value)}
-              className="w-full rounded-md border border-slate-300 px-3 py-2 focus:border-brand-500 focus:outline-none focus:ring-1 focus:ring-brand-500"
+              className="w-full rounded-md border border-slate-300 dark:border-slate-600 px-3 py-2 focus:border-brand-500 focus:outline-none focus:ring-1 focus:ring-brand-500 dark:bg-slate-700 dark:text-slate-100"
             >
               <option value="">— Selecciona —</option>
               {categorias.map((c) => (
@@ -199,7 +200,7 @@ export default function RegistrarEgreso() {
               type="date"
               value={fecha}
               onChange={(e) => setFecha(e.target.value)}
-              className="w-full rounded-md border border-slate-300 px-3 py-2 focus:border-brand-500 focus:outline-none focus:ring-1 focus:ring-brand-500"
+              className="w-full rounded-md border border-slate-300 dark:border-slate-600 px-3 py-2 focus:border-brand-500 focus:outline-none focus:ring-1 focus:ring-brand-500 dark:bg-slate-700 dark:text-slate-100"
             />
           </Campo>
         </div>
@@ -210,19 +211,19 @@ export default function RegistrarEgreso() {
             value={descripcion}
             onChange={(e) => setDescripcion(e.target.value)}
             placeholder="Ej: Mercado de la semana"
-            className="w-full rounded-md border border-slate-300 px-3 py-2 focus:border-brand-500 focus:outline-none focus:ring-1 focus:ring-brand-500"
+            className="w-full rounded-md border border-slate-300 dark:border-slate-600 px-3 py-2 focus:border-brand-500 focus:outline-none focus:ring-1 focus:ring-brand-500 dark:bg-slate-700 dark:text-slate-100"
           />
         </Campo>
       </div>
 
       {seExcede && (
-        <div className="rounded-xl border border-amber-300 bg-amber-50 p-4">
+        <div className="rounded-xl border border-amber-300 bg-amber-50 dark:bg-amber-900/30 p-4">
           {usaReservado ? (
             <>
-              <p className="text-sm font-medium text-amber-800">
+              <p className="text-sm font-medium text-amber-800 dark:text-amber-300">
                 Estás usando plata reservada para pagos fijos.
               </p>
-              <p className="mt-1 text-sm text-amber-700">
+              <p className="mt-1 text-sm text-amber-700 dark:text-amber-400">
                 Disponible real {formatCOP(dispReal)} (saldo{' '}
                 {formatCOP(saldoBolsillo)} − reservado {formatCOP(reservado)}).
                 Te pasas del disponible por {formatCOP(exceso)}.
@@ -230,16 +231,16 @@ export default function RegistrarEgreso() {
             </>
           ) : (
             <>
-              <p className="text-sm font-medium text-amber-800">
+              <p className="text-sm font-medium text-amber-800 dark:text-amber-300">
                 Te pasas del saldo de este bolsillo por{' '}
                 {formatCOP(montoNum - saldoBolsillo)}.
               </p>
-              <p className="mt-1 text-sm text-amber-700">
+              <p className="mt-1 text-sm text-amber-700 dark:text-amber-400">
                 Saldo {formatCOP(saldoBolsillo)} · gasto {formatCOP(montoNum)}.
               </p>
             </>
           )}
-          <label className="mt-3 flex items-center gap-2 text-sm text-amber-800">
+          <label className="mt-3 flex items-center gap-2 text-sm text-amber-800 dark:text-amber-300">
             <input
               type="checkbox"
               checked={confirmarExceso}
@@ -252,7 +253,7 @@ export default function RegistrarEgreso() {
       )}
 
       {errorGuardar && (
-        <p className="rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700">
+        <p className="rounded-lg bg-red-50 dark:bg-red-900/30 px-3 py-2 text-sm text-red-700 dark:text-red-400" role="alert">
           {errorGuardar}
         </p>
       )}
@@ -268,29 +269,14 @@ export default function RegistrarEgreso() {
         </button>
         <Link
           to="/movimientos"
-          className="text-sm font-medium text-slate-500 hover:text-slate-800"
+          className="text-sm font-medium text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-slate-200"
         >
           Cancelar
         </Link>
       </div>
       {!guardando && errores.length > 0 && montoNum > 0 && (
-        <p className="text-xs text-slate-400">{errores[0]}</p>
+        <p className="text-xs text-slate-400 dark:text-slate-500">{errores[0]}</p>
       )}
     </section>
-  )
-}
-
-function Campo({
-  label,
-  children,
-}: {
-  label: string
-  children: React.ReactNode
-}) {
-  return (
-    <label className="block">
-      <span className="mb-1 block text-sm font-medium text-slate-700">{label}</span>
-      {children}
-    </label>
   )
 }

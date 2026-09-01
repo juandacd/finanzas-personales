@@ -7,11 +7,12 @@ import {
   conectarSpreadsheetId,
   deleteRow,
   generarId,
+  getRows,
   obtenerResumenHojas,
   type ResumenSpreadsheet,
 } from '@/lib/sheets'
 import { useFinanzas } from '@/lib/FinanzasContext'
-import { saldoTotal, verificarCuadre, type Cuadre } from '@/lib/calculos'
+import { calcularSaldosDesde, cuadreDesde, sumarSaldos, type Cuadre } from '@/lib/calculos'
 import { formatCOP, hoyLocal } from '@/lib/format'
 import type { MovimientoRow } from '@/types/sheets'
 
@@ -78,10 +79,15 @@ export default function Diagnostico() {
 
   const cargarSaldos = () => {
     setErrorSaldos(null)
-    Promise.all([verificarCuadre(), saldoTotal()])
-      .then(([c, t]) => {
-        setCuadre(c)
-        setTotal(t)
+    Promise.all([
+      getRows('Bolsillos'),
+      getRows('Cuentas'),
+      getRows('Movimientos'),
+    ])
+      .then(([bolsillosRows, cuentasRows, movimientos]) => {
+        const saldos = calcularSaldosDesde(bolsillosRows, cuentasRows, movimientos)
+        setCuadre(cuadreDesde(saldos))
+        setTotal(sumarSaldos(saldos.cuentas))
       })
       .catch((e: unknown) =>
         setErrorSaldos(
@@ -148,13 +154,13 @@ export default function Diagnostico() {
   return (
     <section className="space-y-6">
       <div>
-        <h1 className="text-2xl font-semibold text-slate-900">Diagnóstico</h1>
-        <p className="mt-2 text-slate-500">
+        <h1 className="text-2xl font-semibold text-slate-900 dark:text-slate-100">Diagnóstico</h1>
+        <p className="mt-2 text-slate-500 dark:text-slate-400">
           Verificación temporal de la conexión con Google (lectura y escritura).
         </p>
         <Link
           to="/configuracion"
-          className="mt-2 inline-block text-sm text-brand-600 hover:underline"
+          className="mt-2 inline-block text-sm text-brand-600 dark:text-brand-400 hover:underline"
         >
           ← Volver a Configuración
         </Link>
@@ -173,12 +179,12 @@ export default function Diagnostico() {
               />
             )}
             <div>
-              <p className="font-medium text-slate-900">{usuario.nombre}</p>
-              <p className="text-sm text-slate-500">{usuario.email}</p>
+              <p className="font-medium text-slate-900 dark:text-slate-100">{usuario.nombre}</p>
+              <p className="text-sm text-slate-500 dark:text-slate-400">{usuario.email}</p>
             </div>
           </div>
         ) : (
-          <p className="text-sm text-slate-500">Sin sesión.</p>
+          <p className="text-sm text-slate-500 dark:text-slate-400">Sin sesión.</p>
         )}
       </Tarjeta>
 
@@ -189,14 +195,14 @@ export default function Diagnostico() {
         {resumen && (
           <div className="space-y-1 text-sm">
             <p>
-              <span className="text-slate-500">Nombre:</span>{' '}
-              <span className="font-medium text-slate-900">
+              <span className="text-slate-500 dark:text-slate-400">Nombre:</span>{' '}
+              <span className="font-medium text-slate-900 dark:text-slate-100">
                 {resumen.titulo}
               </span>
             </p>
             <p className="break-all">
-              <span className="text-slate-500">ID:</span>{' '}
-              <code className="rounded bg-slate-100 px-1.5 py-0.5 text-xs">
+              <span className="text-slate-500 dark:text-slate-400">ID:</span>{' '}
+              <code className="rounded bg-slate-100 dark:bg-slate-700 px-1.5 py-0.5 text-xs">
                 {resumen.spreadsheetId}
               </code>
             </p>
@@ -204,7 +210,7 @@ export default function Diagnostico() {
               href={resumen.url}
               target="_blank"
               rel="noreferrer"
-              className="inline-block pt-1 text-brand-600 hover:underline"
+              className="inline-block pt-1 text-brand-600 dark:text-brand-400 hover:underline"
             >
               Abrir en Google Sheets ↗
             </a>
@@ -214,10 +220,10 @@ export default function Diagnostico() {
 
       {/* Conectar hoja existente por ID */}
       <Tarjeta titulo="Conectar hoja existente por ID">
-        <p className="text-sm text-slate-500">
+        <p className="text-sm text-slate-500 dark:text-slate-400">
           ¿Ya tienes tu hoja en otro dispositivo? Pega su ID (lo ves en la URL de
-          Google Sheets, entre <code className="rounded bg-slate-100 px-1">/d/</code>
-          y <code className="rounded bg-slate-100 px-1">/edit</code>) para usarla
+          Google Sheets, entre <code className="rounded bg-slate-100 dark:bg-slate-700 px-1">/d/</code>
+          y <code className="rounded bg-slate-100 dark:bg-slate-700 px-1">/edit</code>) para usarla
           aquí y no crear un archivo duplicado.
         </p>
         <div className="mt-3 flex flex-col gap-2 sm:flex-row">
@@ -226,7 +232,7 @@ export default function Diagnostico() {
             value={idManual}
             onChange={(e) => setIdManual(e.target.value)}
             placeholder="ID de la hoja"
-            className="min-w-0 flex-1 rounded-md border border-slate-300 px-3 py-2 text-sm focus:border-brand-500 focus:outline-none focus:ring-1 focus:ring-brand-500"
+            className="min-w-0 flex-1 rounded-md border border-slate-300 dark:border-slate-600 px-3 py-2 text-sm focus:border-brand-500 focus:outline-none focus:ring-1 focus:ring-brand-500 dark:bg-slate-700 dark:text-slate-100"
           />
           <button
             type="button"
@@ -238,7 +244,7 @@ export default function Diagnostico() {
           </button>
         </div>
         {conectarMsg && (
-          <p className="mt-2 rounded-lg bg-green-50 px-3 py-2 text-sm text-green-700">
+          <p className="mt-2 rounded-lg bg-green-50 dark:bg-green-900/30 px-3 py-2 text-sm text-green-700 dark:text-green-400">
             {conectarMsg}
           </p>
         )}
@@ -249,14 +255,14 @@ export default function Diagnostico() {
       <Tarjeta titulo="Hojas encontradas">
         {cargando && <Cargando texto="Contando filas…" />}
         {resumen && (
-          <ul className="divide-y divide-slate-100">
+          <ul className="divide-y divide-slate-100 dark:divide-slate-700/50">
             {resumen.hojas.map((h) => (
               <li
                 key={h.nombre}
                 className="flex items-center justify-between py-2 text-sm"
               >
-                <span className="font-medium text-slate-800">{h.nombre}</span>
-                <span className="text-slate-500">
+                <span className="font-medium text-slate-800 dark:text-slate-200">{h.nombre}</span>
+                <span className="text-slate-500 dark:text-slate-400">
                   {h.columnas} col · {h.filas}{' '}
                   {h.filas === 1 ? 'fila' : 'filas'}
                 </span>
@@ -273,29 +279,29 @@ export default function Diagnostico() {
         {cuadre && total !== null && (
           <div className="space-y-2 text-sm">
             <div className="flex justify-between">
-              <span className="text-slate-500">Total cuentas</span>
-              <span className="font-medium text-slate-900">
+              <span className="text-slate-500 dark:text-slate-400">Total cuentas</span>
+              <span className="font-medium text-slate-900 dark:text-slate-100">
                 {formatCOP(cuadre.totalCuentas)}
               </span>
             </div>
             <div className="flex justify-between">
-              <span className="text-slate-500">Total bolsillos</span>
-              <span className="font-medium text-slate-900">
+              <span className="text-slate-500 dark:text-slate-400">Total bolsillos</span>
+              <span className="font-medium text-slate-900 dark:text-slate-100">
                 {formatCOP(cuadre.totalBolsillos)}
               </span>
             </div>
-            <div className="flex justify-between border-t border-slate-100 pt-2">
-              <span className="text-slate-500">Patrimonio líquido</span>
-              <span className="font-semibold text-slate-900">
+            <div className="flex justify-between border-t border-slate-100 dark:border-slate-700/50 pt-2">
+              <span className="text-slate-500 dark:text-slate-400">Patrimonio líquido</span>
+              <span className="font-semibold text-slate-900 dark:text-slate-100">
                 {formatCOP(total)}
               </span>
             </div>
             {cuadre.cuadrado ? (
-              <p className="rounded-lg bg-green-50 px-3 py-2 font-medium text-green-700">
+              <p className="rounded-lg bg-green-50 dark:bg-green-900/30 px-3 py-2 font-medium text-green-700 dark:text-green-400">
                 ✓ Cuadrado
               </p>
             ) : (
-              <p className="rounded-lg bg-red-50 px-3 py-2 text-red-700">
+              <p className="rounded-lg bg-red-50 dark:bg-red-900/30 px-3 py-2 text-red-700 dark:text-red-400">
                 Diferencia: {formatCOP(Math.abs(cuadre.diferencia))}
               </p>
             )}
@@ -305,7 +311,7 @@ export default function Diagnostico() {
 
       {/* Prueba de escritura */}
       <Tarjeta titulo="Prueba de escritura">
-        <p className="text-sm text-slate-500">
+        <p className="text-sm text-slate-500 dark:text-slate-400">
           Agrega una fila de prueba a <strong>Movimientos</strong> y la borra
           enseguida. No deja rastro si todo sale bien.
         </p>
@@ -319,10 +325,10 @@ export default function Diagnostico() {
         </button>
 
         {prueba.estado === 'corriendo' && (
-          <p className="mt-3 text-sm text-slate-500">{prueba.paso}</p>
+          <p className="mt-3 text-sm text-slate-500 dark:text-slate-400">{prueba.paso}</p>
         )}
         {prueba.estado === 'ok' && (
-          <p className="mt-3 rounded-lg bg-green-50 px-3 py-2 text-sm font-medium text-green-700">
+          <p className="mt-3 rounded-lg bg-green-50 dark:bg-green-900/30 px-3 py-2 text-sm font-medium text-green-700 dark:text-green-400">
             ✓ OK — {prueba.detalle}
           </p>
         )}
@@ -340,8 +346,8 @@ function Tarjeta({
   children: React.ReactNode
 }) {
   return (
-    <div className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
-      <h2 className="mb-3 text-sm font-semibold uppercase tracking-wide text-slate-400">
+    <div className="rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 p-5 shadow-sm">
+      <h2 className="mb-3 text-sm font-semibold uppercase tracking-wide text-slate-400 dark:text-slate-500">
         {titulo}
       </h2>
       {children}
@@ -351,8 +357,8 @@ function Tarjeta({
 
 function Cargando({ texto }: { texto: string }) {
   return (
-    <div className="flex items-center gap-3 text-sm text-slate-500">
-      <span className="h-4 w-4 animate-spin rounded-full border-2 border-slate-300 border-t-brand-500" />
+    <div className="flex items-center gap-3 text-sm text-slate-500 dark:text-slate-400">
+      <span className="h-4 w-4 animate-spin rounded-full border-2 border-slate-300 dark:border-slate-600 border-t-brand-500" />
       {texto}
     </div>
   )
@@ -362,7 +368,7 @@ function Alerta({ children }: { children: React.ReactNode }) {
   return (
     <p
       role="alert"
-      className="rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700"
+      className="rounded-lg bg-red-50 dark:bg-red-900/30 px-3 py-2 text-sm text-red-700 dark:text-red-400"
     >
       {children}
     </p>

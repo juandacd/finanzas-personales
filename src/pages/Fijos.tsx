@@ -14,6 +14,7 @@ import {
 import { useFinanzas } from '@/lib/FinanzasContext'
 import { formatCOP, hoyLocal, parseMontoInput } from '@/lib/format'
 import type { GastoFijoRow, MovimientoRow } from '@/types/sheets'
+import { Modal, Campo, Alerta, Acciones, inputCls } from '@/components/ui'
 
 const FRECUENCIAS = [
   { value: 'mensual', label: 'Mensual' },
@@ -50,10 +51,10 @@ function frecuenciaLegible(gf: GastoFijoRow): string {
 
 function Badge({ estado, dias, fecha }: { estado: EstadoPago; dias: number; fecha: string }) {
   const estilos: Record<EstadoPago, string> = {
-    vencido: 'bg-red-100 text-red-700',
-    vence_hoy: 'bg-amber-100 text-amber-700',
-    proximo: 'bg-amber-50 text-amber-700',
-    futuro: 'bg-slate-100 text-slate-600',
+    vencido: 'bg-red-100 dark:bg-red-900/40 text-red-700 dark:text-red-400',
+    vence_hoy: 'bg-amber-100 dark:bg-amber-900/40 text-amber-700 dark:text-amber-400',
+    proximo: 'bg-amber-50 dark:bg-amber-900/30 text-amber-700 dark:text-amber-400',
+    futuro: 'bg-slate-100 dark:bg-slate-700 text-slate-600 dark:text-slate-400',
   }
   const texto =
     estado === 'vencido'
@@ -132,7 +133,7 @@ export default function Fijos() {
   return (
     <section>
       <div className="flex items-center justify-between">
-        <h1 className="text-2xl font-semibold text-slate-900">Gastos fijos</h1>
+        <h1 className="text-2xl font-semibold text-slate-900 dark:text-slate-100">Gastos fijos</h1>
         <button
           type="button"
           onClick={() => setForm({ modo: 'nuevo' })}
@@ -143,7 +144,7 @@ export default function Fijos() {
       </div>
 
       {errorAccion && (
-        <p className="mt-4 rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700">
+        <p className="mt-4 rounded-lg bg-red-50 dark:bg-red-900/30 px-3 py-2 text-sm text-red-700 dark:text-red-400" role="alert">
           {errorAccion}
         </p>
       )}
@@ -154,23 +155,23 @@ export default function Fijos() {
           return (
             <li
               key={gf.id}
-              className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm"
+              className="rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 p-4 shadow-sm"
             >
               <div className="flex items-start justify-between gap-3">
                 <div className="min-w-0">
                   <div className="flex flex-wrap items-center gap-2">
-                    <p className="font-medium text-slate-900">{gf.nombre}</p>
+                    <p className="font-medium text-slate-900 dark:text-slate-100">{gf.nombre}</p>
                     <Badge estado={est.estado} dias={est.diasRestantes} fecha={est.proximoPago} />
                     {!gf.activo && (
-                      <span className="rounded-full bg-slate-100 px-2 py-0.5 text-xs text-slate-400">
+                      <span className="rounded-full bg-slate-100 dark:bg-slate-700 px-2 py-0.5 text-xs text-slate-400 dark:text-slate-500">
                         inactivo
                       </span>
                     )}
                   </div>
-                  <p className="mt-1 text-sm text-slate-500">
+                  <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">
                     {frecuenciaLegible(gf)} · próximo {est.proximoPago}
                   </p>
-                  <div className="mt-1 flex items-center gap-2 text-xs text-slate-400">
+                  <div className="mt-1 flex items-center gap-2 text-xs text-slate-400 dark:text-slate-500">
                     {bolsillo && (
                       <span className="inline-flex items-center gap-1">
                         <span
@@ -186,7 +187,7 @@ export default function Fijos() {
                 </div>
 
                 <div className="shrink-0 text-right">
-                  <p className="font-semibold text-slate-900">{formatCOP(gf.monto)}</p>
+                  <p className="font-semibold text-slate-900 dark:text-slate-100">{formatCOP(gf.monto)}</p>
                   <div className="mt-2 flex items-center justify-end gap-3">
                     <Switch
                       activo={gf.activo}
@@ -198,7 +199,8 @@ export default function Fijos() {
                     <button
                       type="button"
                       onClick={() => setForm({ modo: 'editar', gasto: gf })}
-                      className="text-brand-600 hover:underline"
+                      className="text-brand-600 dark:text-brand-400 hover:underline"
+                      aria-label="Editar gasto fijo"
                     >
                       Editar
                     </button>
@@ -208,7 +210,8 @@ export default function Fijos() {
                         setErrorAccion(null)
                         setConfirmar(gf)
                       }}
-                      className="text-red-600 hover:underline"
+                      className="text-red-600 dark:text-red-400 hover:underline"
+                      aria-label="Borrar gasto fijo"
                     >
                       Borrar
                     </button>
@@ -217,7 +220,7 @@ export default function Fijos() {
               </div>
 
               {gf.activo && (
-                <div className="mt-3 border-t border-slate-100 pt-3">
+                <div className="mt-3 border-t border-slate-100 dark:border-slate-700/50 pt-3">
                   <button
                     type="button"
                     onClick={() => setPago(gf)}
@@ -232,7 +235,7 @@ export default function Fijos() {
         })}
 
         {lista.length === 0 && (
-          <li className="rounded-xl border border-dashed border-slate-300 bg-white p-8 text-center text-sm text-slate-400">
+          <li className="rounded-xl border border-dashed border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-800 p-8 text-center text-sm text-slate-400 dark:text-slate-500">
             Aún no hay gastos fijos. Agrega el primero.
           </li>
         )}
@@ -262,37 +265,22 @@ export default function Fijos() {
       )}
 
       {confirmar && (
-        <div className="fixed inset-0 z-20 flex items-center justify-center bg-black/40 p-4">
-          <div className="w-full max-w-sm rounded-xl bg-white p-6 shadow-lg">
-            <h2 className="text-lg font-semibold text-slate-900">
-              Borrar gasto fijo
-            </h2>
-            <p className="mt-2 text-sm text-slate-600">
-              {confirmar.nombre} · {formatCOP(confirmar.monto)}
-            </p>
-            <p className="mt-2 text-sm text-slate-500">
-              Esta acción no se puede deshacer.
-            </p>
-            <div className="mt-5 flex justify-end gap-2">
-              <button
-                type="button"
-                onClick={() => setConfirmar(null)}
-                disabled={ocupadoId === confirmar.id}
-                className="px-4 py-2 text-sm font-medium text-slate-500 hover:text-slate-800"
-              >
-                Cancelar
-              </button>
-              <button
-                type="button"
-                onClick={eliminar}
-                disabled={ocupadoId === confirmar.id}
-                className="rounded-lg bg-red-600 px-4 py-2 text-sm font-medium text-white hover:bg-red-700 disabled:opacity-50"
-              >
-                {ocupadoId === confirmar.id ? 'Borrando…' : 'Borrar'}
-              </button>
-            </div>
-          </div>
-        </div>
+        <Modal titulo="Borrar gasto fijo">
+          <p className="mt-2 text-sm text-slate-600 dark:text-slate-400">
+            {confirmar.nombre} · {formatCOP(confirmar.monto)}
+          </p>
+          <p className="mt-2 text-sm text-slate-500 dark:text-slate-400">
+            Esta acción no se puede deshacer.
+          </p>
+          <Acciones
+            onCancelar={() => setConfirmar(null)}
+            onConfirmar={eliminar}
+            cargando={ocupadoId === confirmar.id}
+            deshabilitado={ocupadoId === confirmar.id}
+            textoConfirmar="Borrar"
+            peligro
+          />
+        </Modal>
       )}
     </section>
   )
@@ -321,7 +309,7 @@ function Switch({
     >
       <span
         className={[
-          'inline-block h-4 w-4 transform rounded-full bg-white transition-transform',
+          'inline-block h-4 w-4 transform rounded-full bg-white dark:bg-slate-800 transition-transform',
           activo ? 'translate-x-4' : 'translate-x-0.5',
         ].join(' ')}
       />
@@ -410,159 +398,137 @@ function FormularioGastoFijo({
   }
 
   return (
-    <div className="fixed inset-0 z-20 flex items-center justify-center bg-black/40 p-4">
-      <div className="max-h-[90vh] w-full max-w-md overflow-y-auto rounded-xl bg-white p-6 shadow-lg">
-        <h2 className="text-lg font-semibold text-slate-900">
-          {modo === 'nuevo' ? 'Nuevo gasto fijo' : 'Editar gasto fijo'}
-        </h2>
+    <Modal titulo={modo === 'nuevo' ? 'Nuevo gasto fijo' : 'Editar gasto fijo'}>
+      <div className="mt-4 space-y-4">
+        <Campo label="Nombre">
+          <input
+            type="text"
+            value={nombre}
+            onChange={(e) => setNombre(e.target.value)}
+            placeholder="Ej: Deuda universidad"
+            className={inputCls}
+          />
+        </Campo>
 
-        <div className="mt-4 space-y-4">
-          <Campo label="Nombre">
+        <Campo label="Monto (COP)">
+          <div className="flex items-center gap-1">
+            <span className="text-slate-400 dark:text-slate-500">$</span>
             <input
               type="text"
-              value={nombre}
-              onChange={(e) => setNombre(e.target.value)}
-              placeholder="Ej: Deuda universidad"
-              className="w-full rounded-md border border-slate-300 px-3 py-2 focus:border-brand-500 focus:outline-none focus:ring-1 focus:ring-brand-500"
+              inputMode="numeric"
+              value={monto}
+              onChange={(e) => setMonto(e.target.value)}
+              placeholder="0"
+              className={`${inputCls} text-right`}
             />
+          </div>
+          {montoNum > 0 && (
+            <p className="mt-1 text-right text-xs text-slate-400 dark:text-slate-500">
+              {formatCOP(montoNum)}
+            </p>
+          )}
+        </Campo>
+
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+          <Campo label="Frecuencia">
+            <select
+              value={frecuencia}
+              onChange={(e) => setFrecuencia(e.target.value)}
+              className={inputCls}
+            >
+              {FRECUENCIAS.map((f) => (
+                <option key={f.value} value={f.value}>
+                  {f.label}
+                </option>
+              ))}
+            </select>
           </Campo>
 
-          <Campo label="Monto (COP)">
-            <div className="flex items-center gap-1">
-              <span className="text-slate-400">$</span>
-              <input
-                type="text"
-                inputMode="numeric"
-                value={monto}
-                onChange={(e) => setMonto(e.target.value)}
-                placeholder="0"
-                className="w-full rounded-md border border-slate-300 px-3 py-2 text-right focus:border-brand-500 focus:outline-none focus:ring-1 focus:ring-brand-500"
-              />
-            </div>
-            {montoNum > 0 && (
-              <p className="mt-1 text-right text-xs text-slate-400">
-                {formatCOP(montoNum)}
-              </p>
-            )}
-          </Campo>
-
-          <div className="grid grid-cols-2 gap-4">
-            <Campo label="Frecuencia">
+          <Campo label={esSemanal ? 'Día de la semana' : 'Día'}>
+            {esSemanal ? (
               <select
-                value={frecuencia}
-                onChange={(e) => setFrecuencia(e.target.value)}
-                className="w-full rounded-md border border-slate-300 px-3 py-2 focus:border-brand-500 focus:outline-none focus:ring-1 focus:ring-brand-500"
+                value={dia}
+                onChange={(e) => setDia(Number(e.target.value))}
+                className={inputCls}
               >
-                {FRECUENCIAS.map((f) => (
-                  <option key={f.value} value={f.value}>
-                    {f.label}
+                {DIAS_SEMANA.map((d, i) => (
+                  <option key={i} value={i}>
+                    {d}
                   </option>
                 ))}
               </select>
-            </Campo>
-
-            <Campo label={esSemanal ? 'Día de la semana' : 'Día'}>
-              {esSemanal ? (
-                <select
-                  value={dia}
-                  onChange={(e) => setDia(Number(e.target.value))}
-                  className="w-full rounded-md border border-slate-300 px-3 py-2 focus:border-brand-500 focus:outline-none focus:ring-1 focus:ring-brand-500"
-                >
-                  {DIAS_SEMANA.map((d, i) => (
-                    <option key={i} value={i}>
-                      {d}
-                    </option>
-                  ))}
-                </select>
-              ) : (
-                <input
-                  type="number"
-                  min={1}
-                  max={31}
-                  value={dia}
-                  onChange={(e) => setDia(Number(e.target.value))}
-                  className="w-full rounded-md border border-slate-300 px-3 py-2 focus:border-brand-500 focus:outline-none focus:ring-1 focus:ring-brand-500"
-                />
-              )}
-            </Campo>
-          </div>
-          <p className="-mt-2 text-xs text-slate-400">
-            {esSemanal
-              ? 'Se pagará cada semana ese día.'
-              : frecuencia === 'quincenal'
-                ? 'Día del mes; también se paga 15 días después (acotado a fin de mes).'
-                : frecuencia === 'anual'
-                  ? 'Día del mes; una vez al año.'
-                  : 'Día del mes (1–31). Si el mes no lo tiene, se usa el último día.'}
-            {' '}Próximo pago: <strong>{proximoPreview}</strong>
-          </p>
-
-          <Campo label="Bolsillo de origen">
-            <select
-              value={bolsilloId}
-              onChange={(e) => setBolsilloId(e.target.value)}
-              className="w-full rounded-md border border-slate-300 px-3 py-2 focus:border-brand-500 focus:outline-none focus:ring-1 focus:ring-brand-500"
-            >
-              {bolsillos.map((b) => (
-                <option key={b.id} value={b.id}>
-                  {b.nombre}
-                </option>
-              ))}
-            </select>
+            ) : (
+              <input
+                type="number"
+                min={1}
+                max={31}
+                value={dia}
+                onChange={(e) => setDia(Number(e.target.value))}
+                className={inputCls}
+              />
+            )}
           </Campo>
-
-          <Campo label="Categoría de egreso (opcional)">
-            <select
-              value={categoriaId}
-              onChange={(e) => setCategoriaId(e.target.value)}
-              className="w-full rounded-md border border-slate-300 px-3 py-2 focus:border-brand-500 focus:outline-none focus:ring-1 focus:ring-brand-500"
-            >
-              <option value="">— Sin categoría —</option>
-              {categoriasEgreso.map((c) => (
-                <option key={c.id} value={c.id}>
-                  {c.nombre}
-                </option>
-              ))}
-            </select>
-          </Campo>
-
-          <label className="flex items-center gap-2 text-sm text-slate-700">
-            <input
-              type="checkbox"
-              checked={activo}
-              onChange={(e) => setActivo(e.target.checked)}
-              className="h-4 w-4 rounded border-slate-400"
-            />
-            Activo
-          </label>
         </div>
+        <p className="-mt-2 text-xs text-slate-400 dark:text-slate-500">
+          {esSemanal
+            ? 'Se pagará cada semana ese día.'
+            : frecuencia === 'quincenal'
+              ? 'Día del mes; también se paga 15 días después (acotado a fin de mes).'
+              : frecuencia === 'anual'
+                ? 'Día del mes; una vez al año.'
+                : 'Día del mes (1–31). Si el mes no lo tiene, se usa el último día.'}
+          {' '}Próximo pago: <strong>{proximoPreview}</strong>
+        </p>
 
-        {error && (
-          <p className="mt-4 rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700">
-            {error}
-          </p>
-        )}
+        <Campo label="Bolsillo de origen">
+          <select
+            value={bolsilloId}
+            onChange={(e) => setBolsilloId(e.target.value)}
+            className={inputCls}
+          >
+            {bolsillos.map((b) => (
+              <option key={b.id} value={b.id}>
+                {b.nombre}
+              </option>
+            ))}
+          </select>
+        </Campo>
 
-        <div className="mt-6 flex justify-end gap-2">
-          <button
-            type="button"
-            onClick={onCerrar}
-            disabled={guardando}
-            className="px-4 py-2 text-sm font-medium text-slate-500 hover:text-slate-800"
+        <Campo label="Categoría de egreso (opcional)">
+          <select
+            value={categoriaId}
+            onChange={(e) => setCategoriaId(e.target.value)}
+            className={inputCls}
           >
-            Cancelar
-          </button>
-          <button
-            type="button"
-            onClick={guardar}
-            disabled={!puedeGuardar}
-            className="rounded-lg bg-brand-500 px-4 py-2 text-sm font-medium text-white hover:bg-brand-600 disabled:cursor-not-allowed disabled:opacity-50"
-          >
-            {guardando ? 'Guardando…' : 'Guardar'}
-          </button>
-        </div>
+            <option value="">— Sin categoría —</option>
+            {categoriasEgreso.map((c) => (
+              <option key={c.id} value={c.id}>
+                {c.nombre}
+              </option>
+            ))}
+          </select>
+        </Campo>
+
+        <label className="flex items-center gap-2 text-sm text-slate-700 dark:text-slate-300">
+          <input
+            type="checkbox"
+            checked={activo}
+            onChange={(e) => setActivo(e.target.checked)}
+            className="h-4 w-4 rounded border-slate-400"
+          />
+          Activo
+        </label>
       </div>
-    </div>
+
+      {error && <Alerta>{error}</Alerta>}
+      <Acciones
+        onCancelar={onCerrar}
+        onConfirmar={guardar}
+        cargando={guardando}
+        deshabilitado={!puedeGuardar}
+        textoConfirmar="Guardar"
+      />
+    </Modal>
   )
 }
 
@@ -660,134 +626,100 @@ function RegistrarPago({
   }
 
   return (
-    <div className="fixed inset-0 z-20 flex items-center justify-center bg-black/40 p-4">
-      <div className="max-h-[90vh] w-full max-w-md overflow-y-auto rounded-xl bg-white p-6 shadow-lg">
-        <h2 className="text-lg font-semibold text-slate-900">Registrar pago</h2>
-        <p className="mt-1 text-sm text-slate-500">{gasto.nombre}</p>
+    <Modal titulo="Registrar pago">
+      <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">{gasto.nombre}</p>
 
-        <div className="mt-4 space-y-4">
-          <Campo label="Monto (COP)">
-            <div className="flex items-center gap-1">
-              <span className="text-slate-400">$</span>
-              <input
-                type="text"
-                inputMode="numeric"
-                value={monto}
-                onChange={(e) => setMonto(e.target.value)}
-                className="w-full rounded-md border border-slate-300 px-3 py-2 text-right focus:border-brand-500 focus:outline-none focus:ring-1 focus:ring-brand-500"
-              />
-            </div>
-            <p className="mt-1 text-right text-xs text-slate-400">
-              {formatCOP(montoNum)} · sugerido {formatCOP(gasto.monto)}
-            </p>
-          </Campo>
-
-          <Campo label="Bolsillo de origen">
-            <select
-              value={bolsilloId}
-              onChange={(e) => setBolsilloId(e.target.value)}
-              className="w-full rounded-md border border-slate-300 px-3 py-2 focus:border-brand-500 focus:outline-none focus:ring-1 focus:ring-brand-500"
-            >
-              {bolsillos.map((b) => (
-                <option key={b.id} value={b.id}>
-                  {b.nombre} — disponible {formatCOP(saldos.bolsillos[b.id] ?? 0)}
-                </option>
-              ))}
-            </select>
-          </Campo>
-
-          <Campo label="Cuenta de origen">
-            <select
-              value={cuentaId}
-              onChange={(e) => setCuentaId(e.target.value)}
-              className="w-full rounded-md border border-slate-300 px-3 py-2 focus:border-brand-500 focus:outline-none focus:ring-1 focus:ring-brand-500"
-            >
-              {cuentas.map((c) => (
-                <option key={c.id} value={c.id}>
-                  {c.nombre}
-                </option>
-              ))}
-            </select>
-          </Campo>
-
-          <div className="grid grid-cols-2 gap-4">
-            <Campo label="Fecha de pago">
-              <input
-                type="date"
-                value={fecha}
-                onChange={(e) => setFecha(e.target.value)}
-                className="w-full rounded-md border border-slate-300 px-3 py-2 focus:border-brand-500 focus:outline-none focus:ring-1 focus:ring-brand-500"
-              />
-            </Campo>
-            <Campo label="Nota (opcional)">
-              <input
-                type="text"
-                value={nota}
-                onChange={(e) => setNota(e.target.value)}
-                placeholder={gasto.nombre}
-                className="w-full rounded-md border border-slate-300 px-3 py-2 focus:border-brand-500 focus:outline-none focus:ring-1 focus:ring-brand-500"
-              />
-            </Campo>
+      <div className="mt-4 space-y-4">
+        <Campo label="Monto (COP)">
+          <div className="flex items-center gap-1">
+            <span className="text-slate-400 dark:text-slate-500">$</span>
+            <input
+              type="text"
+              inputMode="numeric"
+              value={monto}
+              onChange={(e) => setMonto(e.target.value)}
+              className={`${inputCls} text-right`}
+            />
           </div>
-
-          {seExcede && (
-            <div className="rounded-lg border border-amber-300 bg-amber-50 p-3">
-              <p className="text-sm font-medium text-amber-800">
-                Te pasas del saldo de este bolsillo por {formatCOP(exceso)}.
-              </p>
-              <label className="mt-2 flex items-center gap-2 text-sm text-amber-800">
-                <input
-                  type="checkbox"
-                  checked={confirmarExceso}
-                  onChange={(e) => setConfirmarExceso(e.target.checked)}
-                  className="h-4 w-4 rounded border-amber-400"
-                />
-                Continuar de todas formas.
-              </label>
-            </div>
-          )}
-        </div>
-
-        {error && (
-          <p className="mt-4 rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700">
-            {error}
+          <p className="mt-1 text-right text-xs text-slate-400 dark:text-slate-500">
+            {formatCOP(montoNum)} · sugerido {formatCOP(gasto.monto)}
           </p>
-        )}
+        </Campo>
 
-        <div className="mt-6 flex justify-end gap-2">
-          <button
-            type="button"
-            onClick={onCerrar}
-            disabled={guardando}
-            className="px-4 py-2 text-sm font-medium text-slate-500 hover:text-slate-800"
+        <Campo label="Bolsillo de origen">
+          <select
+            value={bolsilloId}
+            onChange={(e) => setBolsilloId(e.target.value)}
+            className={inputCls}
           >
-            Cancelar
-          </button>
-          <button
-            type="button"
-            onClick={confirmar}
-            disabled={!puedeGuardar}
-            className="rounded-lg bg-brand-500 px-4 py-2 text-sm font-medium text-white hover:bg-brand-600 disabled:cursor-not-allowed disabled:opacity-50"
+            {bolsillos.map((b) => (
+              <option key={b.id} value={b.id}>
+                {b.nombre} — disponible {formatCOP(saldos.bolsillos[b.id] ?? 0)}
+              </option>
+            ))}
+          </select>
+        </Campo>
+
+        <Campo label="Cuenta de origen">
+          <select
+            value={cuentaId}
+            onChange={(e) => setCuentaId(e.target.value)}
+            className={inputCls}
           >
-            {guardando ? 'Registrando…' : 'Confirmar pago'}
-          </button>
+            {cuentas.map((c) => (
+              <option key={c.id} value={c.id}>
+                {c.nombre}
+              </option>
+            ))}
+          </select>
+        </Campo>
+
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+          <Campo label="Fecha de pago">
+            <input
+              type="date"
+              value={fecha}
+              onChange={(e) => setFecha(e.target.value)}
+              className={inputCls}
+            />
+          </Campo>
+          <Campo label="Nota (opcional)">
+            <input
+              type="text"
+              value={nota}
+              onChange={(e) => setNota(e.target.value)}
+              placeholder={gasto.nombre}
+              className={inputCls}
+            />
+          </Campo>
         </div>
-      </div>
-    </div>
-  )
-}
 
-function Campo({
-  label,
-  children,
-}: {
-  label: string
-  children: React.ReactNode
-}) {
-  return (
-    <label className="block">
-      <span className="mb-1 block text-sm font-medium text-slate-700">{label}</span>
-      {children}
-    </label>
+        {seExcede && (
+          <div className="rounded-lg border border-amber-300 bg-amber-50 dark:bg-amber-900/30 p-3">
+            <p className="text-sm font-medium text-amber-800 dark:text-amber-300">
+              Te pasas del saldo de este bolsillo por {formatCOP(exceso)}.
+            </p>
+            <label className="mt-2 flex items-center gap-2 text-sm text-amber-800 dark:text-amber-300">
+              <input
+                type="checkbox"
+                checked={confirmarExceso}
+                onChange={(e) => setConfirmarExceso(e.target.checked)}
+                className="h-4 w-4 rounded border-amber-400"
+              />
+              Continuar de todas formas.
+            </label>
+          </div>
+        )}
+      </div>
+
+      {error && <Alerta>{error}</Alerta>}
+      <Acciones
+        onCancelar={onCerrar}
+        onConfirmar={confirmar}
+        cargando={guardando}
+        deshabilitado={!puedeGuardar}
+        textoConfirmar="Confirmar pago"
+      />
+    </Modal>
   )
 }

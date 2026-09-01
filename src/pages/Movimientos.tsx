@@ -14,43 +14,43 @@ interface EstiloTipo {
 }
 
 const ESTILOS: Record<TipoMovimiento, EstiloTipo> = {
-  ingreso: { etiqueta: 'Ingreso', icono: '↑', color: 'text-green-600', signo: 1 },
-  egreso: { etiqueta: 'Egreso', icono: '↓', color: 'text-red-600', signo: -1 },
+  ingreso: { etiqueta: 'Ingreso', icono: '↑', color: 'text-green-600 dark:text-green-400', signo: 1 },
+  egreso: { etiqueta: 'Egreso', icono: '↓', color: 'text-red-600 dark:text-red-400', signo: -1 },
   transferencia_cuenta: {
     etiqueta: 'Transf. cuenta',
     icono: '↔',
-    color: 'text-blue-600',
+    color: 'text-blue-600 dark:text-blue-400',
     signo: 0,
   },
   transferencia_bolsillo: {
     etiqueta: 'Transf. bolsillo',
     icono: '⇄',
-    color: 'text-purple-600',
+    color: 'text-purple-600 dark:text-purple-400',
     signo: 0,
   },
-  ajuste: { etiqueta: 'Ajuste', icono: '⚙', color: 'text-slate-500', signo: 0 },
+  ajuste: { etiqueta: 'Ajuste', icono: '⚙', color: 'text-slate-500 dark:text-slate-400', signo: 0 },
   prestamo_otorgado: {
     etiqueta: 'Préstamo otorgado',
     icono: '↗',
-    color: 'text-orange-600',
+    color: 'text-orange-600 dark:text-orange-400',
     signo: -1,
   },
   prestamo_devuelto: {
     etiqueta: 'Préstamo devuelto',
     icono: '↙',
-    color: 'text-teal-600',
+    color: 'text-teal-600 dark:text-teal-400',
     signo: 1,
   },
   inversion_realizada: {
     etiqueta: 'Inversión realizada',
     icono: '↗',
-    color: 'text-orange-600',
+    color: 'text-orange-600 dark:text-orange-400',
     signo: -1,
   },
   inversion_retorno: {
     etiqueta: 'Retorno de inversión',
     icono: '↙',
-    color: 'text-teal-600',
+    color: 'text-teal-600 dark:text-teal-400',
     signo: 1,
   },
 }
@@ -116,7 +116,7 @@ export default function Movimientos() {
   return (
     <section>
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <h1 className="text-2xl font-semibold text-slate-900">Movimientos</h1>
+        <h1 className="text-2xl font-semibold text-slate-900 dark:text-slate-100">Movimientos</h1>
         <div className="flex gap-2">
           <Link
             to="/ingreso"
@@ -126,7 +126,7 @@ export default function Movimientos() {
           </Link>
           <Link
             to="/gasto"
-            className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50"
+            className="rounded-lg border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-800 px-3 py-2 text-sm font-medium text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-700/50"
           >
             + Gasto
           </Link>
@@ -134,7 +134,7 @@ export default function Movimientos() {
       </div>
 
       {okMsg && (
-        <p className="mt-4 rounded-lg bg-green-50 px-3 py-2 text-sm font-medium text-green-700">
+        <p className="mt-4 rounded-lg bg-green-50 dark:bg-green-900/30 px-3 py-2 text-sm font-medium text-green-700 dark:text-green-400" role="status">
           ✓ {okMsg}
         </p>
       )}
@@ -144,7 +144,7 @@ export default function Movimientos() {
         <select
           value={filtroTipo}
           onChange={(e) => setFiltroTipo(e.target.value as '' | TipoMovimiento)}
-          className="min-w-0 rounded-md border border-slate-300 px-3 py-1.5 text-sm focus:border-brand-500 focus:outline-none"
+          className="min-w-0 rounded-md border border-slate-300 dark:border-slate-600 px-3 py-1.5 text-sm focus:border-brand-500 focus:outline-none dark:bg-slate-700 dark:text-slate-100"
         >
           <option value="">Todos los tipos</option>
           <option value="ingreso">Ingresos</option>
@@ -156,10 +156,10 @@ export default function Movimientos() {
         <select
           value={filtroBolsillo}
           onChange={(e) => setFiltroBolsillo(e.target.value)}
-          className="min-w-0 rounded-md border border-slate-300 px-3 py-1.5 text-sm focus:border-brand-500 focus:outline-none"
+          className="min-w-0 rounded-md border border-slate-300 dark:border-slate-600 px-3 py-1.5 text-sm focus:border-brand-500 focus:outline-none dark:bg-slate-700 dark:text-slate-100"
         >
           <option value="">Todos los bolsillos</option>
-          {bolsillos.map((b) => (
+          {bolsillos.filter((b) => b.activo).map((b) => (
             <option key={b.id} value={b.id}>
               {b.nombre}
             </option>
@@ -168,14 +168,14 @@ export default function Movimientos() {
       </div>
 
       {error && (
-        <p className="mt-4 rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700">
+        <p className="mt-4 rounded-lg bg-red-50 dark:bg-red-900/30 px-3 py-2 text-sm text-red-700 dark:text-red-400" role="alert">
           {error}
         </p>
       )}
 
       {cargando && !movimientos.length ? (
-        <div className="mt-6 flex items-center gap-3 text-sm text-slate-500">
-          <span className="h-5 w-5 animate-spin rounded-full border-2 border-slate-300 border-t-brand-500" />
+        <div className="mt-6 flex items-center gap-3 text-sm text-slate-500 dark:text-slate-400">
+          <span className="h-5 w-5 animate-spin rounded-full border-2 border-slate-300 dark:border-slate-600 border-t-brand-500" />
           Cargando movimientos…
         </div>
       ) : (
@@ -186,14 +186,14 @@ export default function Movimientos() {
             const prefijo = signo > 0 ? '+' : signo < 0 ? '−' : ''
             const colorMonto =
               signo > 0
-                ? 'text-green-600'
+                ? 'text-green-600 dark:text-green-400'
                 : signo < 0
-                  ? 'text-red-600'
-                  : 'text-slate-700'
+                  ? 'text-red-600 dark:text-red-400'
+                  : 'text-slate-700 dark:text-slate-300'
             return (
               <li
                 key={m.id}
-                className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm"
+                className="rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 p-4 shadow-sm"
               >
                 <div className="flex items-start justify-between gap-3">
                   <div className="min-w-0">
@@ -201,14 +201,14 @@ export default function Movimientos() {
                       <span className={`text-base font-bold ${est.color}`}>
                         {est.icono}
                       </span>
-                      <p className="truncate font-medium text-slate-900">
+                      <p className="truncate font-medium text-slate-900 dark:text-slate-100">
                         {m.descripcion || nombreDe(m.categoria_id) || est.etiqueta}
                       </p>
                     </div>
-                    <p className="mt-0.5 text-xs text-slate-500">
+                    <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">
                       {(m.fecha || '').slice(0, 10)} · {est.etiqueta}
                     </p>
-                    <p className="text-xs text-slate-400">
+                    <p className="text-xs text-slate-400 dark:text-slate-500">
                       {descripcionMov(m, nombreDe)}
                     </p>
                   </div>
@@ -220,7 +220,8 @@ export default function Movimientos() {
                     <div className="mt-1 flex justify-end gap-2 text-xs">
                       <Link
                         to={`/movimientos/${m.id}/editar`}
-                        className="text-brand-600 hover:underline"
+                        className="text-brand-600 dark:text-brand-400 hover:underline"
+                        aria-label="Editar movimiento"
                       >
                         Editar
                       </Link>
@@ -230,7 +231,8 @@ export default function Movimientos() {
                           setErrorBorrar(null)
                           setConfirmar(m)
                         }}
-                        className="text-red-600 hover:underline"
+                        className="text-red-600 dark:text-red-400 hover:underline"
+                        aria-label="Borrar movimiento"
                       >
                         Borrar
                       </button>
@@ -242,7 +244,7 @@ export default function Movimientos() {
           })}
 
           {lista.length === 0 && (
-            <li className="rounded-xl border border-dashed border-slate-300 bg-white p-8 text-center text-sm text-slate-400">
+            <li className="rounded-xl border border-dashed border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-800 p-8 text-center text-sm text-slate-400 dark:text-slate-500">
               No hay movimientos que coincidan.
             </li>
           )}
@@ -251,24 +253,24 @@ export default function Movimientos() {
 
       {/* Modal de confirmación de borrado */}
       {confirmar && (
-        <div className="fixed inset-0 z-20 flex items-center justify-center bg-black/40 p-4">
-          <div className="w-full max-w-sm rounded-xl bg-white p-6 shadow-lg">
-            <h2 className="text-lg font-semibold text-slate-900">
+        <div className="fixed inset-0 z-20 flex items-center justify-center bg-black/40 p-4" role="dialog" aria-modal="true">
+          <div className="w-full max-w-sm rounded-xl bg-white dark:bg-slate-800 p-6 shadow-lg">
+            <h2 className="text-lg font-semibold text-slate-900 dark:text-slate-100">
               Borrar movimiento
             </h2>
-            <p className="mt-2 text-sm text-slate-600">
+            <p className="mt-2 text-sm text-slate-600 dark:text-slate-400">
               {confirmar.descripcion || ESTILOS[confirmar.tipo].etiqueta} ·{' '}
               {formatCOP(confirmar.monto)}
             </p>
 
             {confirmar.grupo_id && grupoDe(confirmar).length > 1 ? (
               <>
-                <p className="mt-4 text-sm text-slate-500">
+                <p className="mt-4 text-sm text-slate-500 dark:text-slate-400">
                   Este movimiento es parte de un ingreso repartido en{' '}
                   {grupoDe(confirmar).length} bolsillos. ¿Qué quieres borrar?
                 </p>
                 {errorBorrar && (
-                  <p className="mt-3 rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700">
+                  <p className="mt-3 rounded-lg bg-red-50 dark:bg-red-900/30 px-3 py-2 text-sm text-red-700 dark:text-red-400" role="alert">
                     {errorBorrar}
                   </p>
                 )}
@@ -285,7 +287,7 @@ export default function Movimientos() {
                     type="button"
                     onClick={() => borrar(true)}
                     disabled={borrando}
-                    className="w-full rounded-lg border border-slate-300 px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-50"
+                    className="w-full rounded-lg border border-slate-300 dark:border-slate-600 px-4 py-2 text-sm font-medium text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-700/50 disabled:opacity-50"
                   >
                     Solo esta porción
                   </button>
@@ -293,7 +295,7 @@ export default function Movimientos() {
                     type="button"
                     onClick={() => setConfirmar(null)}
                     disabled={borrando}
-                    className="w-full px-4 py-2 text-sm font-medium text-slate-500 hover:text-slate-800"
+                    className="w-full px-4 py-2 text-sm font-medium text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-slate-200"
                   >
                     Cancelar
                   </button>
@@ -301,11 +303,11 @@ export default function Movimientos() {
               </>
             ) : (
               <>
-                <p className="mt-4 text-sm text-slate-500">
+                <p className="mt-4 text-sm text-slate-500 dark:text-slate-400">
                   Esta acción no se puede deshacer.
                 </p>
                 {errorBorrar && (
-                  <p className="mt-3 rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700">
+                  <p className="mt-3 rounded-lg bg-red-50 dark:bg-red-900/30 px-3 py-2 text-sm text-red-700 dark:text-red-400" role="alert">
                     {errorBorrar}
                   </p>
                 )}
@@ -314,7 +316,7 @@ export default function Movimientos() {
                     type="button"
                     onClick={() => setConfirmar(null)}
                     disabled={borrando}
-                    className="px-4 py-2 text-sm font-medium text-slate-500 hover:text-slate-800"
+                    className="px-4 py-2 text-sm font-medium text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-slate-200"
                   >
                     Cancelar
                   </button>
