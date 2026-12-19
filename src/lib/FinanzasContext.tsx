@@ -26,7 +26,13 @@ import {
   totalInvertido,
   totalPorCobrar,
   totalRetornado,
+  cicloActual,
+  etiquetasPeriodo,
+  leerConfigPeriodo,
   type AporteSugerido,
+  type Ciclo,
+  type EtiquetasPeriodo,
+  type FrecuenciaPago,
   type Cuadre,
   type EstadoGastoFijo,
   type EstadoMetaCalc,
@@ -95,6 +101,12 @@ interface FinanzasCtx {
   /** Resultado neto global (retornado − invertido de todas). */
   resultadoNeto: number
   config: ConfigRow[]
+  /** Frecuencia de pago configurada (Config `ciclo`; 'quincenal' por defecto). */
+  frecuenciaPago: FrecuenciaPago
+  /** Textos de UI del periodo (quincena / mes / semana). */
+  etiquetas: EtiquetasPeriodo
+  /** Ciclo de pago actual. */
+  ciclo: Ciclo
   /** Saldos calculados (bolsillos y cuentas). */
   saldos: SaldosCalculados
   cuadre: Cuadre
@@ -262,6 +274,16 @@ export function FinanzasProvider({ children }: { children: ReactNode }) {
     return mapa
   }, [config])
 
+  const frecuenciaPago = useMemo(
+    () => leerConfigPeriodo(config).frecuencia,
+    [config],
+  )
+  const etiquetas = useMemo(() => etiquetasPeriodo(frecuenciaPago), [frecuenciaPago])
+  const ciclo = useMemo(
+    () => cicloActual(movimientos, new Date(), categorias, config),
+    [movimientos, categorias, config],
+  )
+
   const valor: FinanzasCtx = {
     bolsillos,
     cuentas,
@@ -276,6 +298,9 @@ export function FinanzasProvider({ children }: { children: ReactNode }) {
     totalRetornado: invTotalRetornado,
     resultadoNeto: invResultadoNeto,
     config,
+    frecuenciaPago,
+    etiquetas,
+    ciclo,
     saldos,
     cuadre,
     total,

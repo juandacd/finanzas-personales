@@ -199,11 +199,11 @@ function MetaCard({
       {!progreso.cumplida && (
         <p className="mt-2 text-sm text-slate-600 dark:text-slate-400">
           Te falta <strong>{formatCOP(progreso.faltante)}</strong>.
-          {aporte.quincenasRestantes !== null ? (
+          {aporte.periodosRestantes !== null ? (
             <>
               {' '}Aporta <strong>{formatCOP(aporte.aporte)}</strong> por quincena
-              para llegar a tiempo ({aporte.quincenasRestantes}{' '}
-              {aporte.quincenasRestantes === 1 ? 'quincena' : 'quincenas'} ·{' '}
+              para llegar a tiempo ({aporte.periodosRestantes}{' '}
+              {aporte.periodosRestantes === 1 ? 'quincena' : 'quincenas'} ·{' '}
               {aporte.diasRestantes} días).
             </>
           ) : (

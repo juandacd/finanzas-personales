@@ -24,6 +24,34 @@ import type {
   PrestamoRow,
   InversionRow,
 } from '@/types/sheets'
+import {
+  aISO,
+  cicloActual,
+  desdeISO,
+  diasTipicosCiclo,
+  diffDias,
+  MESES,
+  leerConfigPeriodo,
+  soloFecha,
+} from './ciclo'
+
+export {
+  cicloActual,
+  cicloCalendario,
+  cicloQuincenal,
+  derivarCiclos,
+  diasTipicosCiclo,
+  etiquetasPeriodo,
+  finEstimadoCiclo,
+  leerConfigPeriodo,
+  proximoPagoEstimado,
+} from './ciclo'
+export type {
+  Ciclo,
+  ConfigPeriodo,
+  EtiquetasPeriodo,
+  FrecuenciaPago,
+} from './ciclo'
 
 /** Mapa id → saldo. */
 export type MapaSaldos = Record<string, number>
@@ -180,165 +208,8 @@ export function cuadreDesde(saldos: SaldosCalculados): Cuadre {
 }
 
 // ---------------------------------------------------------------------------
-// Ciclo de quincena
+// Ciclo de pago (motor en ciclo.ts; se re-exporta aquí por compatibilidad)
 // ---------------------------------------------------------------------------
-// `cicloQuincenal` es la quincena de calendario (1–15 / 16–fin de mes) y se usa
-// solo como respaldo. `cicloActual` es el ciclo real: se ancla al ingreso que el
-// usuario marca como su pago de quincena (movimientos con `es_quincena = TRUE`).
-
-export interface Ciclo {
-  /** Fecha de inicio (yyyy-mm-dd, inclusive). */
-  inicio: string
-  /** Fecha de fin (yyyy-mm-dd, inclusive). */
-  fin: string
-  /** Etiqueta legible, p. ej. "1–15 jun". */
-  etiqueta: string
-}
-
-const MESES = [
-  'ene', 'feb', 'mar', 'abr', 'may', 'jun',
-  'jul', 'ago', 'sep', 'oct', 'nov', 'dic',
-]
-
-function ymd(anio: number, mesIndice0: number, dia: number): string {
-  const mm = String(mesIndice0 + 1).padStart(2, '0')
-  const dd = String(dia).padStart(2, '0')
-  return `${anio}-${mm}-${dd}`
-}
-
-/**
- * Devuelve la quincena calendario en curso para una fecha dada:
- * los días 1–15 forman la primera quincena y 16–fin de mes la segunda.
- */
-export function cicloQuincenal(hoy: Date): Ciclo {
-  const anio = hoy.getFullYear()
-  const mes = hoy.getMonth()
-  const dia = hoy.getDate()
-  const ultimoDia = new Date(anio, mes + 1, 0).getDate()
-
-  const primeraMitad = dia <= 15
-  const diaInicio = primeraMitad ? 1 : 16
-  const diaFin = primeraMitad ? 15 : ultimoDia
-
-  return {
-    inicio: ymd(anio, mes, diaInicio),
-    fin: ymd(anio, mes, diaFin),
-    etiqueta: `${diaInicio}–${diaFin} ${MESES[mes]}`,
-  }
-}
-
-/** Lee `dias_ciclo` de Config (duración del ciclo por defecto); 15 si no existe. */
-function leerDiasCiclo(config?: ConfigRow[]): number {
-  const raw = config?.find((c) => c.clave === 'dias_ciclo')?.valor
-  const n = Number(raw)
-  return Number.isFinite(n) && n > 0 ? n : 15
-}
-
-/** Etiqueta legible de un rango [inicio, fin] (ISO), p. ej. "16–31 jul". */
-function etiquetaRango(inicio: string, fin: string): string {
-  const a = desdeISO(inicio)
-  const b = desdeISO(fin)
-  const mismoMes =
-    a.getMonth() === b.getMonth() && a.getFullYear() === b.getFullYear()
-  return mismoMes
-    ? `${a.getDate()}–${b.getDate()} ${MESES[a.getMonth()]}`
-    : `${a.getDate()} ${MESES[a.getMonth()]} – ${b.getDate()} ${MESES[b.getMonth()]}`
-}
-
-/**
- * Fechas distintas (ascendente) de los ingresos ANCLA de quincena. Un ingreso
- * ancla el ciclo si su categoría es "Quincena" (por el id de la categoría cuyo
- * nombre es "Quincena", sin distinguir mayúsculas) o, como opción avanzada, si
- * tiene `es_quincena = TRUE`. Basta con elegir la categoría "Quincena" al
- * registrar el ingreso; el flag es opcional.
- */
-function fechasAnclaQuincena(
-  movimientos: MovimientoRow[],
-  categorias: CategoriaRow[],
-): string[] {
-  const idsQuincena = new Set(
-    categorias
-      .filter((c) => c.nombre.trim().toLowerCase() === 'quincena')
-      .map((c) => c.id),
-  )
-  const esIngresoQuincena = (m: MovimientoRow): boolean =>
-    m.tipo === 'ingreso' &&
-    (m.es_quincena || (m.categoria_id !== '' && idsQuincena.has(m.categoria_id)))
-  return [
-    ...new Set(
-      movimientos
-        .filter(esIngresoQuincena)
-        .map((m) => (m.fecha || '').slice(0, 10))
-        .filter(Boolean),
-    ),
-  ].sort()
-}
-
-/**
- * Ciclo de quincena anclado al INGRESO de quincena, en vez del calendario
- * (ver `fechasAnclaQuincena`):
- *
- * - `inicio`: la fecha del ingreso de quincena más reciente que no supere `hoy`
- *   (si el ingreso se repartió, todas sus filas comparten fecha).
- * - `fin`: el día anterior a la SIGUIENTE fecha de quincena; si no hay una
- *   posterior, `inicio` + `dias_ciclo` días (Config `dias_ciclo`, por defecto 15).
- * - Si no existe ningún ingreso de quincena, cae en la quincena calendario
- *   (`cicloQuincenal`) para no romper el comportamiento previo.
- */
-export function cicloActual(
-  movimientos: MovimientoRow[],
-  hoy: Date,
-  categorias: CategoriaRow[] = [],
-  config?: ConfigRow[],
-): Ciclo {
-  const hoyStr = aISO(soloFecha(hoy))
-  const fechasQuincena = fechasAnclaQuincena(movimientos, categorias)
-
-  // inicio = la fecha de quincena más reciente que no supere hoy.
-  const inicio = [...fechasQuincena].reverse().find((f) => f <= hoyStr)
-
-  // Respaldo: sin ningún ingreso de quincena, usa la quincena calendario.
-  if (!inicio) return cicloQuincenal(hoy)
-
-  const siguiente = fechasQuincena.find((f) => f > inicio)
-  const fin = siguiente
-    ? aISO(sumarDias(desdeISO(siguiente), -1))
-    : aISO(sumarDias(desdeISO(inicio), leerDiasCiclo(config)))
-
-  return { inicio, fin, etiqueta: etiquetaRango(inicio, fin) }
-}
-
-/**
- * Deriva la lista de quincenas (ciclos) a partir de los ingresos ancla,
- * ordenados por fecha: cada ancla inicia un ciclo que va desde su fecha hasta el
- * día anterior al siguiente ancla. El último ciclo va hasta `hoy` (o, si el
- * ancla es futura, hasta `inicio` + `dias_ciclo` días).
- *
- * Si no hay ningún ingreso de quincena, devuelve `[]` (el llamador decide el
- * respaldo, p. ej. periodos por mes de calendario).
- */
-export function derivarCiclos(
-  movimientos: MovimientoRow[],
-  hoy: Date,
-  categorias: CategoriaRow[] = [],
-  config?: ConfigRow[],
-): Ciclo[] {
-  const fechas = fechasAnclaQuincena(movimientos, categorias)
-  if (fechas.length === 0) return []
-
-  const hoyStr = aISO(soloFecha(hoy))
-  const diasCiclo = leerDiasCiclo(config)
-
-  return fechas.map((inicio, i) => {
-    const siguiente = fechas[i + 1]
-    const fin = siguiente
-      ? aISO(sumarDias(desdeISO(siguiente), -1))
-      : hoyStr >= inicio
-        ? hoyStr
-        : aISO(sumarDias(desdeISO(inicio), diasCiclo))
-    return { inicio, fin, etiqueta: etiquetaRango(inicio, fin) }
-  })
-}
 
 /** Resumen de un bolsillo dentro de un rango de fechas [inicio, fin]. */
 export interface ResumenCiclo {
@@ -382,34 +253,6 @@ function fechaAcotada(anio: number, mesIndice0: number, dia: number): Date {
   const d = new Date(anio, mesIndice0, 1)
   const max = ultimoDiaMes(d.getFullYear(), d.getMonth())
   return new Date(d.getFullYear(), d.getMonth(), Math.min(Math.max(1, dia), max))
-}
-
-/** Fecha sin componente horario (medianoche local). */
-function soloFecha(d: Date): Date {
-  return new Date(d.getFullYear(), d.getMonth(), d.getDate())
-}
-
-/** Devuelve una nueva fecha desplazada `n` días (n puede ser negativo). */
-function sumarDias(d: Date, n: number): Date {
-  return new Date(d.getFullYear(), d.getMonth(), d.getDate() + n)
-}
-
-/** Fecha → "yyyy-mm-dd". */
-function aISO(d: Date): string {
-  return ymd(d.getFullYear(), d.getMonth(), d.getDate())
-}
-
-/** "yyyy-mm-dd" → Date (medianoche local). */
-function desdeISO(s: string): Date {
-  const [y, m, d] = s.split('-').map(Number)
-  return new Date(y, (m || 1) - 1, d || 1)
-}
-
-/** Diferencia en días entre dos fechas ISO (b − a). */
-function diffDias(aStr: string, bStr: string): number {
-  return Math.round(
-    (desdeISO(bStr).getTime() - desdeISO(aStr).getTime()) / 86_400_000,
-  )
 }
 
 /**
@@ -951,38 +794,42 @@ export function progresoMeta(meta: MetaRow, saldos: SaldosCalculados): ProgresoM
 }
 
 export interface AporteSugerido {
-  /** Aporte sugerido por quincena para alcanzar la meta a tiempo. */
+  /** Aporte sugerido por periodo de pago para alcanzar la meta a tiempo. */
   aporte: number
-  /** Quincenas restantes hasta la fecha objetivo (mínimo 1), o null si no hay fecha. */
-  quincenasRestantes: number | null
+  /** Periodos restantes hasta la fecha objetivo (mínimo 1), o null si no hay fecha. */
+  periodosRestantes: number | null
   /** Días restantes hasta la fecha objetivo, o null si no hay fecha. */
   diasRestantes: number | null
 }
 
 /**
- * Aporte sugerido por quincena: el faltante repartido entre las quincenas que
- * quedan hasta la fecha objetivo (mínimo 1 quincena). Si no hay fecha objetivo,
- * sugiere el faltante completo.
+ * Aporte sugerido por periodo de pago (según la frecuencia configurada): el
+ * faltante repartido entre los periodos que quedan hasta la fecha objetivo
+ * (mínimo 1). Si no hay fecha objetivo, sugiere el faltante completo.
  */
 export function aporteSugerido(
   meta: MetaRow,
   saldos: SaldosCalculados,
   hoy: Date,
-  _config?: ConfigRow[],
+  config?: ConfigRow[],
 ): AporteSugerido {
   const { faltante } = progresoMeta(meta, saldos)
   const fecha = meta.fecha_objetivo?.trim() ? meta.fecha_objetivo.slice(0, 10) : ''
 
   if (!fecha) {
-    return { aporte: faltante, quincenasRestantes: null, diasRestantes: null }
+    return { aporte: faltante, periodosRestantes: null, diasRestantes: null }
   }
 
+  const { frecuencia } = leerConfigPeriodo(config)
   const hoyStr = aISO(soloFecha(hoy))
   const diasRestantes = diffDias(hoyStr, fecha)
-  // Una quincena = 15 días. Al menos 1 para no dividir por cero.
-  const quincenasRestantes = Math.max(1, Math.ceil(diasRestantes / 15))
-  const aporte = Math.ceil(faltante / quincenasRestantes)
-  return { aporte, quincenasRestantes, diasRestantes }
+  // Al menos 1 periodo para no dividir por cero.
+  const periodosRestantes = Math.max(
+    1,
+    Math.ceil(diasRestantes / diasTipicosCiclo(frecuencia)),
+  )
+  const aporte = Math.ceil(faltante / periodosRestantes)
+  return { aporte, periodosRestantes, diasRestantes }
 }
 
 export type EstadoMetaCalc = 'cumplida' | 'en_camino' | 'atrasada' | 'sin_fecha'

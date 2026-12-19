@@ -71,9 +71,10 @@ export interface MovimientoRow {
   /** Agrupa los movimientos que nacen de un mismo ingreso repartido. */
   grupo_id: string
   /**
-   * Marca el inicio de un ciclo de quincena: es TRUE en el/los movimientos del
-   * ingreso que el usuario registra como su pago de quincena. El ciclo se ancla
-   * a estas fechas en vez de al calendario (ver `cicloActual`).
+   * Marca el ingreso de pago principal que inicia un ciclo, sea cual sea la
+   * frecuencia de pago (quincenal, mensual, semanal). El nombre de la columna se
+   * conserva por compatibilidad con hojas existentes. El ciclo se ancla a estas
+   * fechas en vez de al calendario (ver `cicloActual` en ciclo.ts).
    */
   es_quincena: boolean
 }

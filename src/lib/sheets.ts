@@ -359,7 +359,6 @@ function configInicial(): ConfigRow[] {
     { clave: 'moneda', valor: 'COP' },
     { clave: 'ciclo', valor: 'quincenal' },
     { clave: 'fecha_inicio_ciclo', valor: hoy },
-    { clave: 'dias_ciclo', valor: '15' },
   ]
 }
 
@@ -640,6 +639,21 @@ export async function appendRow<K extends HojaNombre>(
     `${SHEETS_BASE}/${id}/values/${range}:append` +
     `?valueInputOption=RAW&insertDataOption=INSERT_ROWS`
   await apiFetch(url, { method: 'POST', ...jsonBody({ values: [fila] }) })
+}
+
+/**
+ * Crea o actualiza una clave de la hoja Config (clave/valor). Config no tiene
+ * columna `id`, así que se localiza la fila por su clave.
+ */
+export async function upsertConfig(clave: string, valor: string): Promise<void> {
+  const filas = await getRows('Config')
+  const i = filas.findIndex((f) => f.clave === clave)
+  if (i >= 0) {
+    // Los datos empiezan en la fila 2 de la hoja.
+    await updateRow('Config', i + 2, { clave, valor })
+  } else {
+    await appendRow('Config', { clave, valor })
+  }
 }
 
 /**
