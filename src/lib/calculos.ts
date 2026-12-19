@@ -465,14 +465,15 @@ export interface GastoCategoria {
 }
 
 /** Egresos agrupados por categoría, ordenados de mayor a menor. */
-export function gastoPorCategoria(
+function totalPorCategoria(
   movimientos: MovimientoRow[],
   categorias: CategoriaRow[],
+  tipo: 'egreso' | 'ingreso',
 ): GastoCategoria[] {
   const nombreDe = new Map(categorias.map((c) => [c.id, c.nombre]))
   const totales = new Map<string, number>()
   for (const m of movimientos) {
-    if (m.tipo !== 'egreso') continue
+    if (m.tipo !== tipo) continue
     const key = m.categoria_id || ''
     totales.set(key, (totales.get(key) ?? 0) + (Number(m.monto) || 0))
   }
@@ -483,6 +484,21 @@ export function gastoPorCategoria(
       total,
     }))
     .sort((a, b) => b.total - a.total)
+}
+
+export function gastoPorCategoria(
+  movimientos: MovimientoRow[],
+  categorias: CategoriaRow[],
+): GastoCategoria[] {
+  return totalPorCategoria(movimientos, categorias, 'egreso')
+}
+
+/** Ingresos agrupados por categoría (p. ej. una categoría por empleador/fuente). */
+export function ingresoPorCategoria(
+  movimientos: MovimientoRow[],
+  categorias: CategoriaRow[],
+): GastoCategoria[] {
+  return totalPorCategoria(movimientos, categorias, 'ingreso')
 }
 
 export interface GastoBolsillo {

@@ -2,14 +2,16 @@ import { useMemo } from 'react'
 import { Link } from 'react-router-dom'
 import { useFinanzas } from '@/lib/FinanzasContext'
 import { filtrarPorPeriodo, ritmoGastoCiclo, totalesPeriodo } from '@/lib/calculos'
-import { aISO, diffDias, estadoPagoEsperado, soloFecha, sumarDias } from '@/lib/ciclo'
+import { aISO, diffDias, estadoPagoEsperado, etiquetasPeriodo, soloFecha, sumarDias } from '@/lib/ciclo'
 import { formatCOP } from '@/lib/format'
 
 /** Tarjeta "Ciclo actual" del dashboard. */
 export default function CicloActualCard() {
-  const { ciclo, etiquetas, frecuenciaPago, movimientos, bolsillos, categorias, config } =
+  const { ciclo, frecuenciaPago, movimientos, bolsillos, categorias, config } =
     useFinanzas()
   const esLibre = frecuenciaPago === 'libre'
+  // El ciclo en curso puede haber empezado bajo otro régimen: se nombra con el suyo.
+  const etiquetas = etiquetasPeriodo(ciclo.frecuencia)
 
   const datos = useMemo(() => {
     const hoy = new Date()

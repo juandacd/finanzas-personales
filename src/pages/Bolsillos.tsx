@@ -1,5 +1,7 @@
 import { useFinanzas } from '@/lib/FinanzasContext'
 import { cicloActual, resumenCicloBolsillo } from '@/lib/calculos'
+import { gastoMesVsPromedio } from '@/lib/autonomia'
+import { etiquetasPeriodo } from '@/lib/ciclo'
 import { formatCOP } from '@/lib/format'
 import type { BolsilloRow } from '@/types/sheets'
 
@@ -14,7 +16,6 @@ export default function Bolsillos() {
     reservas,
     disponibleReal,
     config,
-    etiquetas,
     cargando,
     error,
   } = useFinanzas()
@@ -104,7 +105,6 @@ export default function Bolsillos() {
                   bolsillo={b}
                   movimientos={movimientos}
                   ciclo={ciclo}
-                  etiquetas={etiquetas}
                 />
               )}
             </li>
@@ -119,13 +119,13 @@ function Velocimetro({
   bolsillo,
   movimientos,
   ciclo,
-  etiquetas,
 }: {
   bolsillo: BolsilloRow
   movimientos: ReturnType<typeof useFinanzas>['movimientos']
   ciclo: ReturnType<typeof cicloActual>
-  etiquetas: ReturnType<typeof useFinanzas>['etiquetas']
 }) {
+  // Se etiqueta con el régimen del PROPIO ciclo, no con el de hoy.
+  const etiquetas = etiquetasPeriodo(ciclo.frecuencia)
   const { ingresado, gastado } = resumenCicloBolsillo(
     movimientos,
     bolsillo.id,
@@ -137,28 +137,72 @@ function Velocimetro({
   const pct =
     presupuesto > 0 ? Math.min(100, Math.round((gastado / presupuesto) * 100)) : 0
   const excedido = presupuesto > 0 && gastado > presupuesto
+  // Sin ingreso en el ciclo (p. ej. ingresos variables): compara con el promedio.
+  const comparacion =
+    presupuesto > 0 ? null : gastoMesVsPromedio(movimientos, bolsillo.id, new Date())
 
   return (
     <div className="mt-4 border-t border-slate-100 dark:border-slate-700/50 pt-3">
-      <div className="flex items-center justify-between text-xs text-slate-500 dark:text-slate-400">
-        <span>Gasto {etiquetas.articulo === 'la' ? 'de la' : 'del'} {etiquetas.singular} ({ciclo.etiqueta})</span>
-        <span>
-          {presupuesto > 0 ? `${pct}%` : 'sin presupuesto'}
-        </span>
-      </div>
-      <div className="mt-1.5 h-2.5 w-full overflow-hidden rounded-full bg-slate-100 dark:bg-slate-700">
-        <div
-          className={excedido ? 'h-full bg-red-500' : 'h-full bg-brand-500'}
-          style={{ width: `${presupuesto > 0 ? pct : 0}%` }}
-        />
-      </div>
-      <p className="mt-1.5 text-xs text-slate-500 dark:text-slate-400">
-        Gastado {formatCOP(gastado)}
-        {presupuesto > 0 && <> de {formatCOP(presupuesto)} que ingresó</>}
-        {excedido && (
-          <span className="font-medium text-red-600 dark:text-red-400"> · te pasaste</span>
-        )}
-      </p>
+      {comparacion ? (
+        <>
+          <div className="flex items-center justify-between text-xs text-slate-500 dark:text-slate-400">
+            <span>Gasto de este mes</span>
+            <span>
+              {comparacion.promedio3Meses > 0
+                ? `${Math.round((comparacion.mesActual / comparacion.promedio3Meses) * 100)}% del promedio`
+                : 'sin historial'}
+            </span>
+          </div>
+          <div className="mt-1.5 h-2.5 w-full overflow-hidden rounded-full bg-slate-100 dark:bg-slate-700">
+            <div
+              className={
+                comparacion.promedio3Meses > 0 && comparacion.mesActual > comparacion.promedio3Meses
+                  ? 'h-full bg-amber-500'
+                  : 'h-full bg-brand-500'
+              }
+              style={{
+                width: `${
+                  comparacion.promedio3Meses > 0
+                    ? Math.min(100, Math.round((comparacion.mesActual / comparacion.promedio3Meses) * 100))
+                    : 0
+                }%`,
+              }}
+            />
+          </div>
+          <p className="mt-1.5 text-xs text-slate-500 dark:text-slate-400">
+            {comparacion.mesesConGasto > 0 ? (
+              <>
+                Llevas {formatCOP(comparacion.mesActual)} este mes; tu promedio de los
+                últimos 3 meses es {formatCOP(Math.round(comparacion.promedio3Meses))}.
+              </>
+            ) : (
+              <>
+                Llevas {formatCOP(comparacion.mesActual)} este mes. Aún no hay meses
+                anteriores con gasto para comparar.
+              </>
+            )}
+          </p>
+        </>
+      ) : (
+        <>
+          <div className="flex items-center justify-between text-xs text-slate-500 dark:text-slate-400">
+            <span>Gasto {etiquetas.articulo === 'la' ? 'de la' : 'del'} {etiquetas.singular} ({ciclo.etiqueta})</span>
+            <span>{`${pct}%`}</span>
+          </div>
+          <div className="mt-1.5 h-2.5 w-full overflow-hidden rounded-full bg-slate-100 dark:bg-slate-700">
+            <div
+              className={excedido ? 'h-full bg-red-500' : 'h-full bg-brand-500'}
+              style={{ width: `${pct}%` }}
+            />
+          </div>
+          <p className="mt-1.5 text-xs text-slate-500 dark:text-slate-400">
+            Gastado {formatCOP(gastado)} de {formatCOP(presupuesto)} que ingresó
+            {excedido && (
+              <span className="font-medium text-red-600 dark:text-red-400"> · te pasaste</span>
+            )}
+          </p>
+        </>
+      )}
     </div>
   )
 }

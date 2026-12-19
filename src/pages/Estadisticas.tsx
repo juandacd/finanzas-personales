@@ -20,6 +20,7 @@ import {
   filtrarPorPeriodo,
   gastoPorBolsillo,
   gastoPorCategoria,
+  ingresoPorCategoria,
   ingresoVsEgresoPorDia,
   ingresoVsEgresoPorMesRango,
   ritmoGastoCiclo,
@@ -30,6 +31,7 @@ import {
 import {
   cicloCalendario,
   desdeISO,
+  etiquetasPeriodo,
   leerConfigPeriodo,
   sumarDias,
 } from '@/lib/ciclo'
@@ -110,7 +112,6 @@ export default function Estadisticas() {
     cuentas,
     config,
     cargando,
-    etiquetas,
     frecuenciaPago,
     ciclo: cicloVigente,
   } = useFinanzas()
@@ -147,11 +148,20 @@ export default function Estadisticas() {
 
   const opciones = useMemo(
     () => [
-      { value: 'cicloActual' as PeriodoTipo, label: `${capitalizar(etiquetas.singular)} actual` },
-      { value: 'cicloAnterior' as PeriodoTipo, label: `${capitalizar(etiquetas.singular)} anterior` },
+      {
+        value: 'cicloActual' as PeriodoTipo,
+        label: `${capitalizar(etiquetasPeriodo(cicloEnCurso.frecuencia).singular)} actual`,
+      },
+      {
+        // Cada ciclo se nombra con SU propio régimen (puede ser distinto al de hoy).
+        value: 'cicloAnterior' as PeriodoTipo,
+        label: `${capitalizar(
+          etiquetasPeriodo((cicloPrevio ?? cicloEnCurso).frecuencia).singular,
+        )} anterior`,
+      },
       ...OPCIONES_FIJAS,
     ],
-    [etiquetas.singular],
+    [cicloEnCurso.frecuencia, cicloPrevio?.frecuencia],
   )
 
   const esCiclo = TIPOS_CICLO.includes(tipo)
@@ -197,12 +207,10 @@ export default function Estadisticas() {
     () => gastoPorCategoria(delPeriodo, categorias),
     [delPeriodo, categorias],
   )
-  const totalCats = cats.reduce((a, c) => a + c.total, 0)
-  const datosPie = cats.map((c, i) => ({
-    name: c.nombre,
-    value: c.total,
-    color: PALETA[i % PALETA.length],
-  }))
+  const ingresosCats = useMemo(
+    () => ingresoPorCategoria(delPeriodo, categorias),
+    [delPeriodo, categorias],
+  )
 
   // Sección 4 — Evolución del patrimonio.
   const saldoInicialTotal = useMemo(
@@ -386,77 +394,18 @@ export default function Estadisticas() {
           </div>
 
           {/* Gasto por categoría */}
-          <div className="rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 p-4 shadow-sm">
-            <h2 className="mb-3 text-sm font-semibold text-slate-700 dark:text-slate-300">
-              Gasto por categoría
-            </h2>
-            {cats.length > 0 ? (
-              <>
-                <div className="h-64 w-full sm:h-72">
-                  <ResponsiveContainer width="100%" height="100%">
-                    <PieChart>
-                      <Pie
-                        data={datosPie}
-                        dataKey="value"
-                        nameKey="name"
-                        cx="50%"
-                        cy="50%"
-                        innerRadius="55%"
-                        outerRadius="80%"
-                        paddingAngle={2}
-                        label={({ percent }) =>
-                          percent ? `${(percent * 100).toFixed(0)}%` : ''
-                        }
-                        labelLine={false}
-                      >
-                        {datosPie.map((d) => (
-                          <Cell key={d.name} fill={d.color} />
-                        ))}
-                      </Pie>
-                      <Tooltip contentStyle={ct.tooltipStyle} formatter={(v) => formatCOP(Number(v))} />
-                      <Legend wrapperStyle={{ color: ct.tickFill }} />
-                    </PieChart>
-                  </ResponsiveContainer>
-                </div>
+          <TarjetaCategorias
+            titulo="Gasto por categoría"
+            datos={cats}
+            vacio="No hay gastos en el periodo seleccionado."
+          />
 
-                {/* Mini-tabla */}
-                <ul className="mt-4 divide-y divide-slate-100 dark:divide-slate-700/50">
-                  {cats.map((c, i) => (
-                    <li
-                      key={c.categoria}
-                      className="flex items-center gap-3 py-2 text-sm"
-                    >
-                      <span
-                        className="h-3 w-3 shrink-0 rounded-full"
-                        style={{ backgroundColor: PALETA[i % PALETA.length] }}
-                        aria-hidden="true"
-                      />
-                      <span className="flex-1 truncate text-slate-700 dark:text-slate-300">
-                        {c.nombre}
-                      </span>
-                      <span className="text-slate-400 dark:text-slate-500">
-                        {totalCats > 0
-                          ? `${((c.total / totalCats) * 100).toFixed(1)}%`
-                          : '—'}
-                      </span>
-                      <span className="w-28 text-right font-medium text-slate-900 dark:text-slate-100">
-                        {formatCOP(c.total)}
-                      </span>
-                    </li>
-                  ))}
-                  <li className="flex items-center gap-3 py-2 text-sm font-semibold">
-                    <span className="h-3 w-3 shrink-0" aria-hidden="true" />
-                    <span className="flex-1 text-slate-700 dark:text-slate-300">Total</span>
-                    <span className="w-28 text-right text-slate-900 dark:text-slate-100">
-                      {formatCOP(totalCats)}
-                    </span>
-                  </li>
-                </ul>
-              </>
-            ) : (
-              <SinDatos texto="No hay gastos en el periodo seleccionado." />
-            )}
-          </div>
+          {/* Ingresos por categoría (una categoría por fuente/empleador) */}
+          <TarjetaCategorias
+            titulo="Ingresos por categoría"
+            datos={ingresosCats}
+            vacio="No hay ingresos en el periodo seleccionado."
+          />
 
           {/* Sección 4 — Evolución del patrimonio */}
           <div className="rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 p-4 shadow-sm">
@@ -614,7 +563,7 @@ export default function Estadisticas() {
           >
             <div className="flex items-center justify-between">
               <h2 className="text-sm font-semibold text-slate-700 dark:text-slate-300">
-                Ritmo de gasto ({etiquetas.singular} actual)
+                Ritmo de gasto ({etiquetasPeriodo(cicloEnCurso.frecuencia).singular} actual)
               </h2>
               <span
                 className={[
@@ -684,6 +633,98 @@ function Kpi({
         {formatCOP(valor)}
       </p>
     </div>
+  )
+}
+
+/** Tarjeta de dona + mini-tabla de totales por categoría. */
+function TarjetaCategorias({
+  titulo,
+  datos,
+  vacio,
+}: {
+  titulo: string
+  datos: { categoria: string; nombre: string; total: number }[]
+  vacio: string
+}) {
+  const ct = useChartTheme()
+  const total = datos.reduce((a, c) => a + c.total, 0)
+  const datosPie = datos.map((c, i) => ({
+    name: c.nombre,
+    value: c.total,
+    color: PALETA[i % PALETA.length],
+  }))
+  return (
+          <div className="rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 p-4 shadow-sm">
+            <h2 className="mb-3 text-sm font-semibold text-slate-700 dark:text-slate-300">
+              {titulo}
+            </h2>
+            {datos.length > 0 ? (
+              <>
+                <div className="h-64 w-full sm:h-72">
+                  <ResponsiveContainer width="100%" height="100%">
+                    <PieChart>
+                      <Pie
+                        data={datosPie}
+                        dataKey="value"
+                        nameKey="name"
+                        cx="50%"
+                        cy="50%"
+                        innerRadius="55%"
+                        outerRadius="80%"
+                        paddingAngle={2}
+                        label={({ percent }) =>
+                          percent ? `${(percent * 100).toFixed(0)}%` : ''
+                        }
+                        labelLine={false}
+                      >
+                        {datosPie.map((d) => (
+                          <Cell key={d.name} fill={d.color} />
+                        ))}
+                      </Pie>
+                      <Tooltip contentStyle={ct.tooltipStyle} formatter={(v) => formatCOP(Number(v))} />
+                      <Legend wrapperStyle={{ color: ct.tickFill }} />
+                    </PieChart>
+                  </ResponsiveContainer>
+                </div>
+
+                {/* Mini-tabla */}
+                <ul className="mt-4 divide-y divide-slate-100 dark:divide-slate-700/50">
+                  {datos.map((c, i) => (
+                    <li
+                      key={c.categoria}
+                      className="flex items-center gap-3 py-2 text-sm"
+                    >
+                      <span
+                        className="h-3 w-3 shrink-0 rounded-full"
+                        style={{ backgroundColor: PALETA[i % PALETA.length] }}
+                        aria-hidden="true"
+                      />
+                      <span className="flex-1 truncate text-slate-700 dark:text-slate-300">
+                        {c.nombre}
+                      </span>
+                      <span className="text-slate-400 dark:text-slate-500">
+                        {total > 0
+                          ? `${((c.total / total) * 100).toFixed(1)}%`
+                          : '—'}
+                      </span>
+                      <span className="w-28 text-right font-medium text-slate-900 dark:text-slate-100">
+                        {formatCOP(c.total)}
+                      </span>
+                    </li>
+                  ))}
+                  <li className="flex items-center gap-3 py-2 text-sm font-semibold">
+                    <span className="h-3 w-3 shrink-0" aria-hidden="true" />
+                    <span className="flex-1 text-slate-700 dark:text-slate-300">Total</span>
+                    <span className="w-28 text-right text-slate-900 dark:text-slate-100">
+                      {formatCOP(total)}
+                    </span>
+                  </li>
+                </ul>
+              </>
+            ) : (
+              <SinDatos texto={vacio} />
+            )}
+          </div>
   )
 }
 

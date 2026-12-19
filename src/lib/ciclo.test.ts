@@ -744,3 +744,29 @@ describe('Ciclo.frecuencia sin historial', () => {
     expect(derivarCiclos([parte('2026-06-01')], d(2026, 6, 10), [], cfg(['ciclo', 'semanal']))[0].frecuencia).toBe('semanal')
   })
 })
+
+describe('historial: volver a un trabajo fijo meses después', () => {
+  const c = conHistorial([
+    reg('1900-01-01', 'mensual'),
+    reg('2026-03-01', 'libre'),
+    reg('2026-07-01', 'mensual', { dia_pago: 28, nota: 'Empresa Y' }),
+  ])
+  const movs = [parte('2026-02-28'), ingreso('2026-04-10'), ingreso('2026-06-15'), parte('2026-07-28')]
+  it('los tramos quedan etiquetados con su propio régimen', () => {
+    const r = derivarCiclos(movs, d(2026, 8, 5), [], c)
+    expect(r.map((x) => [x.inicio, x.fin, x.frecuencia])).toEqual([
+      ['2026-02-28', '2026-02-28', 'mensual'],
+      ['2026-03-01', '2026-03-31', 'libre'],
+      ['2026-04-01', '2026-04-30', 'libre'],
+      ['2026-06-01', '2026-06-30', 'libre'],
+      ['2026-07-01', '2026-07-27', 'mensual'],
+      ['2026-07-28', '2026-08-05', 'mensual'],
+    ])
+  })
+  it('el ciclo actual es mensual de nuevo y arranca en el pago real', () => {
+    expect(cicloActual(movs, d(2026, 8, 5), [], c)).toMatchObject({
+      inicio: '2026-07-28',
+      frecuencia: 'mensual',
+    })
+  })
+})

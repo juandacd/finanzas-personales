@@ -46,6 +46,28 @@ usar la app por primera vez):
   la categoría "Quincena" se reconoce como pago principal.
 - El motor está en `src/lib/ciclo.ts` (funciones puras, con pruebas).
 
+## Cambios de trabajo o de ingreso
+
+Si cambias de trabajo, pierdes tu ingreso fijo o te vuelves independiente, usa
+*Configuración → Cambió mi situación laboral*: eliges qué pasó, la nueva
+frecuencia (si aplica) y **desde qué fecha** (puede ser futura). El cambio rige
+desde esa fecha y el pasado no se toca: los ciclos anteriores conservan su
+frecuencia y su tolerancia. Debajo queda el historial, donde puedes editar o
+eliminar cada cambio.
+
+- El historial vive en Config `historial_ciclo` (JSON). Las claves `ciclo`,
+  `dia_pago` y `ventana_pago_dias` se mantienen como espejo del régimen vigente
+  hoy. Sin historial (o con un valor dañado) se usan solo esas claves.
+- Guardar en la tarjeta *Frecuencia de pago* cambia el régimen **desde hoy** por
+  el mismo historial.
+- **¿Cuánto me alcanza?** (Inicio) estima cuántos meses cubre tu dinero
+  disponible (cuentas activas − metas − reservas de gastos fijos) con tu gasto
+  promedio de los últimos 90 días y solo con tus gastos fijos. Aparece con
+  ingresos variables, cuando tu pago se retrasa mucho, o si lo activas en
+  *Opciones avanzadas*.
+- En *Estadísticas*, "Ingresos por categoría" permite comparar fuentes de
+  ingreso si usas una categoría por empleador o cliente.
+
 ## Estructura
 
 ```

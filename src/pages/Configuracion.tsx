@@ -1,4 +1,5 @@
 import { Link } from 'react-router-dom'
+import CambioSituacion from '@/components/CambioSituacion'
 import FrecuenciaPagoConfig from '@/components/FrecuenciaPagoConfig'
 import SaldosIniciales from '@/components/SaldosIniciales'
 import BolsillosConfig from '@/components/BolsillosConfig'
@@ -15,6 +16,18 @@ export default function Configuracion() {
         <p className="mt-2 text-slate-500 dark:text-slate-400">
           Ajustes de la aplicación y conexión con tu cuenta de Google.
         </p>
+      </div>
+
+      {/* Cambió mi situación laboral */}
+      <div className="rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 p-5 shadow-sm">
+        <h2 className="text-lg font-semibold text-slate-900 dark:text-slate-100">
+          Cambió mi situación laboral
+        </h2>
+        <p className="mb-4 mt-1 text-sm text-slate-500 dark:text-slate-400">
+          Nuevo trabajo, perdiste tu ingreso fijo o ahora eres independiente: el
+          cambio rige desde la fecha que elijas y el pasado no se modifica.
+        </p>
+        <CambioSituacion />
       </div>
 
       {/* Frecuencia de pago */}

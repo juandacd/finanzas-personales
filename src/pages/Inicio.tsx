@@ -2,6 +2,7 @@ import { Link } from 'react-router-dom'
 import { useFinanzas, type ProximoPago } from '@/lib/FinanzasContext'
 import type { EstadoPago } from '@/lib/calculos'
 import { formatCOP } from '@/lib/format'
+import AutonomiaCard from '@/components/AutonomiaCard'
 import CicloActualCard from '@/components/CicloActualCard'
 import OnboardingFrecuencia from '@/components/OnboardingFrecuencia'
 
@@ -72,6 +73,9 @@ export default function Inicio() {
 
           {/* Ciclo actual */}
           <CicloActualCard />
+
+          {/* ¿Cuánto me alcanza? (ingresos variables, pago muy atrasado o activado) */}
+          <AutonomiaCard />
 
           {/* Te deben (préstamos por cobrar) — NO forma parte del saldo real */}
           {prestamosPendientes.length > 0 && (

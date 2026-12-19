@@ -1,12 +1,17 @@
 import { useMemo, useState } from 'react'
 import { useFinanzas } from '@/lib/FinanzasContext'
-import { upsertConfig } from '@/lib/sheets'
+import { guardarHistorialCiclo, upsertConfig } from '@/lib/sheets'
 import {
+  agregarRegimen,
   cicloActual,
   leerConfigPeriodo,
   proximoPagoEstimado,
+  regimenEn,
+  serializarHistorial,
   type FrecuenciaPago,
+  type Regimen,
 } from '@/lib/ciclo'
+import { hoyLocal } from '@/lib/format'
 import { Alerta, Campo, inputCls } from '@/components/ui'
 import type { ConfigRow } from '@/types/sheets'
 
@@ -40,7 +45,8 @@ export default function FrecuenciaPagoConfig({
   onboarding?: boolean
   onGuardado?: () => void
 }) {
-  const { config, movimientos, categorias, refrescar, configValor } = useFinanzas()
+  const { config, historialCiclo, movimientos, categorias, refrescar, configValor } =
+    useFinanzas()
   const repartoActual = configValor('reparto_defecto') === 'completo' ? 'completo' : 'reparto'
   const [repartoDefecto, setRepartoDefecto] = useState<'reparto' | 'completo'>(repartoActual)
   const actual = useMemo(() => leerConfigPeriodo(config), [config])
@@ -51,11 +57,22 @@ export default function FrecuenciaPagoConfig({
     actual.diaPago !== null ? String(actual.diaPago) : '',
   )
   // Tolerancia (días) para pagos divididos o atrasados; '' = automática.
-  const ventanaActual = config.find((c) => c.clave === 'ventana_pago_dias')?.valor?.trim() ?? ''
+  // Entrada del historial vigente hoy (la última con desde <= hoy; o la primera).
+  const hoyStr = hoyLocal()
+  const entradaVigente: Regimen | undefined =
+    [...historialCiclo].reverse().find((e) => e.desde <= hoyStr) ?? historialCiclo[0]
+  const ventanaActual =
+    entradaVigente !== undefined
+      ? entradaVigente.ventana_pago_dias !== null
+        ? String(entradaVigente.ventana_pago_dias)
+        : ''
+      : (config.find((c) => c.clave === 'ventana_pago_dias')?.valor?.trim() ?? '')
   const [ventana, setVentana] = useState(ventanaActual)
   const ventanaNum = Number(ventana)
   const ventanaValida =
     ventana.trim() === '' || (Number.isInteger(ventanaNum) && ventanaNum >= 0 && ventanaNum <= 30)
+  const autonomiaActual = configValor('mostrar_autonomia') === 'true'
+  const [mostrarAutonomia, setMostrarAutonomia] = useState(autonomiaActual)
   const [guardando, setGuardando] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [okMsg, setOkMsg] = useState<string | null>(null)
@@ -75,17 +92,47 @@ export default function FrecuenciaPagoConfig({
         ? Number.isInteger(diaNum) && diaNum >= 0 && diaNum <= 6
         : true
 
+  const cambioFrecuencia = frecuencia !== actual.frecuencia
+
+  // Historial resultante de guardar (misma lógica para la vista previa y el guardado):
+  // - primera configuración: régimen base desde el inicio;
+  // - cambio de frecuencia: régimen nuevo DESDE HOY (el pasado no se toca);
+  // - mismo régimen con otro día/tolerancia: se ajusta el régimen vigente.
+  function construirHistorial(): Regimen[] {
+    const vigente = regimenEn(config, hoyStr)
+    const desdeEntrada = onboarding
+      ? '1900-01-01'
+      : cambioFrecuencia
+        ? hoyStr
+        : (vigente.desde ?? historialCiclo[0]?.desde ?? '1900-01-01')
+    const entrada: Regimen = {
+      desde: desdeEntrada,
+      ciclo: frecuencia,
+      dia_pago:
+        (frecuencia === 'mensual' || frecuencia === 'semanal') && diaPago !== ''
+          ? Number(diaPago)
+          : null,
+      ventana_pago_dias: !onboarding && ventana.trim() !== '' ? Number(ventana) : null,
+      nota: cambioFrecuencia ? '' : (entradaVigente?.nota ?? ''),
+    }
+    return agregarRegimen(historialCiclo, entrada, config)
+  }
+
   // Config "borrador" para la vista previa (sin escribir nada todavía).
-  const configBorrador = useMemo<ConfigRow[]>(() => {
-    const resto = config.filter(
-      (c) => c.clave !== 'ciclo' && c.clave !== 'dia_pago' && c.clave !== 'dias_ciclo',
-    )
-    return [
-      ...resto,
-      { clave: 'ciclo', valor: frecuencia },
-      ...(diaValido && diaPago !== '' ? [{ clave: 'dia_pago', valor: diaPago }] : []),
-    ]
-  }, [config, frecuencia, diaPago, diaValido])
+  const configBorrador = useMemo<ConfigRow[]>(
+    () => {
+      if (!diaValido || !ventanaValida) return config
+      const resto = config.filter(
+        (c) => c.clave !== 'historial_ciclo' && !(cambioFrecuencia && c.clave === 'dias_ciclo'),
+      )
+      return [
+        ...resto,
+        { clave: 'historial_ciclo', valor: serializarHistorial(construirHistorial()) },
+      ]
+    },
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [config, historialCiclo, frecuencia, diaPago, ventana, diaValido, ventanaValida],
+  )
 
   const hoy = new Date()
   const cicloPrevio = cicloActual(movimientos, hoy, categorias, configBorrador)
@@ -95,6 +142,7 @@ export default function FrecuenciaPagoConfig({
     !onboarding &&
     repartoDefecto === repartoActual &&
     ventana.trim() === ventanaActual &&
+    mostrarAutonomia === autonomiaActual &&
     frecuencia === actual.frecuencia &&
     (frecuencia === 'quincenal' || frecuencia === 'libre'
       ? true
@@ -106,17 +154,19 @@ export default function FrecuenciaPagoConfig({
     setError(null)
     setOkMsg(null)
     try {
-      await upsertConfig('ciclo', frecuencia)
-      await upsertConfig('dia_pago', frecuencia === 'mensual' || frecuencia === 'semanal' ? diaPago : '')
-      // Un `dias_ciclo` antiguo (p. ej. 15) falsearía la duración del nuevo modo.
-      if (actual.diasCicloOverride !== null && frecuencia !== actual.frecuencia) {
-        await upsertConfig('dias_ciclo', '')
-      }
+      // El régimen se guarda siempre por el historial (que manda sobre las claves
+      // antiguas y deja `ciclo`/`dia_pago`/`ventana_pago_dias` como espejo).
+      const regimenCambio =
+        onboarding ||
+        cambioFrecuencia ||
+        diaPago !== String(actual.diaPago ?? '') ||
+        ventana.trim() !== ventanaActual
+      if (regimenCambio) await guardarHistorialCiclo(construirHistorial())
       if (!onboarding && repartoDefecto !== repartoActual) {
         await upsertConfig('reparto_defecto', repartoDefecto)
       }
-      if (!onboarding && ventana.trim() !== ventanaActual) {
-        await upsertConfig('ventana_pago_dias', ventana.trim())
+      if (!onboarding && mostrarAutonomia !== autonomiaActual) {
+        await upsertConfig('mostrar_autonomia', mostrarAutonomia ? 'true' : 'false')
       }
       if (onboarding) await upsertConfig('ciclo_confirmado', 'true')
       await refrescar()
@@ -225,7 +275,22 @@ export default function FrecuenciaPagoConfig({
           <summary className="cursor-pointer text-sm font-medium text-slate-700 dark:text-slate-300">
             Opciones avanzadas
           </summary>
-          <div className="mt-3">
+          <div className="mt-3 space-y-4">
+            <label className="flex cursor-pointer items-start gap-3">
+              <input
+                type="checkbox"
+                checked={mostrarAutonomia}
+                onChange={(e) => setMostrarAutonomia(e.target.checked)}
+                className="mt-0.5 h-4 w-4 shrink-0 rounded border-slate-300 text-brand-600 focus:ring-brand-500 dark:border-slate-600 dark:text-brand-400"
+              />
+              <span className="text-sm text-slate-700 dark:text-slate-300">
+                Mostrar siempre «¿Cuánto me alcanza?» en el inicio
+                <span className="block text-xs text-slate-400 dark:text-slate-500">
+                  Se muestra sola si tus ingresos son variables o tu pago se retrasa
+                  mucho.
+                </span>
+              </span>
+            </label>
             <Campo label="Días de tolerancia para pagos divididos o atrasados">
               <input
                 type="number"
@@ -253,8 +318,9 @@ export default function FrecuenciaPagoConfig({
       )}
 
       <p className="text-xs text-slate-400 dark:text-slate-500">
-        Cambiar la frecuencia no reescribe el historial: los ciclos pasados se siguen
-        calculando con las fechas de los ingresos que ya marcaste como pago principal.
+        Guardar aquí cambia tu frecuencia desde hoy; lo anterior se conserva tal cual.
+        Para un cambio con otra fecha (nuevo trabajo, quedarte sin ingreso fijo) usa
+        «Cambió mi situación laboral», arriba.
       </p>
 
       {error && <Alerta>{error}</Alerta>}
