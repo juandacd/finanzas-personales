@@ -68,6 +68,26 @@ eliminar cada cambio.
 - En *Estadísticas*, "Ingresos por categoría" permite comparar fuentes de
   ingreso si usas una categoría por empleador o cliente.
 
+## Deudas
+
+La página **Deudas** lleva la plata que debes (lo contrario de Préstamos).
+
+- **Nueva deuda**: acreedor, monto, fecha y vencimiento opcional. Si marcas
+  «¿Recibiste el dinero ahora?» el dinero entra a la cuenta y bolsillo elegidos
+  (movimiento «Deuda recibida»); si no, solo se guarda la ficha y tus saldos no
+  cambian. Las deudas que ya tenías antes de la app se cargan en
+  **Configuración → Deudas iniciales**.
+- **Registrar abono**: indicas el total pagado y, opcionalmente, cuánto son
+  intereses. El capital baja la deuda (movimiento «Pago de deuda»); los
+  intereses se registran como un gasto normal en la categoría «Intereses» (se
+  crea sola la primera vez).
+- **Eliminar** una deuda puede revertir también sus movimientos (dinero
+  recibido, abonos e intereses) para que los saldos vuelvan a como estaban.
+- Deuda recibida y pago de deuda mueven saldos pero **no cuentan como ingreso
+  ni gasto**. «Debes» no se descuenta del saldo; en Inicio aparece aparte, junto
+  con el patrimonio neto (líquido + te deben − debes). Estadísticas muestra
+  «Pagos a deudas» como cifra informativa.
+
 ## Estructura
 
 ```

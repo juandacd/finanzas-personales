@@ -2,6 +2,7 @@ import { Link } from 'react-router-dom'
 import { useFinanzas, type ProximoPago } from '@/lib/FinanzasContext'
 import type { EstadoPago } from '@/lib/calculos'
 import { formatCOP } from '@/lib/format'
+import { patrimonioNeto } from '@/lib/deudas'
 import AutonomiaCard from '@/components/AutonomiaCard'
 import CicloActualCard from '@/components/CicloActualCard'
 import OnboardingFrecuencia from '@/components/OnboardingFrecuencia'
@@ -17,6 +18,8 @@ export default function Inicio() {
     metas,
     prestamos,
     totalPorCobrar,
+    deudas,
+    totalPorPagar,
     cargando,
     error,
   } = useFinanzas()
@@ -25,6 +28,8 @@ export default function Inicio() {
 
   const prestamosPendientes = prestamos.filter((p) => p.estado !== 'pagado')
   const prestamosTop = prestamosPendientes.slice(0, 3)
+  const deudasPendientes = deudas.filter((d) => d.estado !== 'pagada')
+  const deudasTop = deudasPendientes.slice(0, 3)
 
   // Pagos que requieren atención (vencidos, hoy o dentro de 7 días).
   const pendientes = proximosPagos.filter((p) => p.diasRestantes <= 7)
@@ -62,11 +67,13 @@ export default function Inicio() {
                 ? '✓ Cuadrado'
                 : `Descuadre: ${formatCOP(Math.abs(cuadre.diferencia))}`}
             </p>
-            {totalPorCobrar > 0 && (
+            {(totalPorCobrar > 0 || totalPorPagar > 0) && (
               <p className="mt-2 border-t border-white/20 pt-2 text-xs text-brand-50">
-                Patrimonio + por cobrar ={' '}
-                <strong>{formatCOP(total + totalPorCobrar)}</strong>{' '}
-                <span className="opacity-80">(dato informativo)</span>
+                Patrimonio neto ={' '}
+                <strong>{formatCOP(patrimonioNeto(total, totalPorCobrar, totalPorPagar))}</strong>{' '}
+                <span className="opacity-80">
+                  (líquido + te deben − debes · dato informativo, no es tu saldo)
+                </span>
               </p>
             )}
           </div>
@@ -116,6 +123,58 @@ export default function Inicio() {
                         {vencido && (
                           <span className="ml-2 rounded-full bg-red-100 dark:bg-red-900/40 px-1.5 py-0.5 text-[10px] font-medium text-red-700 dark:text-red-400">
                             Vencido
+                          </span>
+                        )}
+                      </span>
+                      <span className="shrink-0 font-semibold text-slate-900 dark:text-slate-100">
+                        {formatCOP(pendiente)}
+                      </span>
+                    </li>
+                  )
+                })}
+              </ul>
+            </div>
+          )}
+
+          {/* Debes (deudas por pagar) — NO está descontado del saldo real */}
+          {deudasPendientes.length > 0 && (
+            <div className="mt-4 rounded-2xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 p-5 shadow-sm">
+              <div className="flex items-start justify-between gap-2">
+                <div>
+                  <p className="text-xs uppercase tracking-wide text-slate-400 dark:text-slate-500">
+                    Debes
+                  </p>
+                  <p className="mt-0.5 text-2xl font-bold text-slate-900 dark:text-slate-100">
+                    {formatCOP(totalPorPagar)}
+                  </p>
+                  <span className="mt-1 inline-block rounded-full bg-slate-100 dark:bg-slate-700 px-2 py-0.5 text-[11px] font-medium text-slate-500 dark:text-slate-400">
+                    No descontado de tu saldo
+                  </span>
+                </div>
+                <Link
+                  to="/deudas"
+                  className="shrink-0 text-xs font-medium text-brand-600 dark:text-brand-400 hover:underline"
+                >
+                  Ver todas
+                </Link>
+              </div>
+
+              <ul className="mt-3 space-y-2">
+                {deudasTop.map(({ deuda, pendiente, estado }) => {
+                  const vencida = estado === 'vencida'
+                  return (
+                    <li
+                      key={deuda.id}
+                      className={[
+                        'flex items-center justify-between gap-2 rounded-lg border px-3 py-2 text-sm',
+                        vencida ? 'border-red-300 bg-red-50 dark:bg-red-900/30' : 'border-slate-100 dark:border-slate-700/50',
+                      ].join(' ')}
+                    >
+                      <span className="min-w-0 truncate font-medium text-slate-800 dark:text-slate-200">
+                        {deuda.acreedor}
+                        {vencida && (
+                          <span className="ml-2 rounded-full bg-red-100 dark:bg-red-900/40 px-1.5 py-0.5 text-[10px] font-medium text-red-700 dark:text-red-400">
+                            Vencida
                           </span>
                         )}
                       </span>

@@ -6,6 +6,7 @@ import BolsillosConfig from '@/components/BolsillosConfig'
 import CuentasConfig from '@/components/CuentasConfig'
 import Categorias from '@/components/Categorias'
 import PrestamosIniciales from '@/components/PrestamosIniciales'
+import DeudasIniciales from '@/components/DeudasIniciales'
 import InversionesIniciales from '@/components/InversionesIniciales'
 
 export default function Configuracion() {
@@ -93,6 +94,16 @@ export default function Configuracion() {
           saldo). Se gestionan luego en la página Préstamos.
         </p>
         <PrestamosIniciales />
+      </div>
+
+      {/* Deudas iniciales */}
+      <div className="rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 p-5 shadow-sm">
+        <h2 className="text-lg font-semibold text-slate-900 dark:text-slate-100">Deudas iniciales</h2>
+        <p className="mb-4 mt-1 text-sm text-slate-500 dark:text-slate-400">
+          Plata que ya debías antes de empezar a usar la app (no cambia tus
+          saldos). Se gestionan luego en la página Deudas.
+        </p>
+        <DeudasIniciales />
       </div>
 
       {/* Inversiones iniciales */}

@@ -2,6 +2,10 @@ import { describe, expect, it } from 'vitest'
 import {
   abonoConIntereses,
   estadoDeuda,
+  estadoGuardadoDeuda,
+  movimientosDeDeuda,
+  origenAbonoDeuda,
+  planAbono,
   montoPendienteDeuda,
   patrimonioNeto,
   totalPorPagar,
@@ -199,5 +203,63 @@ describe('los movimientos de deuda no son ingreso ni gasto', () => {
     })
     // un solo día de datos: 40 de egreso => 40 × 30 al mes
     expect(a.gastoMensualPromedio).toBe(40 * 30)
+  })
+})
+
+describe('planAbono', () => {
+  it('abono de 100.000 con 20.000 de intereses: la deuda baja 80.000', () => {
+    const r = planAbono(deuda({ monto_pagado: 0 }), 100_000, 20_000)
+    expect(r).toEqual({
+      capital: 80_000,
+      intereses: 20_000,
+      nuevoPagado: 80_000,
+      nuevoEstado: 'parcial',
+    })
+  })
+  it('pagar lo que falta deja la deuda pagada', () => {
+    const r = planAbono(deuda({ monto_pagado: 120_000 }), 380_000, 0)
+    expect(r.nuevoPagado).toBe(500_000)
+    expect(r.nuevoEstado).toBe('pagada')
+  })
+  it('capital + intereses puede superar lo pendiente; el capital no', () => {
+    expect(planAbono(deuda({ monto_pagado: 120_000 }), 400_000, 20_000).capital).toBe(380_000)
+    expect(() => planAbono(deuda({ monto_pagado: 120_000 }), 400_001, 20_000)).toThrow()
+  })
+  it('rechaza abonos sin capital, intereses mayores al pago y negativos', () => {
+    expect(() => planAbono(deuda(), 20_000, 20_000)).toThrow()
+    expect(() => planAbono(deuda(), 100, 200)).toThrow()
+    expect(() => planAbono(deuda(), 100, -1)).toThrow()
+    expect(() => planAbono(deuda(), 0, 0)).toThrow()
+  })
+})
+
+describe('estadoGuardadoDeuda y movimientos enlazados', () => {
+  it('estado a guardar', () => {
+    expect(estadoGuardadoDeuda(0, 100)).toBe('pendiente')
+    expect(estadoGuardadoDeuda(50, 100)).toBe('parcial')
+    expect(estadoGuardadoDeuda(100, 100)).toBe('pagada')
+  })
+  it('encuentra el movimiento recibido y los abonos (capital e intereses) de la deuda', () => {
+    const recibido = { ...mov('deuda_recibida', 300_000), id: 'rec' }
+    const abono = { ...mov('deuda_pagada', 80_000), id: 'a1', origen: origenAbonoDeuda('d1') }
+    const interes = { ...mov('egreso', 20_000), id: 'a2', origen: origenAbonoDeuda('d1') }
+    const otra = { ...mov('deuda_pagada', 5), id: 'x', origen: origenAbonoDeuda('otra') }
+    const ajeno = { ...mov('egreso', 7), id: 'y' }
+    const r = movimientosDeDeuda({ id: 'd1', movimiento_id: 'rec' }, [recibido, abono, interes, otra, ajeno])
+    expect(r.map((m) => m.id).sort()).toEqual(['a1', 'a2', 'rec'])
+    // deuda inicial: sin movimiento recibido
+    expect(movimientosDeDeuda({ id: 'd1', movimiento_id: '' }, [recibido, abono]).map((m) => m.id)).toEqual(['a1'])
+  })
+  it('revertir todo deja los saldos en el punto de partida', () => {
+    const movs = [
+      { ...mov('deuda_recibida', 300_000), id: 'rec' },
+      { ...mov('deuda_pagada', 80_000), id: 'a1', origen: origenAbonoDeuda('d1') },
+      { ...mov('egreso', 20_000), id: 'a2', origen: origenAbonoDeuda('d1') },
+    ]
+    const enlazados = new Set(movimientosDeDeuda({ id: 'd1', movimiento_id: 'rec' }, movs).map((m) => m.id))
+    const s = calcularSaldosDesde(bolsillos, cuentas, movs.filter((m) => !enlazados.has(m.id)))
+    expect(s.bolsillos.b1).toBe(1_000_000)
+    expect(s.cuentas.c1).toBe(1_000_000)
+    expect(cuadreDesde(s).cuadrado).toBe(true)
   })
 })

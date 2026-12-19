@@ -182,6 +182,11 @@ export default function Estadisticas() {
     [movimientos, desde, hasta],
   )
   const totales = useMemo(() => totalesPeriodo(delPeriodo), [delPeriodo])
+  // Informativo: capital pagado a deudas (no es gasto; los intereses sí están en Egresos).
+  const pagosDeudas = useMemo(
+    () => delPeriodo.filter((m) => m.tipo === 'deuda_pagada').reduce((s, m) => s + (Number(m.monto) || 0), 0),
+    [delPeriodo],
+  )
   const tasaAhorro =
     totales.ingresos > 0 ? (totales.neto / totales.ingresos) * 100 : null
 
@@ -350,6 +355,21 @@ export default function Estadisticas() {
                 {tasaAhorro === null ? '—' : `${tasaAhorro.toFixed(1)}%`}
               </p>
             </div>
+          </div>
+
+          {/* Informativo: no se suma a los egresos */}
+          <div className="flex flex-wrap items-baseline justify-between gap-2 rounded-xl border border-dashed border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-800 px-4 py-3">
+            <div>
+              <p className="text-xs uppercase tracking-wide text-slate-400 dark:text-slate-500">
+                Pagos a deudas
+              </p>
+              <p className="mt-0.5 text-base font-bold text-rose-600 dark:text-rose-400 sm:text-xl">
+                {formatCOP(pagosDeudas)}
+              </p>
+            </div>
+            <p className="text-xs text-slate-400 dark:text-slate-500">
+              Capital de deudas pagado en el periodo. No suma a tus egresos (los intereses sí).
+            </p>
           </div>
 
           {/* Ingresos vs egresos (granularidad según periodo) */}

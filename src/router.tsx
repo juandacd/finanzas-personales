@@ -25,6 +25,7 @@ function CargandoPagina() {
 }
 import Metas from './pages/Metas'
 import Prestamos from './pages/Prestamos'
+import Deudas from './pages/Deudas'
 import Configuracion from './pages/Configuracion'
 import Diagnostico from './pages/Diagnostico'
 import NoEncontrado from './pages/NoEncontrado'
@@ -53,6 +54,7 @@ export const router = createBrowserRouter([
       },
       { path: 'metas', element: <Metas /> },
       { path: 'prestamos', element: <Prestamos /> },
+      { path: 'deudas', element: <Deudas /> },
       {
         path: 'inversiones',
         element: (
