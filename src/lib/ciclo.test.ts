@@ -4,11 +4,14 @@ import {
   cicloAtrasado,
   cicloCalendario,
   derivarCiclos,
+  estadoPagoEsperado,
+  fechasAnclaPago,
   diasTipicosCiclo,
   etiquetasPeriodo,
   finEstimadoCiclo,
   leerConfigPeriodo,
   proximoPagoEstimado,
+  ventanaPagoDias,
 } from './ciclo'
 import type { CategoriaRow, ConfigRow, MovimientoRow } from '@/types/sheets'
 
@@ -356,5 +359,166 @@ describe('cicloAtrasado', () => {
     expect(
       cicloAtrasado([ancla('2026-06-01'), ancla('2026-06-18')], d(2026, 6, 20)),
     ).toBe(false)
+  })
+})
+
+const parte = (fecha: string, extra: Partial<MovimientoRow> = {}) =>
+  ingreso(fecha, { es_quincena: true, ...extra })
+
+describe('ventanaPagoDias', () => {
+  it('por defecto: quincenal 5, mensual 7, semanal 2, libre 7 (tope)', () => {
+    expect(ventanaPagoDias()).toBe(5)
+    expect(ventanaPagoDias(cfg(['ciclo', 'mensual']))).toBe(7)
+    expect(ventanaPagoDias(cfg(['ciclo', 'semanal']))).toBe(2)
+    expect(ventanaPagoDias(cfg(['ciclo', 'libre']))).toBe(7)
+  })
+  it('ventana_pago_dias configurada (si es válida)', () => {
+    expect(ventanaPagoDias(cfg(['ventana_pago_dias', '3']))).toBe(3)
+    expect(ventanaPagoDias(cfg(['ventana_pago_dias', '0']))).toBe(0)
+    expect(ventanaPagoDias(cfg(['ventana_pago_dias', 'x']))).toBe(5)
+    expect(ventanaPagoDias(cfg(['ventana_pago_dias', '-2']))).toBe(5)
+  })
+})
+
+describe('agrupación de anclas en eventos de pago', () => {
+  const mensual = cfg(['ciclo', 'mensual'])
+
+  it('dos cuentas el mismo día = un solo ciclo', () => {
+    const m = [
+      parte('2026-06-30', { cuenta_id: 'banco' }),
+      parte('2026-06-30', { cuenta_id: 'bonos' }),
+    ]
+    expect(derivarCiclos(m, d(2026, 7, 10), [], mensual)).toHaveLength(1)
+    expect(fechasAnclaPago(m, [], mensual)).toEqual(['2026-06-30'])
+  })
+  it('segunda parte 2 días después = un solo ciclo, con la fecha más temprana', () => {
+    const m = [parte('2026-06-30'), parte('2026-07-02')]
+    expect(derivarCiclos(m, d(2026, 7, 10), [], mensual).map((c) => c.inicio)).toEqual([
+      '2026-06-30',
+    ])
+    expect(cicloActual(m, d(2026, 7, 10), [], mensual).inicio).toBe('2026-06-30')
+  })
+  it('segunda parte fuera de la ventana = ciclo nuevo', () => {
+    // quincenal: ventana 5; 6 días después ya es otro pago
+    const m = [parte('2026-06-01'), parte('2026-06-07')]
+    expect(fechasAnclaPago(m, [])).toEqual(['2026-06-01', '2026-06-07'])
+    expect(cicloActual(m, d(2026, 6, 10)).inicio).toBe('2026-06-07')
+  })
+  it('justo en el borde de la ventana todavía se une', () => {
+    expect(fechasAnclaPago([parte('2026-06-01'), parte('2026-06-06')], [])).toEqual([
+      '2026-06-01',
+    ])
+  })
+  it('la ventana se mide desde el primer ancla del evento, no encadenada', () => {
+    const m = [parte('2026-06-01'), parte('2026-06-05'), parte('2026-06-09')]
+    expect(fechasAnclaPago(m, [])).toEqual(['2026-06-01', '2026-06-09'])
+  })
+  it('partes con el mismo grupo_id son un solo evento aunque excedan la ventana', () => {
+    const m = [
+      parte('2026-06-01', { grupo_id: 'g1' }),
+      parte('2026-06-12', { grupo_id: 'g1' }),
+    ]
+    expect(fechasAnclaPago(m, [])).toEqual(['2026-06-01'])
+    expect(derivarCiclos(m, d(2026, 6, 20)).map((c) => c.inicio)).toEqual(['2026-06-01'])
+  })
+  it('ventana_pago_dias configurada cambia la agrupación', () => {
+    const m = [parte('2026-06-01'), parte('2026-06-04')]
+    expect(fechasAnclaPago(m, [], cfg(['ventana_pago_dias', '2']))).toHaveLength(2)
+    expect(fechasAnclaPago(m, [], cfg(['ventana_pago_dias', '3']))).toHaveLength(1)
+  })
+  it('anclas legacy sueltas no cambian', () => {
+    const m = [
+      ingreso('2026-06-01', { categoria_id: 'cat-q' }),
+      ingreso('2026-06-16', { categoria_id: 'cat-q' }),
+    ]
+    expect(fechasAnclaPago(m, [catQuincena])).toEqual(['2026-06-01', '2026-06-16'])
+  })
+  it('quincenal: anclas separadas 15 días nunca se unen', () => {
+    expect(fechasAnclaPago([parte('2026-06-01'), parte('2026-06-16')], [])).toHaveLength(2)
+    expect(fechasAnclaPago([parte('2026-06-16'), parte('2026-07-01')], [])).toHaveLength(2)
+  })
+  it('libre sigue ignorando los anclas', () => {
+    const m = [parte('2026-06-10'), parte('2026-06-12')]
+    expect(cicloActual(m, d(2026, 6, 20), [], cfg(['ciclo', 'libre'])).inicio).toBe('2026-06-01')
+  })
+})
+
+describe('estadoPagoEsperado', () => {
+  it('a tiempo', () => {
+    expect(estadoPagoEsperado([parte('2026-06-01')], d(2026, 6, 10))).toEqual({
+      fechaEsperada: '2026-06-16',
+      diasAtraso: 0,
+      estado: 'a_tiempo',
+    })
+    // el mismo día esperado todavía no cuenta como atraso
+    expect(estadoPagoEsperado([parte('2026-06-01')], d(2026, 6, 16)).estado).toBe('a_tiempo')
+  })
+  it('1 día tarde: en tolerancia', () => {
+    expect(estadoPagoEsperado([parte('2026-06-01')], d(2026, 6, 17))).toEqual({
+      fechaEsperada: '2026-06-16',
+      diasAtraso: 1,
+      estado: 'en_tolerancia',
+    })
+  })
+  it('hasta la ventana inclusive es tolerancia; después, atrasado', () => {
+    expect(estadoPagoEsperado([parte('2026-06-01')], d(2026, 6, 21)).estado).toBe('en_tolerancia')
+    expect(estadoPagoEsperado([parte('2026-06-01')], d(2026, 6, 22))).toMatchObject({
+      diasAtraso: 6,
+      estado: 'atrasado',
+    })
+  })
+  it('el ciclo sigue abierto (fin = hoy) en tolerancia y atrasado', () => {
+    const m = [parte('2026-06-01')]
+    expect(cicloActual(m, d(2026, 6, 17)).fin).toBe('2026-06-17')
+    expect(cicloActual(m, d(2026, 6, 25)).fin).toBe('2026-06-25')
+  })
+  it('pago registrado con fecha pasada (fecha real de llegada)', () => {
+    // hoy 18 jun; el usuario registra el pago que llegó el 16
+    const m = [parte('2026-06-01'), parte('2026-06-16')]
+    expect(cicloActual(m, d(2026, 6, 18)).inicio).toBe('2026-06-16')
+    expect(estadoPagoEsperado(m, d(2026, 6, 18))).toEqual({
+      fechaEsperada: '2026-07-01',
+      diasAtraso: 0,
+      estado: 'a_tiempo',
+    })
+  })
+  it('sin ancla todavía: no aplica', () => {
+    const r = estadoPagoEsperado([], d(2026, 6, 10))
+    expect(r.estado).toBe('no_aplica')
+    expect(r.diasAtraso).toBe(0)
+    expect(r.fechaEsperada).toBe('2026-06-16')
+  })
+  it('libre: no aplica y sin fecha', () => {
+    expect(
+      estadoPagoEsperado([parte('2026-06-01')], d(2026, 6, 20), [], cfg(['ciclo', 'libre'])),
+    ).toEqual({ fechaEsperada: null, diasAtraso: 0, estado: 'no_aplica' })
+  })
+  it('mensual con dia_pago: pago tardío o adelantado espera el siguiente día de pago', () => {
+    const c = cfg(['ciclo', 'mensual'], ['dia_pago', '30'])
+    // llegó el 2 jul (tarde): siguiente esperado 30 jul
+    expect(estadoPagoEsperado([parte('2026-07-02')], d(2026, 7, 10), [], c).fechaEsperada).toBe(
+      '2026-07-30',
+    )
+    // llegó el 28 jun (adelantado): el siguiente es 30 jul, no el 30 jun
+    expect(estadoPagoEsperado([parte('2026-06-28')], d(2026, 6, 29), [], c).fechaEsperada).toBe(
+      '2026-07-30',
+    )
+    // el ciclo arranca en el pago real, no en el día configurado
+    expect(cicloActual([parte('2026-07-02')], d(2026, 7, 10), [], c).inicio).toBe('2026-07-02')
+  })
+  it('semanal con dia_pago (viernes)', () => {
+    const c = cfg(['ciclo', 'semanal'], ['dia_pago', '5'])
+    // pagado el sábado 6 (tarde) -> siguiente viernes 12
+    expect(estadoPagoEsperado([parte('2026-06-06')], d(2026, 6, 8), [], c)).toMatchObject({
+      fechaEsperada: '2026-06-12',
+      estado: 'a_tiempo',
+    })
+    // el viernes 12 pasó sin pago: 1 día tarde, ventana semanal = 2
+    expect(estadoPagoEsperado([parte('2026-06-06')], d(2026, 6, 13), [], c).estado).toBe(
+      'en_tolerancia',
+    )
+    expect(estadoPagoEsperado([parte('2026-06-06')], d(2026, 6, 15), [], c).estado).toBe(
+      'atrasado',
+    )
   })
 })

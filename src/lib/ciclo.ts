@@ -254,31 +254,75 @@ export function cicloCalendario(
 // ---------------------------------------------------------------------------
 
 /**
- * Fechas distintas (ascendente) de los ingresos ANCLA. Ancla = ingreso con
+ * Ventana (en días) para agrupar varios ingresos de pago principal en UN mismo
+ * evento de pago (p. ej. un sueldo pagado en dos cuentas o en dos días).
+ * Config `ventana_pago_dias` (entero 0–30) o, por defecto,
+ * floor(duración típica / 3) con tope 7: quincenal 5, mensual 7, semanal 2.
+ */
+export function ventanaPagoDias(config?: ConfigRow[]): number {
+  const raw = config?.find((c) => c.clave === 'ventana_pago_dias')?.valor
+    ?.toString()
+    .trim()
+  if (raw !== undefined && raw !== '') {
+    const n = Number(raw)
+    if (Number.isInteger(n) && n >= 0 && n <= 30) return n
+  }
+  const { frecuencia } = leerConfigPeriodo(config)
+  return Math.min(7, Math.floor(diasTipicosCiclo(frecuencia) / 3))
+}
+
+/**
+ * Fechas (ascendente) de los EVENTOS DE PAGO. Un ingreso ancla es un ingreso con
  * `es_quincena = TRUE` (hoy significa "ingreso de pago principal que inicia un
  * ciclo, sea cual sea la frecuencia") o, por compatibilidad, con categoría
  * llamada "Quincena" (sin distinguir mayúsculas).
+ *
+ * Los anclas se agrupan en eventos: los que comparten `grupo_id` pertenecen al
+ * mismo evento, y cualquier ancla a ≤ `ventana` días después del primer ancla
+ * del evento se une a él. La fecha del evento es la más temprana. Así un sueldo
+ * pagado en varias partes inicia un solo ciclo.
  */
 export function fechasAnclaPago(
   movimientos: MovimientoRow[],
   categorias: CategoriaRow[],
+  config?: ConfigRow[],
 ): string[] {
   const idsLegacy = new Set(
     categorias
       .filter((c) => c.nombre.trim().toLowerCase() === 'quincena')
       .map((c) => c.id),
   )
-  const esAncla = (m: MovimientoRow): boolean =>
-    m.tipo === 'ingreso' &&
-    (m.es_quincena || (m.categoria_id !== '' && idsLegacy.has(m.categoria_id)))
-  return [
+  const anclas = movimientos
+    .filter(
+      (m) =>
+        m.tipo === 'ingreso' &&
+        (m.es_quincena || (m.categoria_id !== '' && idsLegacy.has(m.categoria_id))),
+    )
+    .map((m) => ({ fecha: (m.fecha || '').slice(0, 10), grupo: m.grupo_id || '' }))
+    .filter((a) => a.fecha !== '')
+
+  // Las partes de un mismo grupo_id cuentan con la fecha más temprana del grupo.
+  const primeraDelGrupo = new Map<string, string>()
+  for (const a of anclas) {
+    if (!a.grupo) continue
+    const previa = primeraDelGrupo.get(a.grupo)
+    if (previa === undefined || a.fecha < previa) primeraDelGrupo.set(a.grupo, a.fecha)
+  }
+  const fechas = [
     ...new Set(
-      movimientos
-        .filter(esAncla)
-        .map((m) => (m.fecha || '').slice(0, 10))
-        .filter(Boolean),
+      anclas.map((a) => (a.grupo ? primeraDelGrupo.get(a.grupo)! : a.fecha)),
     ),
   ].sort()
+
+  const ventana = ventanaPagoDias(config)
+  const eventos: string[] = []
+  for (const f of fechas) {
+    const inicioEvento = eventos[eventos.length - 1]
+    if (inicioEvento === undefined || diffDias(inicioEvento, f) > ventana) {
+      eventos.push(f)
+    }
+  }
+  return eventos
 }
 
 /**
@@ -330,7 +374,7 @@ export function cicloActual(
   if (frecuencia === 'libre') return cicloCalendario(hoy, frecuencia, diaPago)
 
   const hoyStr = aISO(soloFecha(hoy))
-  const fechas = fechasAnclaPago(movimientos, categorias)
+  const fechas = fechasAnclaPago(movimientos, categorias, config)
   const inicio = [...fechas].reverse().find((f) => f <= hoyStr)
   if (!inicio) return cicloCalendario(hoy, frecuencia, diaPago)
 
@@ -374,7 +418,7 @@ export function derivarCiclos(
       })
   }
 
-  const fechas = fechasAnclaPago(movimientos, categorias)
+  const fechas = fechasAnclaPago(movimientos, categorias, config)
   return fechas.map((inicio, i) => {
     const siguiente = fechas[i + 1]
     const fin = siguiente
@@ -405,7 +449,7 @@ export function proximoPagoEstimado(
   }
 
   const hoyStr = aISO(soloFecha(hoy))
-  const inicio = [...fechasAnclaPago(movimientos, categorias)]
+  const inicio = [...fechasAnclaPago(movimientos, categorias, config)]
     .reverse()
     .find((f) => f <= hoyStr)
   if (!inicio) {
@@ -428,8 +472,76 @@ export function cicloAtrasado(
   const { frecuencia, diasCicloOverride } = leerConfigPeriodo(config)
   if (frecuencia === 'libre') return false
   const hoyStr = aISO(soloFecha(hoy))
-  const fechas = fechasAnclaPago(movimientos, categorias)
+  const fechas = fechasAnclaPago(movimientos, categorias, config)
   const inicio = [...fechas].reverse().find((f) => f <= hoyStr)
   if (!inicio || fechas.some((f) => f > inicio)) return false
   return finEstimadoCiclo(inicio, frecuencia, diasCicloOverride) < hoyStr
+}
+
+export type EstadoPagoEsperado = 'a_tiempo' | 'en_tolerancia' | 'atrasado' | 'no_aplica'
+
+export interface PagoEsperado {
+  /** Próxima fecha de pago esperada tras el último evento de pago (ISO), o null. */
+  fechaEsperada: string | null
+  /** Días transcurridos desde `fechaEsperada` sin pago nuevo (0 si no hay atraso). */
+  diasAtraso: number
+  estado: EstadoPagoEsperado
+}
+
+/**
+ * Estado del próximo pago. `dia_pago` es solo una ESTIMACIÓN: el ciclo siempre
+ * arranca en la fecha del evento de pago real (ver `cicloActual`).
+ * - fechaEsperada: con `dia_pago` (mensual/semanal), la primera ocurrencia
+ *   posterior a medio ciclo desde el último evento; si no, evento + duración
+ *   típica (o `dias_ciclo`). null en 'libre'.
+ * - 'a_tiempo' mientras no pase la fecha esperada; 'en_tolerancia' hasta
+ *   `ventana` días después; 'atrasado' más allá. 'no_aplica' en 'libre' o sin
+ *   ningún pago registrado todavía (no hay de qué estar atrasado).
+ * En ambos estados de atraso el ciclo sigue abierto (fin = hoy).
+ */
+export function estadoPagoEsperado(
+  movimientos: MovimientoRow[],
+  hoy: Date,
+  categorias: CategoriaRow[] = [],
+  config?: ConfigRow[],
+): PagoEsperado {
+  const { frecuencia, diaPago, diasCicloOverride } = leerConfigPeriodo(config)
+  if (frecuencia === 'libre') {
+    return { fechaEsperada: null, diasAtraso: 0, estado: 'no_aplica' }
+  }
+
+  const hoyStr = aISO(soloFecha(hoy))
+  const evento = [...fechasAnclaPago(movimientos, categorias, config)]
+    .reverse()
+    .find((f) => f <= hoyStr)
+
+  if (!evento) {
+    const fechaEsperada = aISO(
+      sumarDias(desdeISO(cicloCalendario(hoy, frecuencia, diaPago).fin), 1),
+    )
+    return { fechaEsperada, diasAtraso: 0, estado: 'no_aplica' }
+  }
+
+  let fechaEsperada: string
+  if (diaPago !== null && (frecuencia === 'mensual' || frecuencia === 'semanal')) {
+    // Salta medio ciclo para no confundir un pago adelantado con el del periodo.
+    const salto = Math.ceil(diasTipicosCiclo(frecuencia) / 2)
+    const ref = sumarDias(desdeISO(evento), salto - 1)
+    fechaEsperada = aISO(
+      sumarDias(desdeISO(cicloCalendario(ref, frecuencia, diaPago).fin), 1),
+    )
+  } else {
+    fechaEsperada = aISO(
+      sumarDias(desdeISO(finEstimadoCiclo(evento, frecuencia, diasCicloOverride)), 1),
+    )
+  }
+
+  const diasAtraso = Math.max(0, diffDias(fechaEsperada, hoyStr))
+  const estado: EstadoPagoEsperado =
+    diasAtraso === 0
+      ? 'a_tiempo'
+      : diasAtraso <= ventanaPagoDias(config)
+        ? 'en_tolerancia'
+        : 'atrasado'
+  return { fechaEsperada, diasAtraso, estado }
 }

@@ -91,3 +91,56 @@ Context: frequency-agnostic cycles now work end to end. Final polish so the app 
 
 Run `npm run build` and `npm run test`, then summarize the diff.
 ```
+
+---
+
+# PHASE B — Split salary across several accounts + late pay
+
+Run on a new branch from the current one: `git switch -c feature/pago-dividido`.
+
+## PROMPT 4 — Engine: one salary paid in several parts, flexible pay date
+
+```
+Context: read src/lib/ciclo.ts (fechasAnclaPago, cicloActual, derivarCiclos, cicloAtrasado, proximoPagoEstimado) and its tests, plus src/pages/RegistrarIngreso.tsx.
+
+PROBLEM: some users receive ONE salary in TWO parts on different accounts and possibly different days (e.g. part to a bank account on day 30 and part to a food-voucher card on day 2). Today every main-pay income with a distinct date becomes its own cycle anchor, so the second part would wrongly start a new cycle. Also pay often arrives some days after the configured pay day; the app must tolerate that.
+
+1. Anchor clustering. Change fechasAnclaPago so that anchor incomes are grouped into "pay events":
+   - Movements sharing the same `grupo_id` always belong to the same pay event.
+   - Any anchor whose date is within `ventana` days AFTER the first anchor of the current event joins that event (the event's date = its earliest date). A later anchor beyond the window starts a new event.
+   - `ventana` = Config key `ventana_pago_dias` if present and valid, otherwise default floor(diasTipicosCiclo(frecuencia)/3) capped at 7 (quincenal 5, mensual 7, semanal 2). 'libre' mode still ignores anchors.
+   - cicloActual / derivarCiclos / resumen helpers must use the event dates, never the raw anchor dates.
+   - Add tests: same-day two-account split = one cycle; second part 2 days later = one cycle; second part beyond the window = a new cycle; two parts sharing a grupo_id; legacy data (single anchors) unchanged; quincenal anchors 15 days apart are never merged.
+
+2. Pay-date tolerance. The configured `dia_pago` is only an ESTIMATE. A cycle must never start or end because of the calendar alone when the user has marked real pay incomes; it starts on the date of the real pay event. Add a pure helper `estadoPagoEsperado(movimientos, hoy, categorias, config)` returning `{ fechaEsperada: string | null, diasAtraso: number, estado: 'a_tiempo' | 'en_tolerancia' | 'atrasado' | 'no_aplica' }`:
+   - fechaEsperada = next expected pay date after the latest pay event (use dia_pago when set for mensual/semanal, otherwise event date + typical cycle length); null for 'libre'.
+   - 'en_tolerancia' while diasAtraso <= ventana, 'atrasado' beyond it. Make sure the already existing "pago atrasado keeps the cycle open (fin = hoy)" behavior still holds in both states.
+   - Tests for on-time, 1-day late, beyond-window late, pay registered with a past date (user backfilling the real arrival date), and no ancla yet.
+
+3. Do NOT change any sheet schema in this step. Run `npm run build` and `npm run test`; report results and files changed.
+```
+
+## PROMPT 5 — UI: multi-account income, per-account routing, "ya me pagaron"
+
+```
+Context: the engine now treats several main-pay incomes close in time as one pay event (see PROMPT 4). Now build the UI and the data support. Keep the existing design system, dark-mode variants and Spanish copy.
+
+1. Income form (src/pages/RegistrarIngreso.tsx):
+   a) Replace the single "Este es mi pago..." checkbox with a 3-option selector (radio cards): "Pago principal (inicia un ciclo)", "Complemento de mi pago (otra cuenta, mismo sueldo)", "Ingreso extra". Hidden in 'libre' mode (everything is then a normal income). Mapping: principal => es_quincena = true; complemento => es_quincena = false and `origen = 'complemento_pago'`; extra => es_quincena = false. Pre-check "principal" for the salary categories as before. Accept router state `{ pagoPrincipal: true }` to preselect principal (used by the "Ya me pagaron" button below).
+   b) Add a toggle "Me pagan en más de una cuenta": the form shows lines [account, amount]; the total is the sum of the lines; all generated movements share the same `grupo_id` and `fecha`, and carry the same pay type. Validation: at least 2 lines, distinct accounts, every amount > 0.
+   c) Distribution per line: if the destination account has a fixed pocket rule (next item) the whole line goes to that pocket as ONE movement; otherwise the line is split by pocket percentages (calcularReparto) with rounding handled as today. Show a per-line preview ("Bono alimentación → Mercado: $X" / "Bancolombia → reparto por %") and a grand-total check. Keep the existing manual reparto editing for the single-account mode only. Write everything with appendRows in ONE call.
+   d) Single-account mode must keep working exactly as before, and it should also honor the account's fixed-pocket rule (when set, preselect "Entra completo a un bolsillo" with that pocket).
+
+2. Per-account routing rule. Add a column `bolsillo_fijo_id` at the END of the Cuentas sheet (types in src/types/sheets.ts, HOJAS definition in src/lib/sheets.ts). Meaning: "incomes into this account go entirely to this pocket; empty = split by percentages". Existing spreadsheets must keep working with no migration step: rows without the cell must parse as ''; make sure the header row of existing sheets gets the new column (check how/when sincronizarEncabezados runs and make it run safely once on app start if needed, without touching data). Add the field to src/components/CuentasConfig.tsx ("Los ingresos a esta cuenta van completos a: [Repartir por %, or a pocket]") and to every place that constructs a CuentaRow (grep for CuentaRow/`saldo_inicial` in components, pages and sheets.ts seed data).
+
+3. "Ya me pagaron" flow. In src/components/CicloActualCard.tsx use estadoPagoEsperado: 
+   - 'en_tolerancia': soft message "Tu pago esperado era el <fecha>; suele tardar unos días." 
+   - 'atrasado': amber message with the days of delay. 
+   - In both cases show a primary button "Ya me pagaron" that navigates to /ingreso with state `{ pagoPrincipal: true }`. The card keeps showing the open cycle meanwhile (nothing breaks while waiting).
+
+4. Config: in FrecuenciaPagoConfig add an optional advanced field "Días de tolerancia para pagos divididos o atrasados" (Config key `ventana_pago_dias`, empty = automatic). Default hidden under an "Opciones avanzadas" disclosure.
+
+5. Extra: Movimientos list — show a small badge "Complemento" on movements with origen 'complemento_pago' and group the rows of the same grupo_id visually if that is cheap; skip if it requires a big refactor and tell me.
+
+Acceptance: `npm run build` and `npm run test` pass; walk through these scenarios by reading code paths and report each result: (A) monthly salary 100% to Bancolombia, one income; (B) salary split Bancolombia + Bono (Bono routed to Mercado) on the same day; (C) bono part registered 3 days later as "Complemento"; (D) both parts marked "Pago principal" 3 days apart (must stay ONE cycle); (E) pay late by 4 days: card shows the message and the cycle stays open; (F) existing sheet without `bolsillo_fijo_id` column.
+```
