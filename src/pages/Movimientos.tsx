@@ -204,6 +204,11 @@ export default function Movimientos() {
                       <p className="truncate font-medium text-slate-900 dark:text-slate-100">
                         {m.descripcion || nombreDe(m.categoria_id) || est.etiqueta}
                       </p>
+                      {m.origen === 'complemento_pago' && (
+                        <span className="shrink-0 rounded-full bg-brand-50 dark:bg-brand-900/30 px-2 py-0.5 text-[10px] font-medium text-brand-700 dark:text-brand-300">
+                          Complemento
+                        </span>
+                      )}
                     </div>
                     <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">
                       {(m.fecha || '').slice(0, 10)} · {est.etiqueta}

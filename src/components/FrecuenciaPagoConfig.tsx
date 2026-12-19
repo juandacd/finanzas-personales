@@ -50,6 +50,12 @@ export default function FrecuenciaPagoConfig({
   const [diaPago, setDiaPago] = useState<string>(
     actual.diaPago !== null ? String(actual.diaPago) : '',
   )
+  // Tolerancia (días) para pagos divididos o atrasados; '' = automática.
+  const ventanaActual = config.find((c) => c.clave === 'ventana_pago_dias')?.valor?.trim() ?? ''
+  const [ventana, setVentana] = useState(ventanaActual)
+  const ventanaNum = Number(ventana)
+  const ventanaValida =
+    ventana.trim() === '' || (Number.isInteger(ventanaNum) && ventanaNum >= 0 && ventanaNum <= 30)
   const [guardando, setGuardando] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [okMsg, setOkMsg] = useState<string | null>(null)
@@ -88,13 +94,14 @@ export default function FrecuenciaPagoConfig({
   const sinCambios =
     !onboarding &&
     repartoDefecto === repartoActual &&
+    ventana.trim() === ventanaActual &&
     frecuencia === actual.frecuencia &&
     (frecuencia === 'quincenal' || frecuencia === 'libre'
       ? true
       : diaPago === String(actual.diaPago ?? ''))
 
   async function guardar() {
-    if (!diaValido || guardando) return
+    if (!diaValido || !ventanaValida || guardando) return
     setGuardando(true)
     setError(null)
     setOkMsg(null)
@@ -107,6 +114,9 @@ export default function FrecuenciaPagoConfig({
       }
       if (!onboarding && repartoDefecto !== repartoActual) {
         await upsertConfig('reparto_defecto', repartoDefecto)
+      }
+      if (!onboarding && ventana.trim() !== ventanaActual) {
+        await upsertConfig('ventana_pago_dias', ventana.trim())
       }
       if (onboarding) await upsertConfig('ciclo_confirmado', 'true')
       await refrescar()
@@ -210,6 +220,38 @@ export default function FrecuenciaPagoConfig({
         </Campo>
       )}
 
+      {!onboarding && (
+        <details className="rounded-lg border border-slate-200 dark:border-slate-700 p-3">
+          <summary className="cursor-pointer text-sm font-medium text-slate-700 dark:text-slate-300">
+            Opciones avanzadas
+          </summary>
+          <div className="mt-3">
+            <Campo label="Días de tolerancia para pagos divididos o atrasados">
+              <input
+                type="number"
+                min={0}
+                max={30}
+                value={ventana}
+                onChange={(e) => setVentana(e.target.value)}
+                placeholder="Automático"
+                className={inputCls}
+              />
+              <span className="mt-1 block text-xs text-slate-400 dark:text-slate-500">
+                Vacío = automático (quincenal 5, mensual 7, semanal 2). Los pagos
+                principales registrados dentro de este margen cuentan como un solo
+                pago, y un pago que tarda menos que esto se considera "en
+                tolerancia" y no atrasado.
+              </span>
+              {!ventanaValida && (
+                <span className="mt-1 block text-xs text-red-600 dark:text-red-400">
+                  Ingresa un número entero entre 0 y 30.
+                </span>
+              )}
+            </Campo>
+          </div>
+        </details>
+      )}
+
       <p className="text-xs text-slate-400 dark:text-slate-500">
         Cambiar la frecuencia no reescribe el historial: los ciclos pasados se siguen
         calculando con las fechas de los ingresos que ya marcaste como pago principal.
@@ -225,7 +267,7 @@ export default function FrecuenciaPagoConfig({
       <button
         type="button"
         onClick={guardar}
-        disabled={!diaValido || guardando || sinCambios}
+        disabled={!diaValido || !ventanaValida || guardando || sinCambios}
         className="rounded-lg bg-brand-500 px-5 py-2.5 text-sm font-medium text-white hover:bg-brand-600 disabled:cursor-not-allowed disabled:opacity-50"
       >
         {guardando ? 'Guardando…' : onboarding ? 'Continuar' : 'Guardar'}

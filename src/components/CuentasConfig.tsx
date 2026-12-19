@@ -11,15 +11,29 @@ interface Draft {
   id: string
   nombre: string
   tipo: string
+  /** Bolsillo fijo de la cuenta ('' = repartir por %). */
+  bolsilloFijoId: string
   original: CuentaRow
 }
 
 function aDraft(c: CuentaRow): Draft {
-  return { key: c.id, id: c.id, nombre: c.nombre, tipo: c.tipo, original: c }
+  return {
+    key: c.id,
+    id: c.id,
+    nombre: c.nombre,
+    tipo: c.tipo,
+    bolsilloFijoId: c.bolsillo_fijo_id ?? '',
+    original: c,
+  }
 }
 
 export default function CuentasConfig() {
-  const { cuentas, movimientos, saldos, refrescar } = useFinanzas()
+  const { cuentas, bolsillos, movimientos, saldos, refrescar } = useFinanzas()
+  // Destinos posibles de la regla de ruteo (las metas tienen su propio flujo).
+  const bolsillosRuta = useMemo(
+    () => bolsillos.filter((b) => b.activo && b.tipo !== 'meta'),
+    [bolsillos],
+  )
 
   const activas = useMemo(() => cuentas.filter((c) => c.activo), [cuentas])
 
@@ -43,7 +57,11 @@ export default function CuentasConfig() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [firmaIds])
 
-  function cambiar(key: string, campo: 'nombre' | 'tipo', valor: string) {
+  function cambiar(
+    key: string,
+    campo: 'nombre' | 'tipo' | 'bolsilloFijoId',
+    valor: string,
+  ) {
     setOkMsg(null)
     setFilas((prev) =>
       prev.map((f) => (f.key === key ? { ...f, [campo]: valor } : f)),
@@ -61,11 +79,16 @@ export default function CuentasConfig() {
     try {
       for (const f of filas) {
         const o = f.original
-        if (o.nombre !== f.nombre.trim() || o.tipo !== f.tipo) {
+        if (
+          o.nombre !== f.nombre.trim() ||
+          o.tipo !== f.tipo ||
+          (o.bolsillo_fijo_id ?? '') !== f.bolsilloFijoId
+        ) {
           await updateRowById('Cuentas', f.id, {
             ...o,
             nombre: f.nombre.trim(),
             tipo: f.tipo,
+            bolsillo_fijo_id: f.bolsilloFijoId,
           })
         }
       }
@@ -89,6 +112,7 @@ export default function CuentasConfig() {
         tipo,
         saldo_inicial: parseMontoInput(saldoInicial),
         activo: true,
+        bolsillo_fijo_id: '',
       })
       await refrescar()
       setNombre('')
@@ -142,6 +166,26 @@ export default function CuentasConfig() {
                 Eliminar
               </button>
             </div>
+            <label className="flex flex-col gap-1 text-xs text-slate-500 dark:text-slate-400 sm:col-span-3 sm:flex-row sm:items-center sm:gap-2">
+              <span className="shrink-0">Los ingresos a esta cuenta van completos a:</span>
+              <select
+                value={f.bolsilloFijoId}
+                onChange={(e) => cambiar(f.key, 'bolsilloFijoId', e.target.value)}
+                className="min-w-0 rounded-md border border-slate-300 dark:border-slate-600 px-2 py-1.5 text-sm dark:bg-slate-700 dark:text-slate-100 focus:border-brand-500 focus:outline-none focus:ring-1 focus:ring-brand-500"
+              >
+                <option value="">Repartir por %</option>
+                {bolsillosRuta.map((b) => (
+                  <option key={b.id} value={b.id}>
+                    {b.nombre}
+                  </option>
+                ))}
+                {/* Conserva una regla cuyo bolsillo ya no está activo. */}
+                {f.bolsilloFijoId !== '' &&
+                  !bolsillosRuta.some((b) => b.id === f.bolsilloFijoId) && (
+                    <option value={f.bolsilloFijoId}>(bolsillo no disponible)</option>
+                  )}
+              </select>
+            </label>
           </div>
         ))}
         {filas.length === 0 && (

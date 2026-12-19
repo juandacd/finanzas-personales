@@ -67,7 +67,14 @@ const HOJAS: Record<HojaNombre, HojaDef> = {
     ],
   },
   Cuentas: {
-    columnas: [s('id'), s('nombre'), s('tipo'), n('saldo_inicial'), b('activo')],
+    columnas: [
+      s('id'),
+      s('nombre'),
+      s('tipo'),
+      n('saldo_inicial'),
+      b('activo'),
+      s('bolsillo_fijo_id'),
+    ],
   },
   Movimientos: {
     columnas: [
@@ -316,8 +323,8 @@ function bolsillosIniciales(): BolsilloRow[] {
 
 function cuentasIniciales(): CuentaRow[] {
   const base: Omit<CuentaRow, 'id'>[] = [
-    { nombre: 'Bancolombia', tipo: 'banco', saldo_inicial: 0, activo: true },
-    { nombre: 'Efectivo', tipo: 'efectivo', saldo_inicial: 0, activo: true },
+    { nombre: 'Bancolombia', tipo: 'banco', saldo_inicial: 0, activo: true, bolsillo_fijo_id: '' },
+    { nombre: 'Efectivo', tipo: 'efectivo', saldo_inicial: 0, activo: true, bolsillo_fijo_id: '' },
   ]
   return base.map((x) => ({ id: generarId(), ...x }))
 }

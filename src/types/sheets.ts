@@ -49,6 +49,12 @@ export interface CuentaRow {
   tipo: string
   saldo_inicial: number
   activo: boolean
+  /**
+   * Regla de ruteo: los ingresos a esta cuenta entran COMPLETOS a este bolsillo.
+   * Vacío = se reparten por porcentajes. Columna al final de la hoja; las hojas
+   * antiguas sin esa celda se leen como ''.
+   */
+  bolsillo_fijo_id: string
 }
 
 /** Hoja "Movimientos". */
