@@ -1,0 +1,91 @@
+import { useMemo } from 'react'
+import { useFinanzas } from '@/lib/FinanzasContext'
+import { filtrarPorPeriodo, ritmoGastoCiclo, totalesPeriodo } from '@/lib/calculos'
+import { aISO, cicloAtrasado, diffDias, soloFecha, sumarDias } from '@/lib/ciclo'
+import { formatCOP } from '@/lib/format'
+
+/** Tarjeta "Ciclo actual" del dashboard. */
+export default function CicloActualCard() {
+  const { ciclo, etiquetas, frecuenciaPago, movimientos, bolsillos, categorias, config } =
+    useFinanzas()
+  const esLibre = frecuenciaPago === 'libre'
+
+  const datos = useMemo(() => {
+    const hoy = new Date()
+    const hoyStr = aISO(soloFecha(hoy))
+    const hasta = hoyStr < ciclo.fin ? hoyStr : ciclo.fin
+    const tot = totalesPeriodo(filtrarPorPeriodo(movimientos, ciclo.inicio, hasta))
+    const ritmo = ritmoGastoCiclo(movimientos, bolsillos, hoy, categorias, config)
+    const atrasado = cicloAtrasado(movimientos, hoy, categorias, config)
+    const diasRestantes = Math.max(0, diffDias(hoyStr, ciclo.fin))
+    const ultimos7 = totalesPeriodo(
+      filtrarPorPeriodo(movimientos, aISO(sumarDias(hoy, -6)), hoyStr),
+    )
+    return { tot, ritmo, atrasado, diasRestantes, ultimos7 }
+  }, [ciclo, movimientos, bolsillos, categorias, config])
+
+  const { tot, ritmo, atrasado, diasRestantes, ultimos7 } = datos
+  const titulo = esLibre ? 'Este mes' : `${etiquetas.singular.charAt(0).toUpperCase()}${etiquetas.singular.slice(1)} actual`
+  const promedioDia =
+    ritmo.diasTranscurridos > 0 ? Math.round(ritmo.gastado / ritmo.diasTranscurridos) : 0
+
+  return (
+    <div className="mt-4 rounded-2xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 p-5 shadow-sm">
+      <div className="flex items-start justify-between gap-2">
+        <div>
+          <p className="text-xs uppercase tracking-wide text-slate-400 dark:text-slate-500">
+            Ciclo actual
+          </p>
+          <p className="mt-0.5 text-lg font-semibold text-slate-900 dark:text-slate-100">
+            {titulo} · {ciclo.etiqueta}
+          </p>
+        </div>
+        <span
+          className={[
+            'shrink-0 rounded-full px-2.5 py-0.5 text-xs font-medium',
+            atrasado
+              ? 'bg-amber-100 dark:bg-amber-900/40 text-amber-700 dark:text-amber-400'
+              : 'bg-slate-100 dark:bg-slate-700 text-slate-600 dark:text-slate-400',
+          ].join(' ')}
+        >
+          {atrasado
+            ? 'Esperando tu pago'
+            : diasRestantes === 0
+              ? 'Último día'
+              : `${diasRestantes} ${diasRestantes === 1 ? 'día' : 'días'} restantes`}
+        </span>
+      </div>
+
+      <div className="mt-3 grid grid-cols-2 gap-3 text-sm">
+        <div>
+          <p className="text-xs text-slate-400 dark:text-slate-500">Ingresos recibidos</p>
+          <p className="font-semibold text-green-700 dark:text-green-400">{formatCOP(tot.ingresos)}</p>
+        </div>
+        <div>
+          <p className="text-xs text-slate-400 dark:text-slate-500">Gastado</p>
+          <p className="font-semibold text-slate-900 dark:text-slate-100">{formatCOP(tot.egresos)}</p>
+        </div>
+      </div>
+
+      <div className="mt-3 border-t border-slate-100 dark:border-slate-700/50 pt-3 text-sm text-slate-600 dark:text-slate-400">
+        <p>
+          Gasto diario promedio: <strong className="text-slate-900 dark:text-slate-100">{formatCOP(promedioDia)}</strong>
+        </p>
+        <p className="mt-0.5">
+          Proyección a fin de {etiquetas.singular}:{' '}
+          <strong className="text-slate-900 dark:text-slate-100">{formatCOP(ritmo.proyeccionFinCiclo)}</strong>
+        </p>
+        {esLibre && (
+          <p className="mt-0.5">
+            Últimos 7 días (ingresos − gastos):{' '}
+            <strong
+              className={ultimos7.neto < 0 ? 'text-red-700 dark:text-red-400' : 'text-green-700 dark:text-green-400'}
+            >
+              {formatCOP(ultimos7.neto)}
+            </strong>
+          </p>
+        )}
+      </div>
+    </div>
+  )
+}

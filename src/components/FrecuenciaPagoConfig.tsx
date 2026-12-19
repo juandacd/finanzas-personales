@@ -32,8 +32,17 @@ function fechaLarga(iso: string): string {
   })
 }
 
-export default function FrecuenciaPagoConfig() {
-  const { config, movimientos, categorias, refrescar } = useFinanzas()
+export default function FrecuenciaPagoConfig({
+  onboarding = false,
+  onGuardado,
+}: {
+  /** Primera configuración: guarda también `ciclo_confirmado` y oculta extras. */
+  onboarding?: boolean
+  onGuardado?: () => void
+}) {
+  const { config, movimientos, categorias, refrescar, configValor } = useFinanzas()
+  const repartoActual = configValor('reparto_defecto') === 'completo' ? 'completo' : 'reparto'
+  const [repartoDefecto, setRepartoDefecto] = useState<'reparto' | 'completo'>(repartoActual)
   const actual = useMemo(() => leerConfigPeriodo(config), [config])
 
   const [frecuencia, setFrecuencia] = useState<FrecuenciaPago>(actual.frecuencia)
@@ -77,6 +86,8 @@ export default function FrecuenciaPagoConfig() {
   const proximo = proximoPagoEstimado(movimientos, hoy, categorias, configBorrador)
 
   const sinCambios =
+    !onboarding &&
+    repartoDefecto === repartoActual &&
     frecuencia === actual.frecuencia &&
     (frecuencia === 'quincenal' || frecuencia === 'libre'
       ? true
@@ -94,8 +105,13 @@ export default function FrecuenciaPagoConfig() {
       if (actual.diasCicloOverride !== null && frecuencia !== actual.frecuencia) {
         await upsertConfig('dias_ciclo', '')
       }
+      if (!onboarding && repartoDefecto !== repartoActual) {
+        await upsertConfig('reparto_defecto', repartoDefecto)
+      }
+      if (onboarding) await upsertConfig('ciclo_confirmado', 'true')
       await refrescar()
       setOkMsg('Frecuencia de pago guardada.')
+      onGuardado?.()
     } catch (e) {
       setError(e instanceof Error ? e.message : 'No se pudo guardar.')
     } finally {
@@ -178,6 +194,22 @@ export default function FrecuenciaPagoConfig() {
         )}
       </div>
 
+      {!onboarding && (
+        <Campo label="Cómo registrar ingresos por defecto">
+          <select
+            value={repartoDefecto}
+            onChange={(e) => setRepartoDefecto(e.target.value as 'reparto' | 'completo')}
+            className={inputCls}
+          >
+            <option value="reparto">Repartir automático por %</option>
+            <option value="completo">Entra completo a un bolsillo</option>
+          </select>
+          <span className="mt-1 block text-xs text-slate-400 dark:text-slate-500">
+            Es el modo con el que arranca el formulario de ingresos.
+          </span>
+        </Campo>
+      )}
+
       <p className="text-xs text-slate-400 dark:text-slate-500">
         Cambiar la frecuencia no reescribe el historial: los ciclos pasados se siguen
         calculando con las fechas de los ingresos que ya marcaste como pago principal.
@@ -196,7 +228,7 @@ export default function FrecuenciaPagoConfig() {
         disabled={!diaValido || guardando || sinCambios}
         className="rounded-lg bg-brand-500 px-5 py-2.5 text-sm font-medium text-white hover:bg-brand-600 disabled:cursor-not-allowed disabled:opacity-50"
       >
-        {guardando ? 'Guardando…' : 'Guardar'}
+        {guardando ? 'Guardando…' : onboarding ? 'Continuar' : 'Guardar'}
       </button>
     </div>
   )

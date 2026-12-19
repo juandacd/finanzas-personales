@@ -413,3 +413,23 @@ export function proximoPagoEstimado(
   }
   return aISO(sumarDias(desdeISO(finEstimadoCiclo(inicio, frecuencia, diasCicloOverride)), 1))
 }
+
+/**
+ * true si el ciclo actual sigue abierto porque el pago esperado no ha llegado:
+ * hay un ancla vigente, la frecuencia no es 'libre' y el fin estimado del ciclo
+ * ya pasó sin un ancla nuevo. Solo para mostrar ("esperando tu pago").
+ */
+export function cicloAtrasado(
+  movimientos: MovimientoRow[],
+  hoy: Date,
+  categorias: CategoriaRow[] = [],
+  config?: ConfigRow[],
+): boolean {
+  const { frecuencia, diasCicloOverride } = leerConfigPeriodo(config)
+  if (frecuencia === 'libre') return false
+  const hoyStr = aISO(soloFecha(hoy))
+  const fechas = fechasAnclaPago(movimientos, categorias)
+  const inicio = [...fechas].reverse().find((f) => f <= hoyStr)
+  if (!inicio || fechas.some((f) => f > inicio)) return false
+  return finEstimadoCiclo(inicio, frecuencia, diasCicloOverride) < hoyStr
+}

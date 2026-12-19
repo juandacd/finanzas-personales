@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
-import { appendRow, generarId } from '@/lib/sheets'
+import { appendRows, generarId } from '@/lib/sheets'
 import { calcularReparto } from '@/lib/calculos'
 import { useFinanzas } from '@/lib/FinanzasContext'
 import { formatCOP, hoyLocal, parseMontoInput } from '@/lib/format'
@@ -14,7 +14,7 @@ const CATEGORIAS_PAGO_PRINCIPAL = ['quincena', 'salario', 'sueldo', 'pago princi
 
 export default function RegistrarIngreso() {
   const navigate = useNavigate()
-  const { bolsillos: bolsillosAll, cuentas: cuentasAll, categorias: categoriasAll, refrescar, frecuenciaPago, etiquetas } =
+  const { bolsillos: bolsillosAll, cuentas: cuentasAll, categorias: categoriasAll, refrescar, frecuenciaPago, etiquetas, configValor } =
     useFinanzas()
   const esLibre = frecuenciaPago === 'libre'
   const deElPeriodo = `${etiquetas.articulo === 'la' ? 'de la' : 'del'} ${etiquetas.singular}`
@@ -44,7 +44,12 @@ export default function RegistrarIngreso() {
   // reparte igual, pero NO inicia un ciclo.
   const [esPagoPrincipal, setEsPagoPrincipal] = useState(false)
 
-  const [modo, setModo] = useState<Modo>('reparto')
+  // Modo inicial según Config `reparto_defecto` ('reparto' por defecto); el
+  // usuario puede cambiarlo en cada ingreso.
+  const [modoElegido, setModoElegido] = useState<Modo | null>(null)
+  const modo: Modo =
+    modoElegido ?? (configValor('reparto_defecto') === 'completo' ? 'completo' : 'reparto')
+  const setModo = setModoElegido
   const [reparto, setReparto] = useState<Record<string, string>>({})
   const [repartoEditado, setRepartoEditado] = useState(false)
   const [bolsilloCompletoId, setBolsilloCompletoId] = useState('')
@@ -148,14 +153,15 @@ export default function RegistrarIngreso() {
         const entradas = bolsillosReparto
           .map((b) => ({ id: b.id, monto: parseMontoInput(reparto[b.id] ?? '') }))
           .filter((e) => e.monto !== 0)
-        for (const e of entradas) {
-          await appendRow('Movimientos', nuevoMovimiento(e.id, e.monto, grupoId))
-        }
-      } else {
-        await appendRow(
+        // Una sola petición: o se escriben todas las filas o ninguna.
+        await appendRows(
           'Movimientos',
-          nuevoMovimiento(bolsilloCompletoId, montoNum, ''),
+          entradas.map((e) => nuevoMovimiento(e.id, e.monto, grupoId)),
         )
+      } else {
+        await appendRows('Movimientos', [
+          nuevoMovimiento(bolsilloCompletoId, montoNum, ''),
+        ])
       }
       await refrescar()
       navigate('/movimientos', { state: { okMsg: 'Ingreso registrado.' } })

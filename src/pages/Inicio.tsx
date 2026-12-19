@@ -2,6 +2,8 @@ import { Link } from 'react-router-dom'
 import { useFinanzas, type ProximoPago } from '@/lib/FinanzasContext'
 import type { EstadoPago } from '@/lib/calculos'
 import { formatCOP } from '@/lib/format'
+import CicloActualCard from '@/components/CicloActualCard'
+import OnboardingFrecuencia from '@/components/OnboardingFrecuencia'
 
 /** Página de inicio / dashboard mínimo. */
 export default function Inicio() {
@@ -35,6 +37,8 @@ export default function Inicio() {
       <h1 className="text-3xl font-bold text-slate-900 dark:text-slate-100">Mis Finanzas</h1>
       <p className="mt-1 text-slate-600 dark:text-slate-400">Bienvenido. Este es el resumen de tu dinero.</p>
 
+      <OnboardingFrecuencia />
+
       {error && (
         <p className="mt-6 rounded-lg bg-red-50 dark:bg-red-900/30 px-3 py-2 text-sm text-red-700 dark:text-red-400" role="alert">
           {error}
@@ -65,6 +69,9 @@ export default function Inicio() {
               </p>
             )}
           </div>
+
+          {/* Ciclo actual */}
+          <CicloActualCard />
 
           {/* Te deben (préstamos por cobrar) — NO forma parte del saldo real */}
           {prestamosPendientes.length > 0 && (

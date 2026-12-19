@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import {
   cicloActual,
+  cicloAtrasado,
   cicloCalendario,
   derivarCiclos,
   diasTipicosCiclo,
@@ -337,5 +338,23 @@ describe('compatibilidad con hojas antiguas', () => {
       inicio: '2026-06-01',
       fin: '2026-06-15',
     })
+  })
+})
+
+describe('cicloAtrasado', () => {
+  it('true cuando el fin estimado pasó sin ancla nuevo', () => {
+    expect(cicloAtrasado([ancla('2026-06-01')], d(2026, 6, 20))).toBe(true)
+  })
+  it('false dentro del ciclo, sin anclas o en libre', () => {
+    expect(cicloAtrasado([ancla('2026-06-01')], d(2026, 6, 15))).toBe(false)
+    expect(cicloAtrasado([], d(2026, 6, 20))).toBe(false)
+    expect(
+      cicloAtrasado([ancla('2026-06-01')], d(2026, 6, 20), [], cfg(['ciclo', 'libre'])),
+    ).toBe(false)
+  })
+  it('false si ya llegó un ancla más reciente', () => {
+    expect(
+      cicloAtrasado([ancla('2026-06-01'), ancla('2026-06-18')], d(2026, 6, 20)),
+    ).toBe(false)
   })
 })

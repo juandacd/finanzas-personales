@@ -644,6 +644,27 @@ export async function appendRow<K extends HojaNombre>(
 }
 
 /**
+ * Agrega varias filas al final de la hoja en UNA sola petición (values:append).
+ * La API es atómica por petición: si falla, no se escribe ninguna fila.
+ */
+export async function appendRows<K extends HojaNombre>(
+  hoja: K,
+  filas: RowPorHoja[K][],
+): Promise<void> {
+  if (filas.length === 0) return
+  const id = requerirSpreadsheetId()
+  const def = HOJAS[hoja]
+  const valores = filas.map((datos) =>
+    filaDesdeObjeto(def, datos as unknown as Record<string, unknown>),
+  )
+  const range = encodeURIComponent(`${hoja}!A1`)
+  const url =
+    `${SHEETS_BASE}/${id}/values/${range}:append` +
+    `?valueInputOption=RAW&insertDataOption=INSERT_ROWS`
+  await apiFetch(url, { method: 'POST', ...jsonBody({ values: valores }) })
+}
+
+/**
  * Crea o actualiza una clave de la hoja Config (clave/valor). Config no tiene
  * columna `id`, así que se localiza la fila por su clave.
  */
