@@ -10,6 +10,12 @@ import {
 } from 'react'
 import { getRows } from './sheets'
 import {
+  estadoDeuda,
+  montoPendienteDeuda,
+  totalPorPagar,
+  type EstadoDeudaCalc,
+} from './deudas'
+import {
   aporteSugerido,
   calcularSaldosDesde,
   cuadreDesde,
@@ -52,6 +58,7 @@ import type {
   MetaRow,
   MovimientoRow,
   PrestamoRow,
+  DeudaRow,
   InversionRow,
 } from '@/types/sheets'
 
@@ -78,6 +85,14 @@ export interface PrestamoCalculado {
   estado: EstadoPrestamoCalc
 }
 
+/** Una deuda (dinero que yo debo) con sus campos calculados. */
+export interface DeudaCalculada {
+  deuda: DeudaRow
+  /** Monto que aún falta por pagar. */
+  pendiente: number
+  estado: EstadoDeudaCalc
+}
+
 /** Una inversión con su resultado calculado. */
 export interface InversionCalculada {
   inversion: InversionRow
@@ -95,6 +110,10 @@ interface FinanzasCtx {
   prestamos: PrestamoCalculado[]
   /** Total por cobrar (suma de lo pendiente de préstamos no pagados). */
   totalPorCobrar: number
+  /** Deudas (dinero que yo debo) con pendiente y estado calculados. */
+  deudas: DeudaCalculada[]
+  /** Total por pagar (suma de lo pendiente de deudas no pagadas). */
+  totalPorPagar: number
   inversiones: InversionCalculada[]
   /** Total invertido en inversiones activas. */
   totalInvertido: number
@@ -144,6 +163,7 @@ export function FinanzasProvider({ children }: { children: ReactNode }) {
   const [gastosFijos, setGastosFijos] = useState<GastoFijoRow[]>([])
   const [metasRows, setMetasRows] = useState<MetaRow[]>([])
   const [prestamosRows, setPrestamosRows] = useState<PrestamoRow[]>([])
+  const [deudasRows, setDeudasRows] = useState<DeudaRow[]>([])
   const [inversionesRows, setInversionesRows] = useState<InversionRow[]>([])
   const [config, setConfig] = useState<ConfigRow[]>([])
   const [cargando, setCargando] = useState(true)
@@ -155,7 +175,7 @@ export function FinanzasProvider({ children }: { children: ReactNode }) {
     if (primeraCarga.current) setCargando(true)
     setError(null)
     try {
-      const [bs, cs, cats, movs, gfs, mts, prs, invs, cfg] = await Promise.all([
+      const [bs, cs, cats, movs, gfs, mts, prs, invs, cfg, deus] = await Promise.all([
         getRows('Bolsillos'),
         getRows('Cuentas'),
         getRows('Categorias'),
@@ -165,6 +185,7 @@ export function FinanzasProvider({ children }: { children: ReactNode }) {
         getRows('Prestamos'),
         getRows('Inversiones'),
         getRows('Config'),
+        getRows('Deudas'),
       ])
       setBolsillos(bs)
       setCuentas(cs)
@@ -173,6 +194,7 @@ export function FinanzasProvider({ children }: { children: ReactNode }) {
       setGastosFijos(gfs)
       setMetasRows(mts)
       setPrestamosRows(prs)
+      setDeudasRows(deus)
       setInversionesRows(invs)
       setConfig(cfg)
     } catch (e) {
@@ -244,6 +266,17 @@ export function FinanzasProvider({ children }: { children: ReactNode }) {
     [prestamosRows],
   )
 
+  const deudas = useMemo<DeudaCalculada[]>(() => {
+    const hoy = new Date()
+    return deudasRows.map((deuda) => ({
+      deuda,
+      pendiente: montoPendienteDeuda(deuda),
+      estado: estadoDeuda(deuda, hoy),
+    }))
+  }, [deudasRows])
+
+  const totalDeudas = useMemo(() => totalPorPagar(deudasRows), [deudasRows])
+
   const inversiones = useMemo<InversionCalculada[]>(() => {
     return inversionesRows.map((inversion) => ({
       inversion,
@@ -298,6 +331,8 @@ export function FinanzasProvider({ children }: { children: ReactNode }) {
     gastosFijos,
     metas,
     prestamos,
+    deudas,
+    totalPorPagar: totalDeudas,
     totalPorCobrar: totalCobrar,
     inversiones,
     totalInvertido: invTotalInvertido,

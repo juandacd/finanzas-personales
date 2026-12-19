@@ -213,3 +213,69 @@ Context: the engine now has an effective-dated regime history (PROMPT 6). Build 
 
 Acceptance: build + tests pass. Walk through and report: (a) monthly user switches to quincenal on a future date; (b) user loses fixed income and switches to libre: autonomy card appears with sensible numbers; (c) user returns to a monthly job 4 months later; (d) old spreadsheet with no `historial_ciclo` key; (e) malformed `historial_ciclo` value.
 ```
+
+---
+
+# PHASE D — Debts module ("Deudas": money I owe)
+
+Run on a new branch from the current one: `git switch -c feature/deudas`.
+Mirror the existing "Préstamos" module (money owed TO me) but in the opposite direction. Read PROMPTS_Modulo_Prestamos.md, src/pages/Prestamos.tsx, src/components/PrestamosIniciales.tsx, src/lib/calculos.ts (loan movement types, estadoPrestamo, totalPorCobrar), src/lib/FinanzasContext.tsx, src/pages/Movimientos.tsx and src/pages/EditarMovimiento.tsx first, and reuse their patterns, components and visual style.
+
+## PROMPT 8 — Data model and engine
+
+```
+Add the data model and calculation engine for a "Deudas" module (money I owe to other people).
+
+1. New sheet "Deudas" (the sheet is created automatically for existing spreadsheets by sincronizarEncabezados; verify that this is true and that nothing else is needed). Columns, in this order:
+   id | acreedor | monto | fecha_deuda | fecha_vencimiento | monto_pagado | estado | tipo_registro | movimiento_id | notas
+   - acreedor: who I owe.
+   - estado: 'pendiente' | 'parcial' | 'pagada' (stored), plus a calculated 'vencida' state like estadoPrestamo does.
+   - tipo_registro: 'en_app' (I received money now: there is a movement 'deuda_recibida' linked through movimiento_id) | 'inicial' (I already owed it before using the app, or no cash entered: NO movement is created).
+   Add DeudaRow to src/types/sheets.ts, the HOJAS definition and RowPorHoja in src/lib/sheets.ts, and Deudas to the Promise.all in FinanzasContext.
+
+2. Two new movement types, added everywhere movement types are handled (TipoMovimiento, aplicarMovimiento, deltaTotalCuentas, deltaBolsillo and any other switch over tipo; grep for 'prestamo_otorgado' to find every place):
+   - 'deuda_recibida': ADDS the amount to the pocket (bolsillo_id) and the account (cuenta_id)  [I borrowed money].
+   - 'deuda_pagada': SUBTRACTS the amount from the pocket and the account  [I paid down a debt].
+   Both affect balances and keep the cuentas = bolsillos reconciliation, but they must NOT count as income or expense: exclude them from totalesPeriodo, gastoPorCategoria, gastoPorBolsillo, ingresoPorCategoria, the ritmo de gasto and the autonomy average spend (check each; most only count 'ingreso'/'egreso' already, verify instead of assuming). Add labels/colors for both in Movimientos.tsx next to the loan ones, and make sure EditarMovimiento does not let the user break the link between a debt and its movement (do whatever Préstamos does for loan movements; if it does nothing, make debt movements read-only there with a message pointing to the Deudas page).
+
+3. Pure functions in src/lib/calculos.ts (or a new src/lib/deudas.ts) with unit tests:
+   - `montoPendienteDeuda(d)`, `estadoDeuda(d, hoy)` ('pagada' | 'vencida' | 'parcial' | 'pendiente', same rules as loans), `totalPorPagar(deudas)`.
+   - `abonoConIntereses(montoPagado, intereses)` returning `{ capital, intereses }` and rejecting intereses > montoPagado or negatives (the interest part of a payment is a REAL expense, the capital part reduces the debt).
+   - `patrimonioNeto(totalLiquido, totalPorCobrar, totalPorPagar)` = liquid + owed to me − I owe (informational only; never mixed into balances or the cuadre).
+
+4. FinanzasContext: expose `deudas` (with calculated `pendiente` and `estado`) and `totalPorPagar`.
+
+Tests: a debt of 500000 with 120000 paid => pending 380000 and state 'parcial'; overdue detection; 'pagada' when fully paid; interest split; balances and cuadre stay consistent after 'deuda_recibida' and 'deuda_pagada' movements; neither type appears in totalesPeriodo.
+Run `npm run build` and `npm run test` and report results and files changed.
+```
+
+## PROMPT 9 — Page, initial debts, abonos with optional interest, integration
+
+```
+Build the user-facing "Deudas" module. Same visual style, dark-mode variants and Spanish copy as Préstamos.
+
+1. Page "Deudas" (route /deudas, nav item label 'Deudas' / short 'Deudas', icon IconDeudas (create one in icons.tsx in the same style as the others)). The nav already has many items: keep it usable on mobile (compact / horizontal scroll like it does today).
+   Top: highlighted "Debes $X" (totalPorPagar) and counts of pending/overdue debts.
+
+2. "+ Deuda" form: acreedor, monto, fecha de la deuda (today), fecha de vencimiento (optional), notas. A switch "¿Recibiste el dinero ahora?":
+   - YES (tipo_registro 'en_app'): choose destination account and destination pocket (default the 'gasto' pocket; show the pocket list), create a 'deuda_recibida' movement (money comes in) and the Deudas row with movimiento_id.
+   - NO (tipo_registro 'inicial'; e.g. I bought on credit or it already existed): create only the Deudas row, no movement, no balance change. Explain this in one line under the switch.
+   Write the movement and the row coherently; if the second write fails, tell the user clearly and do not leave a silent mismatch (same approach as Préstamos).
+
+3. Debt cards: acreedor, total, paid, remaining, due date, progress bar, status badge (Pendiente / Vencida in red / Parcial in amber / Pagada in green) and buttons "Registrar abono", "Editar", "Eliminar". Paid debts go to a collapsed "Pagadas" history section.
+
+4. "Registrar abono": amount (default = remaining; cannot exceed remaining), source account and source pocket (show available balance; warn but allow continue on overdraft like the expense form does), date, and an OPTIONAL field "De este pago, ¿cuánto son intereses?". On confirm, in one appendRows call: a 'deuda_pagada' movement for the CAPITAL part and, if interest > 0, an 'egreso' movement for the interest part (same account and pocket, category "Intereses" — create that expense category on the fly if it does not exist, or leave it uncategorized if creating categories on the fly is awkward; tell me which you did). Increase monto_pagado by the capital part only and update estado. Both movements share a grupo_id.
+
+5. Edit (acreedor, monto, dates, notas; do not allow lowering monto below monto_pagado). Delete: confirm; for 'en_app' debts offer "also reverse the movements" (received money and abonos) vs "only delete the record"; never leave the cuadre broken.
+
+6. Configuración: card "Deudas iniciales" (component DeudasIniciales.tsx, like PrestamosIniciales): register debts I already had before using the app (tipo_registro 'inicial', no movement). They show in the Deudas page too.
+
+7. Inicio: a "Debes $X" card (max 3 debts, highlight overdue, link to /deudas) with the label "No descontado de tu saldo". Also, when there are debts or loans, show an informational line "Patrimonio neto = $Y (líquido + te deben − debes)" using patrimonioNeto, clearly separate from the real liquid balance.
+
+8. Estadísticas: show "Pagos a deudas" (sum of 'deuda_pagada' in the selected period) as a separate informational figure next to the income/expense totals, WITHOUT adding it to expenses.
+
+9. README: short "Deudas" section.
+
+Acceptance (walk through and report each): (a) I borrow 300000 and receive it into Bancolombia / Gastos: balances go up, cuadre ✓, "Debes" shows 300000, income/expense totals unchanged; (b) abono of 100000 with 20000 interest: debt drops by 80000, balances drop by 100000, interest appears as an expense of 20000; (c) pay the rest: state 'pagada' and it moves to history; (d) initial debt created in Configuración: balances unchanged; paying it later does reduce balances; (e) delete an 'en_app' debt with "reverse movements": balances return to the starting point; (f) existing spreadsheet without a Deudas sheet works and the sheet gets created.
+Run `npm run build` and `npm run test` and report results and files changed.
+```

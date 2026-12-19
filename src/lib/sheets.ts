@@ -139,6 +139,20 @@ const HOJAS: Record<HojaNombre, HojaDef> = {
       s('notas'),
     ],
   },
+  Deudas: {
+    columnas: [
+      s('id'),
+      s('acreedor'),
+      n('monto'),
+      s('fecha_deuda'),
+      s('fecha_vencimiento'),
+      n('monto_pagado'),
+      s('estado'),
+      s('tipo_registro'),
+      s('movimiento_id'),
+      s('notas'),
+    ],
+  },
   Inversiones: {
     columnas: [
       s('id'),

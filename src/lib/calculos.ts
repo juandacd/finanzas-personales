@@ -122,6 +122,16 @@ function aplicarMovimiento(
       aplicar(bolsillos, m.bolsillo_id, monto)
       aplicar(cuentas, m.cuenta_id, monto)
       break
+    case 'deuda_recibida':
+      // Me prestaron plata: suma bolsillo y cuenta (no es ingreso).
+      aplicar(bolsillos, m.bolsillo_id, monto)
+      aplicar(cuentas, m.cuenta_id, monto)
+      break
+    case 'deuda_pagada':
+      // Pago (capital de) una deuda: resta bolsillo y cuenta (no es gasto).
+      aplicar(bolsillos, m.bolsillo_id, -monto)
+      aplicar(cuentas, m.cuenta_id, -monto)
+      break
   }
 }
 
@@ -650,6 +660,10 @@ function deltaTotalCuentas(m: MovimientoRow): number {
       return m.cuenta_id ? -monto : 0
     case 'inversion_retorno':
       return m.cuenta_id ? monto : 0
+    case 'deuda_recibida':
+      return m.cuenta_id ? monto : 0
+    case 'deuda_pagada':
+      return m.cuenta_id ? -monto : 0
     // Las transferencias entre cuentas no cambian el total; las de bolsillo tampoco.
     default:
       return 0
@@ -704,6 +718,10 @@ function deltaBolsillo(m: MovimientoRow, id: string): number {
       return m.bolsillo_id === id ? -monto : 0
     case 'inversion_retorno':
       return m.bolsillo_id === id ? monto : 0
+    case 'deuda_recibida':
+      return m.bolsillo_id === id ? monto : 0
+    case 'deuda_pagada':
+      return m.bolsillo_id === id ? -monto : 0
     default:
       return 0
   }

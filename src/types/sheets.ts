@@ -24,6 +24,10 @@ export type TipoMovimiento =
   | 'prestamo_devuelto'
   | 'inversion_realizada'
   | 'inversion_retorno'
+  /** Recibí dinero prestado (deuda): suma a bolsillo y cuenta. */
+  | 'deuda_recibida'
+  /** Pagué (capital de) una deuda: resta de bolsillo y cuenta. */
+  | 'deuda_pagada'
 
 /** Tipo de categoría. */
 export type TipoCategoria = 'ingreso' | 'egreso'
@@ -157,6 +161,37 @@ export interface PrestamoRow {
   notas: string
 }
 
+/** Estado guardado de una deuda (dinero que yo debo). */
+export type EstadoDeuda = 'pendiente' | 'parcial' | 'pagada'
+
+/**
+ * Origen de la deuda:
+ * - 'en_app': recibí el dinero ahora; hay un movimiento 'deuda_recibida' enlazado
+ *   por `movimiento_id`.
+ * - 'inicial': ya la debía antes de usar la app (o no entró efectivo): NO hay
+ *   movimiento.
+ */
+export type TipoRegistroDeuda = 'en_app' | 'inicial'
+
+/** Hoja "Deudas" (dinero que yo debo). */
+export interface DeudaRow {
+  id: string
+  /** A quién le debo. */
+  acreedor: string
+  monto: number
+  /** Fecha en que se contrajo (ISO yyyy-mm-dd). */
+  fecha_deuda: string
+  /** Fecha de vencimiento (ISO yyyy-mm-dd), opcional. */
+  fecha_vencimiento: string
+  /** Capital ya pagado. */
+  monto_pagado: number
+  estado: EstadoDeuda
+  tipo_registro: TipoRegistroDeuda
+  /** Id del movimiento 'deuda_recibida' (solo si tipo_registro = en_app). */
+  movimiento_id: string
+  notas: string
+}
+
 /** Tipo de inversión. */
 export type TipoInversion =
   | 'accion'
@@ -214,6 +249,7 @@ export interface RowPorHoja {
   GastosFijos: GastoFijoRow
   Metas: MetaRow
   Prestamos: PrestamoRow
+  Deudas: DeudaRow
   Inversiones: InversionRow
   Config: ConfigRow
 }

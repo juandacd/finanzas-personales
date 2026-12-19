@@ -59,6 +59,25 @@ export default function EditarMovimiento() {
   }
 
   const tipo = original.tipo
+
+  // Los movimientos de deuda están enlazados a una fila de Deudas (monto pagado,
+  // estado): editarlos aquí rompería ese vínculo. Solo lectura.
+  if (tipo === 'deuda_recibida' || tipo === 'deuda_pagada') {
+    return (
+      <section className="space-y-4">
+        <Link to="/movimientos" className="text-sm text-brand-600 dark:text-brand-400 hover:underline">
+          ← Movimientos
+        </Link>
+        <h1 className="text-2xl font-semibold text-slate-900 dark:text-slate-100">
+          Movimiento de deuda
+        </h1>
+        <p className="rounded-lg bg-slate-50 px-3 py-2 text-sm text-slate-600 dark:bg-slate-700/50 dark:text-slate-300">
+          Este movimiento está enlazado a una deuda y no se puede editar aquí. Para
+          corregirlo, ve a la página <strong>Deudas</strong>.
+        </p>
+      </section>
+    )
+  }
   const montoNum = parseMontoInput(monto)
   const bolsillosActivos = bolsillos.filter((b) => b.activo)
   const cuentasActivas = cuentas.filter((c) => c.activo)

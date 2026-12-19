@@ -53,6 +53,18 @@ const ESTILOS: Record<TipoMovimiento, EstiloTipo> = {
     color: 'text-teal-600 dark:text-teal-400',
     signo: 1,
   },
+  deuda_recibida: {
+    etiqueta: 'Deuda recibida',
+    icono: '↙',
+    color: 'text-indigo-600 dark:text-indigo-400',
+    signo: 1,
+  },
+  deuda_pagada: {
+    etiqueta: 'Pago de deuda',
+    icono: '↗',
+    color: 'text-rose-600 dark:text-rose-400',
+    signo: -1,
+  },
 }
 
 export default function Movimientos() {
@@ -152,6 +164,8 @@ export default function Movimientos() {
           <option value="transferencia_cuenta">Transf. cuenta</option>
           <option value="transferencia_bolsillo">Transf. bolsillo</option>
           <option value="ajuste">Ajustes</option>
+          <option value="deuda_recibida">Deudas recibidas</option>
+          <option value="deuda_pagada">Pagos de deuda</option>
         </select>
         <select
           value={filtroBolsillo}
