@@ -18,6 +18,7 @@ import type {
   ConfigRow,
 } from '@/types/sheets'
 import { hoyLocal } from './format'
+import { regimenEn, serializarHistorial, type Regimen } from './ciclo'
 
 // ---------------------------------------------------------------------------
 // Constantes de API
@@ -684,6 +685,56 @@ export async function upsertConfig(clave: string, valor: string): Promise<void> 
   } else {
     await appendRow('Config', { clave, valor })
   }
+}
+
+/**
+ * Guarda el historial de regímenes de pago: escribe `historial_ciclo` y deja las
+ * claves antiguas (`ciclo`, `dia_pago`, `ventana_pago_dias`) como ESPEJO del
+ * régimen vigente hoy, para que hojas y código antiguos sigan funcionando. Si
+ * cambia la frecuencia respecto al espejo anterior, limpia `dias_ciclo` (una
+ * duración manual vieja falsearía el régimen nuevo). Lee Config una sola vez.
+ */
+export async function guardarHistorialCiclo(historial: Regimen[]): Promise<void> {
+  const json = serializarHistorial(historial)
+  const filas = await getRows('Config')
+  const previo = (clave: string) => filas.find((f) => f.clave === clave)?.valor?.trim() ?? ''
+
+  const pares: [string, string][] = [['historial_ciclo', historial.length === 0 ? '' : json]]
+  if (historial.length > 0) {
+    const hoy = regimenEn([{ clave: 'historial_ciclo', valor: json }], hoyLocal())
+    const entrada = regimenVigenteEntrada(historial, hoyLocal())
+    pares.push(
+      ['ciclo', hoy.frecuencia],
+      ['dia_pago', hoy.diaPago === null ? '' : String(hoy.diaPago)],
+      [
+        'ventana_pago_dias',
+        entrada?.ventana_pago_dias != null ? String(entrada.ventana_pago_dias) : '',
+      ],
+    )
+    if (previo('ciclo') !== hoy.frecuencia && previo('dias_ciclo') !== '') {
+      pares.push(['dias_ciclo', ''])
+    }
+  }
+
+  for (const [clave, valor] of pares) {
+    const i = filas.findIndex((f) => f.clave === clave)
+    if (i >= 0) {
+      if (filas[i].valor !== valor) {
+        // Los datos empiezan en la fila 2 de la hoja.
+        await updateRow('Config', i + 2, { clave, valor })
+      }
+    } else if (valor !== '') {
+      await appendRow('Config', { clave, valor })
+    }
+  }
+}
+
+/** Entrada del historial vigente en `fecha` (misma regla que `regimenEn`). */
+function regimenVigenteEntrada(historial: Regimen[], fecha: string): Regimen | undefined {
+  const orden = [...historial].sort((a, b) => (a.desde < b.desde ? -1 : 1))
+  let r = orden[0]
+  for (const e of orden) if (e.desde <= fecha) r = e
+  return r
 }
 
 /**

@@ -29,8 +29,10 @@ import {
   cicloActual,
   etiquetasPeriodo,
   leerConfigPeriodo,
+  leerHistorial,
   type AporteSugerido,
   type Ciclo,
+  type Regimen,
   type EtiquetasPeriodo,
   type FrecuenciaPago,
   type Cuadre,
@@ -101,6 +103,8 @@ interface FinanzasCtx {
   /** Resultado neto global (retornado − invertido de todas). */
   resultadoNeto: number
   config: ConfigRow[]
+  /** Historial fechado de regímenes de pago (vacío = solo claves antiguas). */
+  historialCiclo: Regimen[]
   /** Frecuencia de pago configurada (Config `ciclo`; 'quincenal' por defecto). */
   frecuenciaPago: FrecuenciaPago
   /** Textos de UI del periodo (quincena / mes / semana). */
@@ -274,6 +278,8 @@ export function FinanzasProvider({ children }: { children: ReactNode }) {
     return mapa
   }, [config])
 
+  const historialCiclo = useMemo(() => leerHistorial(config), [config])
+  // Régimen vigente HOY (con historial, el de la fecha actual).
   const frecuenciaPago = useMemo(
     () => leerConfigPeriodo(config).frecuencia,
     [config],
@@ -298,6 +304,7 @@ export function FinanzasProvider({ children }: { children: ReactNode }) {
     totalRetornado: invTotalRetornado,
     resultadoNeto: invResultadoNeto,
     config,
+    historialCiclo,
     frecuenciaPago,
     etiquetas,
     ciclo,

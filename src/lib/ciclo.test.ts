@@ -3,6 +3,7 @@ import {
   cicloActual,
   cicloAtrasado,
   cicloCalendario,
+  agregarRegimen,
   derivarCiclos,
   estadoPagoEsperado,
   fechasAnclaPago,
@@ -10,6 +11,11 @@ import {
   etiquetasPeriodo,
   finEstimadoCiclo,
   leerConfigPeriodo,
+  leerHistorial,
+  quitarRegimen,
+  regimenEn,
+  serializarHistorial,
+  type Regimen,
   proximoPagoEstimado,
   ventanaPagoDias,
 } from './ciclo'
@@ -520,5 +526,221 @@ describe('estadoPagoEsperado', () => {
     expect(estadoPagoEsperado([parte('2026-06-06')], d(2026, 6, 15), [], c).estado).toBe(
       'atrasado',
     )
+  })
+})
+
+// ---------------------------------------------------------------------------
+// Historial de regímenes
+// ---------------------------------------------------------------------------
+
+const reg = (
+  desde: string,
+  ciclo: Regimen['ciclo'],
+  extra: Partial<Regimen> = {},
+): Regimen => ({
+  desde,
+  ciclo,
+  dia_pago: null,
+  ventana_pago_dias: null,
+  nota: '',
+  ...extra,
+})
+const conHistorial = (h: Regimen[], ...pares: [string, string][]): ConfigRow[] =>
+  cfg(['historial_ciclo', serializarHistorial(h)], ...pares)
+
+describe('historial: lectura y utilidades', () => {
+  it('sin historial, [] o JSON malformado => comportamiento legado', () => {
+    const legado = cfg(['ciclo', 'mensual'], ['dia_pago', '5'])
+    for (const raw of ['', '[]', 'no es json', '{"a":1}', '[1,"x",null]']) {
+      const c = [...legado, { clave: 'historial_ciclo', valor: raw }]
+      expect(leerHistorial(c)).toEqual([])
+      expect(regimenEn(c, '2026-06-10')).toMatchObject({ frecuencia: 'mensual', diaPago: 5 })
+      expect(cicloActual([parte('2026-06-05')], d(2026, 6, 10), [], c).fin).toBe('2026-07-04')
+    }
+  })
+  it('ignora entradas inválidas, ordena y deja la última de cada fecha', () => {
+    const raw = JSON.stringify([
+      { desde: '2026-07-01', ciclo: 'quincenal' },
+      { desde: 'ayer', ciclo: 'mensual' },
+      { desde: '2026-01-01', ciclo: 'bimestral' },
+      { desde: '2026-01-01', ciclo: 'mensual', dia_pago: 40 },
+      { desde: '2026-01-01', ciclo: 'semanal', dia_pago: 5, nota: 'x' },
+    ])
+    const h = leerHistorial([{ clave: 'historial_ciclo', valor: raw }])
+    expect(h.map((r) => [r.desde, r.ciclo, r.dia_pago])).toEqual([
+      ['2026-01-01', 'semanal', 5],
+      ['2026-07-01', 'quincenal', null],
+    ])
+  })
+  it('agregarRegimen siembra 1900-01-01 desde las claves antiguas la primera vez', () => {
+    const legado = cfg(['ciclo', 'mensual'], ['dia_pago', '30'])
+    const h = agregarRegimen([], reg('2026-07-01', 'quincenal'), legado)
+    expect(h.map((r) => r.desde)).toEqual(['1900-01-01', '2026-07-01'])
+    expect(h[0]).toMatchObject({ ciclo: 'mensual', dia_pago: 30 })
+    // ya con historial no vuelve a sembrar; misma fecha => reemplaza
+    const h2 = agregarRegimen(h, reg('2026-07-01', 'semanal'), legado)
+    expect(h2).toHaveLength(2)
+    expect(h2[1].ciclo).toBe('semanal')
+  })
+  it('quitarRegimen y serializar (ida y vuelta)', () => {
+    const h = [reg('1900-01-01', 'mensual'), reg('2026-07-01', 'quincenal', { nota: 'nuevo trabajo' })]
+    expect(quitarRegimen(h, '2026-07-01')).toHaveLength(1)
+    expect(quitarRegimen(h, '2000-01-01')).toHaveLength(2)
+    expect(leerHistorial([{ clave: 'historial_ciclo', valor: serializarHistorial(h) }])).toEqual(h)
+  })
+  it('regimenEn: antes de la primera usa la primera; fechas futuras no aplican aún', () => {
+    const c = conHistorial([reg('2026-03-01', 'mensual'), reg('2026-09-01', 'semanal')])
+    expect(regimenEn(c, '2026-01-01').frecuencia).toBe('mensual')
+    expect(regimenEn(c, '2026-08-31').frecuencia).toBe('mensual')
+    expect(regimenEn(c, '2026-09-01').frecuencia).toBe('semanal')
+  })
+})
+
+describe('historial: cambio de mensual a quincenal', () => {
+  const c = conHistorial([reg('1900-01-01', 'mensual'), reg('2026-07-01', 'quincenal')])
+  const movs = [
+    parte('2026-04-05'),
+    parte('2026-05-05'),
+    parte('2026-06-05'),
+    parte('2026-07-01'),
+    parte('2026-07-16'),
+  ]
+  it('los ciclos viejos siguen siendo mensuales y los nuevos quincenales', () => {
+    const r = derivarCiclos(movs, d(2026, 7, 20), [], c)
+    expect(r.map((x) => [x.inicio, x.fin, x.frecuencia])).toEqual([
+      ['2026-04-05', '2026-05-04', 'mensual'],
+      ['2026-05-05', '2026-06-04', 'mensual'],
+      ['2026-06-05', '2026-06-30', 'mensual'], // no pasa del día anterior al cambio
+      ['2026-07-01', '2026-07-15', 'quincenal'],
+      ['2026-07-16', '2026-07-20', 'quincenal'],
+    ])
+  })
+  it('cicloActual usa el régimen de hoy', () => {
+    expect(cicloActual(movs, d(2026, 7, 20), [], c)).toMatchObject({
+      inicio: '2026-07-16',
+      frecuencia: 'quincenal',
+    })
+  })
+  it('sin pago real, el régimen nuevo arranca el día `desde`', () => {
+    const r = derivarCiclos([parte('2026-06-05')], d(2026, 7, 10), [], c)
+    expect(r.map((x) => [x.inicio, x.fin, x.frecuencia])).toEqual([
+      ['2026-06-05', '2026-06-30', 'mensual'],
+      ['2026-07-01', '2026-07-10', 'quincenal'],
+    ])
+  })
+  it('un pago real dentro de la tolerancia del régimen nuevo se absorbe', () => {
+    // ventana quincenal = 5: un pago el 4 jul no abre otro ciclo
+    const r = derivarCiclos([parte('2026-06-05'), parte('2026-07-04')], d(2026, 7, 10), [], c)
+    expect(r.filter((x) => x.frecuencia === 'quincenal').map((x) => x.inicio)).toEqual([
+      '2026-07-01',
+    ])
+  })
+})
+
+describe('historial: cambio a libre a mitad de ciclo', () => {
+  const c = conHistorial([reg('1900-01-01', 'mensual'), reg('2026-06-20', 'libre')])
+  const movs = [parte('2026-06-05'), ingreso('2026-06-25'), ingreso('2026-07-03')]
+  it('cierra el ciclo anterior el día antes del cambio', () => {
+    expect(cicloActual(movs, d(2026, 6, 10), [], c)).toMatchObject({
+      inicio: '2026-06-05',
+      fin: '2026-06-19',
+      frecuencia: 'mensual',
+    })
+  })
+  it('el primer ciclo libre arranca en `desde` y luego son meses de calendario', () => {
+    expect(cicloActual(movs, d(2026, 6, 25), [], c)).toMatchObject({
+      inicio: '2026-06-20',
+      fin: '2026-06-30',
+      frecuencia: 'libre',
+    })
+    expect(cicloActual(movs, d(2026, 7, 10), [], c)).toMatchObject({
+      inicio: '2026-07-01',
+      fin: '2026-07-31',
+      frecuencia: 'libre',
+    })
+    expect(derivarCiclos(movs, d(2026, 7, 10), [], c).map((x) => [x.inicio, x.fin, x.frecuencia])).toEqual([
+      ['2026-06-05', '2026-06-19', 'mensual'],
+      ['2026-06-20', '2026-06-30', 'libre'],
+      ['2026-07-01', '2026-07-31', 'libre'],
+    ])
+  })
+  it('los anclas fechados dentro del régimen libre se ignoran; los anteriores cuentan', () => {
+    const m = [parte('2026-06-05'), parte('2026-06-28')]
+    expect(fechasAnclaPago(m, [], c)).toEqual(['2026-06-05'])
+  })
+  it('estadoPagoEsperado no aplica en régimen libre', () => {
+    expect(estadoPagoEsperado(movs, d(2026, 7, 10), [], c).estado).toBe('no_aplica')
+  })
+})
+
+describe('historial: régimen con fecha futura', () => {
+  const c = conHistorial([reg('1900-01-01', 'mensual'), reg('2026-08-01', 'quincenal')])
+  it('antes de su fecha rige el anterior, y el ciclo no pasa del día previo al cambio', () => {
+    const r = cicloActual([parte('2026-06-05')], d(2026, 7, 10), [], c)
+    expect(r.frecuencia).toBe('mensual')
+    expect(r.inicio).toBe('2026-06-05')
+    expect(r.fin).toBe('2026-07-31')
+    expect(leerConfigPeriodo(conHistorial([reg('1900-01-01', 'mensual'), reg('2999-01-01', 'semanal')])).frecuencia).toBe('mensual')
+  })
+  it('al llegar su fecha entra en vigor', () => {
+    expect(cicloActual([parte('2026-06-05')], d(2026, 8, 3), [], c)).toMatchObject({
+      inicio: '2026-08-01',
+      fin: '2026-08-15',
+      frecuencia: 'quincenal',
+    })
+  })
+})
+
+describe('historial: eventos de pago de varias partes en cada régimen', () => {
+  const c = conHistorial([reg('1900-01-01', 'mensual'), reg('2026-08-01', 'quincenal')])
+  it('régimen mensual: ventana 7', () => {
+    expect(fechasAnclaPago([parte('2026-06-30'), parte('2026-07-05')], [], c)).toEqual([
+      '2026-06-30',
+    ])
+  })
+  it('régimen quincenal: ventana 5', () => {
+    const m = [parte('2026-08-20'), parte('2026-08-25'), parte('2026-08-27')]
+    expect(fechasAnclaPago(m, [], c)).toEqual(['2026-08-20', '2026-08-27'])
+  })
+  it('la ventana es la del régimen del PRIMER ancla del evento', () => {
+    // 28 jul (mensual, ventana 7) y 4 ago (7 días después) => un evento
+    expect(fechasAnclaPago([parte('2026-07-28'), parte('2026-08-04')], [], c)).toEqual([
+      '2026-07-28',
+    ])
+  })
+  it('ventana_pago_dias del régimen sobreescribe el valor por defecto', () => {
+    const c2 = conHistorial([reg('1900-01-01', 'quincenal', { ventana_pago_dias: 1 })])
+    expect(fechasAnclaPago([parte('2026-06-01'), parte('2026-06-03')], [], c2)).toHaveLength(2)
+  })
+})
+
+describe('historial: pago atrasado a través de un cambio de régimen', () => {
+  const c = conHistorial([reg('1900-01-01', 'quincenal'), reg('2026-07-01', 'mensual')])
+  it('el ciclo viejo sigue abierto hasta el día antes del cambio', () => {
+    // quincena del 1 jun sin pago nuevo: su fin estimado (15 jun) ya pasó
+    expect(cicloActual([parte('2026-06-01')], d(2026, 6, 25), [], c)).toMatchObject({
+      inicio: '2026-06-01',
+      fin: '2026-06-30',
+      frecuencia: 'quincenal',
+    })
+    expect(estadoPagoEsperado([parte('2026-06-01')], d(2026, 6, 25), [], c).estado).toBe(
+      'atrasado',
+    )
+  })
+  it('tras el cambio, el atraso se mide con el régimen nuevo', () => {
+    const r = derivarCiclos([parte('2026-06-01')], d(2026, 7, 3), [], c)
+    expect(r.map((x) => [x.inicio, x.fin, x.frecuencia])).toEqual([
+      ['2026-06-01', '2026-06-30', 'quincenal'],
+      ['2026-07-01', '2026-07-03', 'mensual'],
+    ])
+    expect(cicloActual([parte('2026-06-01')], d(2026, 7, 3), [], c).fin).toBe('2026-07-31')
+  })
+})
+
+describe('Ciclo.frecuencia sin historial', () => {
+  it('cada ciclo trae la frecuencia del régimen', () => {
+    expect(cicloActual([], d(2026, 6, 10)).frecuencia).toBe('quincenal')
+    expect(cicloActual([], d(2026, 6, 10), [], cfg(['ciclo', 'libre'])).frecuencia).toBe('libre')
+    expect(derivarCiclos([parte('2026-06-01')], d(2026, 6, 10), [], cfg(['ciclo', 'semanal']))[0].frecuencia).toBe('semanal')
   })
 })

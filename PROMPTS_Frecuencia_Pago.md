@@ -144,3 +144,72 @@ Context: the engine now treats several main-pay incomes close in time as one pay
 
 Acceptance: `npm run build` and `npm run test` pass; walk through these scenarios by reading code paths and report each result: (A) monthly salary 100% to Bancolombia, one income; (B) salary split Bancolombia + Bono (Bono routed to Mercado) on the same day; (C) bono part registered 3 days later as "Complemento"; (D) both parts marked "Pago principal" 3 days apart (must stay ONE cycle); (E) pay late by 4 days: card shows the message and the cycle stays open; (F) existing sheet without `bolsillo_fijo_id` column.
 ```
+
+---
+
+# PHASE C — Changes of work situation (new job, no fixed income, freelance)
+
+Run on a new branch from the current one: `git switch -c feature/cambio-situacion`.
+
+## PROMPT 6 — Engine: effective-dated pay-frequency history
+
+```
+Context: read src/lib/ciclo.ts, src/lib/ciclo.test.ts, src/lib/sheets.ts (upsertConfig), src/lib/FinanzasContext.tsx and src/components/FrecuenciaPagoConfig.tsx.
+
+PROBLEM: the pay frequency is a single global value (Config key `ciclo`, plus `dia_pago`, `ventana_pago_dias`, `dias_ciclo`). When the user changes job (monthly -> biweekly), loses the fixed income, or becomes self-employed, the new value is applied retroactively to history: past cycles get the wrong labels, tolerance window and default length. We need an effective-dated history of "pay regimes".
+
+1. Data model (NO new sheet, NO schema change): store the history in Config under key `historial_ciclo` as a JSON string array, sorted by `desde`:
+   [{ "desde": "yyyy-mm-dd", "ciclo": "quincenal|mensual|semanal|libre", "dia_pago": number|null, "ventana_pago_dias": number|null, "nota": string }]
+   - Missing/invalid JSON or empty array => behave exactly as today using the legacy keys (`ciclo`, `dia_pago`, ...). Never throw on malformed JSON; ignore invalid entries.
+   - Keep the legacy keys as a MIRROR of the regime effective today, so old code paths and old spreadsheets keep working: whenever history is saved, also upsert `ciclo`, `dia_pago`, `ventana_pago_dias` for the regime in force today.
+   - Entries may be dated in the future (new job starts next month): they take effect when their date arrives.
+
+2. Engine (src/lib/ciclo.ts):
+   - `regimenEn(config, fecha: string): { frecuencia; diaPago; ventana; diasCicloOverride }` returns the regime in force on a date (the latest entry with desde <= fecha; before the first entry use the first entry's values; with no history use the legacy keys).
+   - `leerConfigPeriodo(config)` keeps working and means "regime today".
+   - Every cycle returned by cicloActual / derivarCiclos gets a `frecuencia` field (the regime at the cycle's start date) so the UI can label each past cycle correctly ("quincena" vs "mes").
+   - Anchor grouping (pay events) uses the tolerance window of the regime in force at the FIRST anchor of the event.
+   - Default end of a cycle uses the regime at its start, but a cycle never extends past the day before the next regime change; the first cycle of a new regime starts on its `desde` date unless a real pay event of the new regime happens earlier... in that case the pay event date wins. For a new 'libre' regime, cycles are calendar months, the first one starting on `desde`.
+   - `libre` regime: anchors dated inside it are ignored (as today); anchors dated in other regimes still count.
+   - Helpers to manage the history: `leerHistorial(config)`, `agregarRegimen(historial, entrada)` (replaces an entry with the same `desde`), `quitarRegimen(historial, desde)`, `serializarHistorial(historial)`. The first time an entry is added to a spreadsheet with no history, automatically seed a first entry `desde: '1900-01-01'` from the current legacy keys, so the past keeps the regime it had.
+   - Tests: no history = legacy behavior unchanged; monthly -> quincenal switch keeps old monthly cycles labeled monthly and new ones quincenal; switch to libre mid-cycle closes the previous cycle the day before; future-dated regime; malformed JSON; two-part pay events in each regime; late pay across a regime change.
+
+3. sheets.ts: add `guardarHistorialCiclo(historial)` that writes `historial_ciclo` and the legacy mirror keys through upsertConfig (including clearing `dias_ciclo` when the regime changes, as FrecuenciaPagoConfig already does today).
+
+4. FinanzasContext: expose `historialCiclo`, and keep exposing `frecuenciaPago`/`etiquetas` for the regime in force today. Do not change any page UI in this step except what is needed to compile.
+
+Run `npm run build` and `npm run test`; report results and files changed.
+```
+
+## PROMPT 7 — UI: "Cambió mi situación" wizard, autonomy (runway) card, income by source
+
+```
+Context: the engine now has an effective-dated regime history (PROMPT 6). Build the user-facing parts. Keep the existing design system, dark-mode variants and Spanish copy.
+
+1. Wizard "Cambió mi situación laboral" (new card in Configuración, above or inside "Frecuencia de pago", component src/components/CambioSituacion.tsx). Options as cards:
+   - "Empecé en un nuevo trabajo" -> choose frequency (quincenal / mensual / semanal), día de pago when applicable, and "¿Desde qué fecha?" (default today; future dates allowed).
+   - "Ya no tengo un ingreso fijo" -> regime 'libre' from a date.
+   - "Ahora soy independiente / ingresos variables" -> regime 'libre' from a date.
+   - Optional free-text "nota" (e.g. "Empresa X").
+   Saving calls agregarRegimen + guardarHistorialCiclo, refreshes, and shows a confirmation that explains in one sentence what changes from that date and that the past is untouched.
+   Below the wizard, list the history ("Desde 01 ene 2025 · Quincenal", "Desde 15 dic 2026 · Mensual · Empresa X") with a delete button per entry (confirm first; the first/base entry can be edited but not deleted if it is the only one).
+   The existing FrecuenciaPagoConfig card must keep working: saving there changes the regime from today (it should go through the same history functions so nothing is lost), and its text should point to the wizard for dated changes.
+
+2. Autonomy ("¿Cuánto me alcanza?") card on Inicio (src/components/AutonomiaCard.tsx). Show it when the regime today is 'libre', OR the expected pay is overdue by more than 2x the tolerance window (estadoPagoEsperado), OR Config key `mostrar_autonomia` = 'true' (add a checkbox for it under "Opciones avanzadas" in the frequency card).
+   Content:
+   - Available money = liquid total of ACTIVE accounts (cuentas) minus the balances of pockets of type 'meta' and minus current reservations for fixed expenses (reservasPorBolsillo); let a small toggle include/exclude the goal pockets.
+   - Average monthly spend = total 'egreso' movements (transfers/adjustments/loans/investments excluded) of the last 90 days, scaled to 30 days; if there are fewer than 90 days of data, scale what exists and say "estimado con pocos datos".
+   - Committed monthly spend = sum of active fixed expenses normalized to a month (mensual x1, quincenal x2, semanal x52/12, anual /12).
+   - Show "Te alcanza para X meses al ritmo actual" (available / average) and "X meses solo cubriendo gastos fijos" (available / committed), with a progress-style bar and a short neutral tone (no alarmism; amber below 3 months, red below 1).
+   - Put the computing logic in a pure, tested function in src/lib/calculos.ts (or a new src/lib/autonomia.ts) with unit tests: no spend data, few days of data, goal pockets excluded, annual/weekly fixed expense normalization, zero spend (infinite -> show "sin gastos registrados").
+
+3. Bolsillos velocímetro in 'libre' regime (and whenever the cycle has no income): instead of "sin presupuesto", compare the month's spend of the 'gasto' pocket with the average of the previous 3 months and say so in plain words ("Llevas $X este mes; tu promedio de los últimos 3 meses es $Y").
+
+4. Estadísticas: add "Ingresos por categoría" (same style as the existing expenses-by-category chart) for the selected period, so a user can compare income from different sources/employers when they use one income category per source (e.g. "Salario Empresa A", "Freelance"). Do NOT add a new column to Movimientos for this.
+
+5. Labels per cycle: wherever a past cycle label is shown (Estadísticas period lists, Bolsillos, Metas), use the cycle's own `frecuencia` for wording instead of today's regime.
+
+6. README: short section "Cambios de trabajo o de ingreso".
+
+Acceptance: build + tests pass. Walk through and report: (a) monthly user switches to quincenal on a future date; (b) user loses fixed income and switches to libre: autonomy card appears with sensible numbers; (c) user returns to a monthly job 4 months later; (d) old spreadsheet with no `historial_ciclo` key; (e) malformed `historial_ciclo` value.
+```

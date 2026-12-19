@@ -44,13 +44,17 @@ export {
   etiquetasPeriodo,
   finEstimadoCiclo,
   leerConfigPeriodo,
+  leerHistorial,
   proximoPagoEstimado,
+  regimenEn,
 } from './ciclo'
 export type {
   Ciclo,
   ConfigPeriodo,
   EtiquetasPeriodo,
   FrecuenciaPago,
+  Regimen,
+  RegimenVigente,
 } from './ciclo'
 
 /** Mapa id → saldo. */
