@@ -332,7 +332,9 @@ function categoriasIniciales(): CategoriaRow[] {
     'Entretenimiento',
     'Educación',
   ]
-  const ingresos = ['Quincena', 'Ingreso extra']
+  // Nota: hojas antiguas pueden tener una categoría "Quincena"; el motor de
+  // ciclos (ciclo.ts) sigue reconociéndola por compatibilidad.
+  const ingresos = ['Salario', 'Ingreso extra']
   return [
     ...egresos.map(
       (nombre): CategoriaRow => ({

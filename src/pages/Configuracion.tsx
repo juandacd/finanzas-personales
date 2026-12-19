@@ -1,4 +1,5 @@
 import { Link } from 'react-router-dom'
+import FrecuenciaPagoConfig from '@/components/FrecuenciaPagoConfig'
 import SaldosIniciales from '@/components/SaldosIniciales'
 import BolsillosConfig from '@/components/BolsillosConfig'
 import CuentasConfig from '@/components/CuentasConfig'
@@ -14,6 +15,18 @@ export default function Configuracion() {
         <p className="mt-2 text-slate-500 dark:text-slate-400">
           Ajustes de la aplicación y conexión con tu cuenta de Google.
         </p>
+      </div>
+
+      {/* Frecuencia de pago */}
+      <div className="rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 p-5 shadow-sm">
+        <h2 className="text-lg font-semibold text-slate-900 dark:text-slate-100">
+          Frecuencia de pago
+        </h2>
+        <p className="mb-4 mt-1 text-sm text-slate-500 dark:text-slate-400">
+          Define cada cuánto recibes tu dinero. De esto depende el ciclo con el que
+          se calculan presupuestos, ritmo de gasto y estadísticas.
+        </p>
+        <FrecuenciaPagoConfig />
       </div>
 
       {/* Saldos iniciales */}

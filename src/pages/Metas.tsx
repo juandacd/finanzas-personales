@@ -153,6 +153,7 @@ function MetaCard({
   onEliminar: () => void
 }) {
   const { meta, progreso, aporte } = mc
+  const { etiquetas } = useFinanzas()
   const color = mc.bolsillo?.color ?? '#6366f1'
   const badge = badgeMeta(mc)
 
@@ -201,13 +202,13 @@ function MetaCard({
           Te falta <strong>{formatCOP(progreso.faltante)}</strong>.
           {aporte.periodosRestantes !== null ? (
             <>
-              {' '}Aporta <strong>{formatCOP(aporte.aporte)}</strong> por quincena
+              {' '}Aporta <strong>{formatCOP(aporte.aporte)}</strong> por {etiquetas.singular}
               para llegar a tiempo ({aporte.periodosRestantes}{' '}
-              {aporte.periodosRestantes === 1 ? 'quincena' : 'quincenas'} ·{' '}
+              {aporte.periodosRestantes === 1 ? etiquetas.singular : etiquetas.plural} ·{' '}
               {aporte.diasRestantes} días).
             </>
           ) : (
-            <> Define una fecha objetivo para calcular el aporte por quincena.</>
+            <> Define una fecha objetivo para calcular el aporte por {etiquetas.singular}.</>
           )}
         </p>
       )}

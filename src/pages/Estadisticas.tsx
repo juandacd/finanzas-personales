@@ -27,30 +27,37 @@ import {
   seriedPatrimonio,
   totalesPeriodo,
 } from '@/lib/calculos'
+import {
+  cicloCalendario,
+  desdeISO,
+  leerConfigPeriodo,
+  sumarDias,
+} from '@/lib/ciclo'
 import { formatCOP } from '@/lib/format'
 import { useChartTheme } from '@/lib/useChartTheme'
 
 type PeriodoTipo =
-  | 'quincenaActual'
-  | 'quincenaAnterior'
+  | 'cicloActual'
+  | 'cicloAnterior'
   | 'mes'
   | 'mesPasado'
   | 'tres'
   | 'anio'
   | 'custom'
 
-/** Periodos anclados a mis quincenas (se resuelven con los ciclos derivados). */
-const TIPOS_QUINCENA: PeriodoTipo[] = ['quincenaActual', 'quincenaAnterior']
+/** Periodos anclados a mis ciclos de pago (se resuelven con los ciclos derivados). */
+const TIPOS_CICLO: PeriodoTipo[] = ['cicloActual', 'cicloAnterior']
 
-const OPCIONES: { value: PeriodoTipo; label: string }[] = [
-  { value: 'quincenaActual', label: 'Quincena actual' },
-  { value: 'quincenaAnterior', label: 'Quincena anterior' },
+const OPCIONES_FIJAS: { value: PeriodoTipo; label: string }[] = [
   { value: 'mes', label: 'Este mes' },
   { value: 'mesPasado', label: 'Mes pasado' },
   { value: 'tres', label: 'Últimos 3 meses' },
   { value: 'anio', label: 'Este año' },
   { value: 'custom', label: 'Personalizado' },
 ]
+
+/** Texto con la primera letra en mayúscula. */
+const capitalizar = (s: string) => s.charAt(0).toUpperCase() + s.slice(1)
 
 const PALETA = [
   '#6366f1', '#10b981', '#f59e0b', '#3b82f6', '#ef4444',
@@ -96,10 +103,19 @@ function rangoDe(
 }
 
 export default function Estadisticas() {
-  const { movimientos, categorias, bolsillos, cuentas, config, cargando } =
-    useFinanzas()
+  const {
+    movimientos,
+    categorias,
+    bolsillos,
+    cuentas,
+    config,
+    cargando,
+    etiquetas,
+    frecuenciaPago,
+    ciclo: cicloVigente,
+  } = useFinanzas()
 
-  const [tipo, setTipo] = useState<PeriodoTipo>('quincenaActual')
+  const [tipo, setTipo] = useState<PeriodoTipo>('cicloActual')
   const [patrimonioModo, setPatrimonioModo] = useState<'periodo' | 'todo'>('todo')
   const [bolsilloSerieId, setBolsilloSerieId] = useState('')
   const hoy = new Date()
@@ -109,28 +125,47 @@ export default function Estadisticas() {
   })
   const ct = useChartTheme()
 
-  // Quincenas (ciclos) derivadas de mis ingresos ancla, ordenadas por fecha.
+  // Ciclos de pago derivados de mis ingresos ancla, ordenadas por fecha.
   const ciclos = useMemo(
     () => derivarCiclos(movimientos, new Date(), categorias, config),
     [movimientos, categorias, config],
   )
   const hoyStr = ymd(hoy.getFullYear(), hoy.getMonth(), hoy.getDate())
   const ciclosHastaHoy = ciclos.filter((c) => c.inicio <= hoyStr)
-  const quincenaActual = ciclosHastaHoy[ciclosHastaHoy.length - 1] ?? null
-  const quincenaAnterior = ciclosHastaHoy[ciclosHastaHoy.length - 2] ?? null
+  // Sin ingresos ancla aún: el ciclo actual es el de calendario y el anterior
+  // es el ciclo de calendario que termina justo antes.
+  const cicloEnCurso = ciclosHastaHoy[ciclosHastaHoy.length - 1] ?? cicloVigente
+  const cicloPrevio =
+    ciclosHastaHoy[ciclosHastaHoy.length - 2] ??
+    (ciclosHastaHoy.length === 0
+      ? cicloCalendario(
+          sumarDias(desdeISO(cicloVigente.inicio), -1),
+          frecuenciaPago,
+          leerConfigPeriodo(config).diaPago,
+        )
+      : null)
 
-  const esQuincena = TIPOS_QUINCENA.includes(tipo)
+  const opciones = useMemo(
+    () => [
+      { value: 'cicloActual' as PeriodoTipo, label: `${capitalizar(etiquetas.singular)} actual` },
+      { value: 'cicloAnterior' as PeriodoTipo, label: `${capitalizar(etiquetas.singular)} anterior` },
+      ...OPCIONES_FIJAS,
+    ],
+    [etiquetas.singular],
+  )
+
+  const esCiclo = TIPOS_CICLO.includes(tipo)
 
   const { desde, hasta } = useMemo(() => {
-    if (tipo === 'quincenaActual' && quincenaActual) {
-      return { desde: quincenaActual.inicio, hasta: quincenaActual.fin }
+    if (tipo === 'cicloActual') {
+      return { desde: cicloEnCurso.inicio, hasta: cicloEnCurso.fin }
     }
-    if (tipo === 'quincenaAnterior' && quincenaAnterior) {
-      return { desde: quincenaAnterior.inicio, hasta: quincenaAnterior.fin }
+    if (tipo === 'cicloAnterior' && cicloPrevio) {
+      return { desde: cicloPrevio.inicio, hasta: cicloPrevio.fin }
     }
-    // Respaldo (periodos por mes, o aún sin quincenas ancla): rango calendario.
+    // Respaldo (periodos por mes, o sin ciclo anterior): rango calendario.
     return rangoDe(tipo, custom)
-  }, [tipo, custom, quincenaActual, quincenaAnterior])
+  }, [tipo, custom, cicloEnCurso, cicloPrevio])
 
   const delPeriodo = useMemo(
     () => filtrarPorPeriodo(movimientos, desde, hasta),
@@ -140,9 +175,9 @@ export default function Estadisticas() {
   const tasaAhorro =
     totales.ingresos > 0 ? (totales.neto / totales.ingresos) * 100 : null
 
-  // Granularidad según el periodo: por día para las quincenas (aunque crucen de
+  // Granularidad según el periodo: por día para los ciclos (aunque crucen de
   // un mes a otro) o si el rango cae en un solo mes; por mes si abarca varios.
-  const porDia = esQuincena || desde.slice(0, 7) === hasta.slice(0, 7)
+  const porDia = esCiclo || desde.slice(0, 7) === hasta.slice(0, 7)
   const serieIngEg = useMemo(
     () =>
       porDia
@@ -231,7 +266,7 @@ export default function Estadisticas() {
       {/* Selector de periodo */}
       <div className="space-y-3">
         <div className="flex flex-wrap gap-2">
-          {OPCIONES.map((o) => (
+          {opciones.map((o) => (
             <button
               key={o.value}
               type="button"
@@ -579,7 +614,7 @@ export default function Estadisticas() {
           >
             <div className="flex items-center justify-between">
               <h2 className="text-sm font-semibold text-slate-700 dark:text-slate-300">
-                Ritmo de gasto (quincena actual)
+                Ritmo de gasto ({etiquetas.singular} actual)
               </h2>
               <span
                 className={[

@@ -353,12 +353,12 @@ export function estadoGastoFijo(
 /**
  * Calcula el monto reservado por bolsillo para cubrir gastos fijos.
  *
- * REGLA DE RESERVA (anclada al ciclo de quincena actual):
+ * REGLA DE RESERVA (anclada al ciclo de pago actual):
  * Solo se reserva un gasto fijo ACTIVO si su `proximo_pago` cae en o antes del
  * FIN del ciclo actual (`cicloActual`). Es decir:
  * - Vencido o dentro del ciclo y aún no pagado (`proximo_pago` <= fin): se reserva.
  * - Pago cuyo `proximo_pago` es posterior al fin del ciclo: NO se reserva todavía;
- *   se cubrirá con el ingreso de la próxima quincena.
+ *   se cubrirá con el ingreso del próximo pago.
  *
  * Como `proximo_pago` ya apunta al siguiente pago pendiente (se avanza al
  * registrar cada pago), un gasto ya pagado de este ciclo apunta al mes siguiente
@@ -716,9 +716,9 @@ export interface RitmoGasto {
 }
 
 /**
- * Ritmo de gasto del bolsillo de tipo "gasto" en el ciclo de quincena actual.
- * El ciclo se ancla al ingreso marcado como quincena (`cicloActual`), por lo que
- * el pago de quincena registrado hoy cuenta dentro de este ciclo. Suma ingresos
+ * Ritmo de gasto del bolsillo de tipo "gasto" en el ciclo de pago actual.
+ * El ciclo se ancla al ingreso marcado como pago principal (`cicloActual`), por lo que
+ * el pago registrado hoy cuenta dentro de este ciclo. Suma ingresos
  * y gastos desde el inicio del ciclo hasta hoy (sin pasar del fin del ciclo).
  */
 export function ritmoGastoCiclo(

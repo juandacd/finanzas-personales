@@ -14,12 +14,13 @@ export default function Bolsillos() {
     reservas,
     disponibleReal,
     config,
+    etiquetas,
     cargando,
     error,
   } = useFinanzas()
   // Los bolsillos tipo "meta" se gestionan en la página Metas, no aquí.
   const activos = bolsillos.filter((b) => b.activo && b.tipo !== 'meta')
-  // Ciclo anclado al ingreso de quincena (por categoría "Quincena"), no al calendario.
+  // Ciclo anclado al ingreso de pago principal (ver `cicloActual`), no al calendario.
   const ciclo = cicloActual(movimientos, new Date(), categorias, config)
 
   return (
@@ -103,6 +104,7 @@ export default function Bolsillos() {
                   bolsillo={b}
                   movimientos={movimientos}
                   ciclo={ciclo}
+                  etiquetas={etiquetas}
                 />
               )}
             </li>
@@ -117,10 +119,12 @@ function Velocimetro({
   bolsillo,
   movimientos,
   ciclo,
+  etiquetas,
 }: {
   bolsillo: BolsilloRow
   movimientos: ReturnType<typeof useFinanzas>['movimientos']
   ciclo: ReturnType<typeof cicloActual>
+  etiquetas: ReturnType<typeof useFinanzas>['etiquetas']
 }) {
   const { ingresado, gastado } = resumenCicloBolsillo(
     movimientos,
@@ -128,7 +132,7 @@ function Velocimetro({
     ciclo.inicio,
     ciclo.fin,
   )
-  // Presupuesto de la quincena = lo que entró al bolsillo en el ciclo.
+  // Presupuesto del ciclo = lo que entró al bolsillo en el ciclo.
   const presupuesto = ingresado
   const pct =
     presupuesto > 0 ? Math.min(100, Math.round((gastado / presupuesto) * 100)) : 0
@@ -137,7 +141,7 @@ function Velocimetro({
   return (
     <div className="mt-4 border-t border-slate-100 dark:border-slate-700/50 pt-3">
       <div className="flex items-center justify-between text-xs text-slate-500 dark:text-slate-400">
-        <span>Gasto de la quincena ({ciclo.etiqueta})</span>
+        <span>Gasto {etiquetas.articulo === 'la' ? 'de la' : 'del'} {etiquetas.singular} ({ciclo.etiqueta})</span>
         <span>
           {presupuesto > 0 ? `${pct}%` : 'sin presupuesto'}
         </span>

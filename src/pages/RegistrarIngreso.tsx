@@ -9,10 +9,15 @@ import { Campo } from '@/components/ui'
 
 type Modo = 'reparto' | 'completo'
 
+/** Categorías que, al elegirse, marcan el ingreso como pago principal (inicia ciclo). */
+const CATEGORIAS_PAGO_PRINCIPAL = ['quincena', 'salario', 'sueldo', 'pago principal']
+
 export default function RegistrarIngreso() {
   const navigate = useNavigate()
-  const { bolsillos: bolsillosAll, cuentas: cuentasAll, categorias: categoriasAll, refrescar } =
+  const { bolsillos: bolsillosAll, cuentas: cuentasAll, categorias: categoriasAll, refrescar, frecuenciaPago, etiquetas } =
     useFinanzas()
+  const esLibre = frecuenciaPago === 'libre'
+  const deElPeriodo = `${etiquetas.articulo === 'la' ? 'de la' : 'del'} ${etiquetas.singular}`
 
   const cuentas = useMemo(() => cuentasAll.filter((c) => c.activo), [cuentasAll])
   const bolsillos = useMemo(
@@ -35,7 +40,9 @@ export default function RegistrarIngreso() {
   const [categoriaId, setCategoriaId] = useState('')
   const [descripcion, setDescripcion] = useState('')
 
-  const [esQuincena, setEsQuincena] = useState(false)
+  // Pago principal (inicia un ciclo). Desmarcado = ingreso extra: se registra y
+  // reparte igual, pero NO inicia un ciclo.
+  const [esPagoPrincipal, setEsPagoPrincipal] = useState(false)
 
   const [modo, setModo] = useState<Modo>('reparto')
   const [reparto, setReparto] = useState<Record<string, string>>({})
@@ -87,6 +94,14 @@ export default function RegistrarIngreso() {
     setReparto(texto)
   }
 
+  // Al elegir una categoría de pago principal se pre-marca la casilla; el usuario
+  // puede cambiarla después.
+  function cambiarCategoria(id: string) {
+    setCategoriaId(id)
+    const nombre = categorias.find((c) => c.id === id)?.nombre.trim().toLowerCase() ?? ''
+    setEsPagoPrincipal(CATEGORIAS_PAGO_PRINCIPAL.includes(nombre))
+  }
+
   const errores: string[] = []
   if (montoNum <= 0) errores.push('Ingresa un monto mayor a 0.')
   if (!cuentaId) errores.push('Selecciona la cuenta destino.')
@@ -118,7 +133,8 @@ export default function RegistrarIngreso() {
       origen: 'manual',
       conciliado: false,
       grupo_id: grupoId,
-      es_quincena: esQuincena,
+      // En modo 'libre' los ciclos son del calendario: nunca se marca ancla.
+      es_quincena: esPagoPrincipal && !esLibre,
     }
   }
 
@@ -209,7 +225,7 @@ export default function RegistrarIngreso() {
           <Campo label="Categoría (opcional)">
             <select
               value={categoriaId}
-              onChange={(e) => setCategoriaId(e.target.value)}
+              onChange={(e) => cambiarCategoria(e.target.value)}
               className="w-full rounded-md border border-slate-300 dark:border-slate-600 px-3 py-2 focus:border-brand-500 focus:outline-none focus:ring-1 focus:ring-brand-500 dark:bg-slate-700 dark:text-slate-100"
             >
               <option value="">— Sin categoría —</option>
@@ -227,28 +243,31 @@ export default function RegistrarIngreso() {
             type="text"
             value={descripcion}
             onChange={(e) => setDescripcion(e.target.value)}
-            placeholder="Ej: Quincena junio"
+            placeholder="Ej: Pago de diciembre"
             className="w-full rounded-md border border-slate-300 dark:border-slate-600 px-3 py-2 focus:border-brand-500 focus:outline-none focus:ring-1 focus:ring-brand-500 dark:bg-slate-700 dark:text-slate-100"
           />
         </Campo>
 
+        {!esLibre && (
         <label className="flex cursor-pointer items-start gap-3 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-700/50 p-3">
           <input
             type="checkbox"
-            checked={esQuincena}
-            onChange={(e) => setEsQuincena(e.target.checked)}
+            checked={esPagoPrincipal}
+            onChange={(e) => setEsPagoPrincipal(e.target.checked)}
             className="mt-0.5 h-4 w-4 shrink-0 rounded border-slate-300 dark:border-slate-600 text-brand-600 dark:text-brand-400 focus:ring-brand-500"
           />
           <span className="min-w-0">
             <span className="block text-sm font-medium text-slate-800 dark:text-slate-200">
-              Este es mi pago de quincena (inicia un nuevo ciclo)
+              Este es mi pago {deElPeriodo} (inicia un nuevo ciclo)
             </span>
             <span className="mt-0.5 block text-xs text-slate-500 dark:text-slate-400">
-              Marca esto cuando registres tu sueldo/quincena, para que la app
-              cuente el ciclo desde hoy.
+              Márcalo cuando registres tu sueldo, para que la app cuente el ciclo
+              desde esta fecha. Si lo dejas sin marcar, es un ingreso extra: se
+              registra y se reparte igual, pero no inicia un ciclo nuevo.
             </span>
           </span>
         </label>
+        )}
       </div>
 
       <div className="rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 p-5 shadow-sm">
