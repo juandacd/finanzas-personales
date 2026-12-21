@@ -1,9 +1,14 @@
 /**
  * Autenticación con Google usando Google Identity Services (GIS), en el
  * navegador y sin backend. Se usa el "modelo de token" de OAuth: se obtiene un
- * access token que se guarda en memoria y se usa para llamar a las APIs de
- * Google (Sheets, Drive). El token expira (~1 hora) y se refresca de forma
- * silenciosa cuando es posible.
+ * access token con el que se llama a las APIs de Google (Sheets, Drive). El
+ * token vive como máximo ~1 hora y se refresca de forma silenciosa cuando es
+ * posible.
+ *
+ * Dónde se guarda: AuthContext lo persiste en localStorage (clave `mf_sesion`)
+ * para que la sesión sobreviva a recargar o cerrar el navegador. Compromiso
+ * aceptado: un XSS podría leerlo y usar `drive.file` durante ≤ 1 h; se mitiga con
+ * la CSP de vercel.json, que no permite scripts inline ni de otros orígenes.
  *
  * Restricción real (no se puede "arreglar" sin backend): en este flujo, solo de
  * navegador, NO existen refresh tokens. "Refrescar" es pedir otro access token

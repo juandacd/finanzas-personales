@@ -88,6 +88,34 @@ La página **Deudas** lleva la plata que debes (lo contrario de Préstamos).
   con el patrimonio neto (líquido + te deben − debes). Estadísticas muestra
   «Pagos a deudas» como cifra informativa.
 
+## Seguridad
+
+`vercel.json` envía cabeceras de seguridad en todas las rutas: una
+Content-Security-Policy (CSP), `X-Frame-Options: DENY`, `X-Content-Type-Options:
+nosniff`, `Referrer-Policy` y `Permissions-Policy` (cámara, micrófono, ubicación
+y pagos apagados).
+
+- **La CSP empieza en modo reporte** (`Content-Security-Policy-Report-Only`): no
+  bloquea nada, solo escribe en la consola del navegador lo que bloquearía.
+  Después de probar en un *preview* de Vercel con la consola abierta (entrar con
+  Google, abrir cada página, crear y borrar un gasto, cambiar el tema) y no ver
+  avisos de CSP, se pasa a modo que bloquea:
+
+  ```bash
+  npm run csp:bloquear   # cabecera Content-Security-Policy (bloquea)
+  npm run csp:reporte    # volver a Report-Only (deshacer)
+  node scripts/csp-modo.mjs   # ver el modo actual
+  ```
+
+  Solo cambia el nombre de la cabecera; la política es la misma.
+- **Sin scripts inline**: el tema claro/oscuro se aplica con `public/tema.js`.
+- **Orígenes externos**: solo Google (`accounts.google.com/gsi`, `sheets.googleapis.com`,
+  `www.googleapis.com`, `oauth2.googleapis.com` y fotos de perfil en
+  `*.googleusercontent.com`). `src/lib/seguridad.test.ts` falla si el código
+  empieza a usar otro origen sin agregarlo a la CSP.
+- **Token de Google**: se guarda en `localStorage` (clave `mf_sesion`) y dura
+  como máximo ~1 hora; la CSP reduce el riesgo de que un script ajeno lo lea.
+
 ## Estructura
 
 ```
