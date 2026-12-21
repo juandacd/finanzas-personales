@@ -279,3 +279,79 @@ Build the user-facing "Deudas" module. Same visual style, dark-mode variants and
 Acceptance (walk through and report each): (a) I borrow 300000 and receive it into Bancolombia / Gastos: balances go up, cuadre ✓, "Debes" shows 300000, income/expense totals unchanged; (b) abono of 100000 with 20000 interest: debt drops by 80000, balances drop by 100000, interest appears as an expense of 20000; (c) pay the rest: state 'pagada' and it moves to history; (d) initial debt created in Configuración: balances unchanged; paying it later does reduce balances; (e) delete an 'en_app' debt with "reverse movements": balances return to the starting point; (f) existing spreadsheet without a Deudas sheet works and the sheet gets created.
 Run `npm run build` and `npm run test` and report results and files changed.
 ```
+
+---
+
+# PHASE E — Full audit (read-only) — run with Opus
+
+Branch: `git switch -c feature/auditoria`. In Claude Code run `/model` and pick Opus. The only file this prompt may create is AUDITORIA.md.
+
+## PROMPT 10 — Exhaustive audit: technical, functional and UX
+
+```
+You are auditing "Mis Finanzas", a personal-finance web app (React 18 + Vite + TypeScript + Tailwind + Recharts, UI in Spanish, COP). It has NO backend: the data lives in a Google Sheets file created in each user's own Google Drive, accessed from the browser with a Google OAuth token (scope drive.file). It is deployed as a static site. The owner wants it to be easy, fast and pleasant for ANY new user, including the very first setup. Read README.md and the PROMPTS_*.md files for history and intent.
+
+RULES
+- This is a READ-ONLY audit. Do NOT modify any source file, do not commit, do not install anything. The only file you create is AUDITORIA.md in the repo root.
+- Never touch the owner's real spreadsheet. Never type credentials. If you need to see the running app, start the dev server (`npm run dev`), open it in the browser, and ask me to sign in myself with the TEST Google account; then explore only that account's fresh data. If I have not signed in, continue with the static audit and mark the live parts as "not verified live".
+- Back every finding with evidence: file path and line (e.g. src/pages/Inicio.tsx:120), or what you saw on screen. Do not report vague impressions. Separate "verified" from "suspected".
+- You may use parallel read-only sub-agents to cover areas at the same time, but you are responsible for reading the key files yourself and for the final consistency of the report.
+
+AREAS TO COVER (all of them, thoroughly)
+
+A. First-run experience (highest priority). Walk the whole path of a brand-new user: Login screen -> Google consent -> spreadsheet creation -> first screen -> what they must configure (frequency, accounts, pockets and percentages, categories, opening balances, initial loans/debts/investments) -> first income -> first expense. Judge: is it obvious what to do first? Is there a guided order or just a long Configuración page? Are defaults sensible for a non-Colombian or non-religious user (the seed has pockets named Diezmo/Ofrenda and bank "Bancolombia")? Are error states, empty states and explanations clear? Propose a concrete guided-setup design (steps, what each step asks, what can be skipped, sensible templates such as "simple", "50/30/20", "con ahorro e inversión"), and what the app should look like on day 1 with zero data.
+
+B. Daily flows. Taps/fields needed to register an expense, an income, a transfer, a fixed-expense payment, a loan/debt payment. Defaults, validation messages, keyboard behavior on mobile (inputMode, numeric formatting), speed of feedback after saving, undo options, editing/deleting mistakes.
+
+C. Technical: performance and data layer. Count the Google API calls per user action (every save triggers a full reload of ~11 sheets?). Look for N+1 patterns, sequential awaits that could be batched, missing caching, whole-sheet reads, re-renders and useMemo gaps, bundle size and code splitting (build output shows a ~458 kB main chunk), loading and skeleton states, behavior with thousands of movements. Concurrency and consistency risks: two tabs or two devices writing at once, row-number based updates (updateRow by index) that can overwrite the wrong row after a concurrent delete, multi-step writes that can leave partial state, retry/offline behavior, token expiry mid-operation.
+
+D. Technical: security and privacy. Token storage in localStorage, OAuth scope choices, what is sent where, XSS surfaces (rendering of user text), CSP/headers in vercel.json, dependency vulnerabilities (`npm audit`: classify which are actually reachable in a browser app and which are dev-only), secrets in the repo, googleConfig.ts exposure, the Google consent/test-user limitation (100 users) and the publishing/verification implications if the app is shared widely.
+
+E. Functional correctness. Re-verify the financial logic: balance engine, reconciliation (cuentas = bolsillos), cycle engine (ciclo.ts), pay events, regime history, reservations for fixed expenses, goals, loans, debts, investments, statistics aggregations, date/timezone handling (new Date vs ISO strings, UTC off-by-one), rounding, negative balances, deleting entities that are referenced by movements (accounts, pockets, categories), editing a movement that belongs to a group. Look for inconsistent rules between screens (the same number computed in two ways). Check the unit tests: what is covered, what important logic has no tests.
+
+F. UX, copy and design consistency. Navigation (how many menu items, mobile bottom bar), page titles, wording consistency and jargon ("bolsillos", "cuadre", "ciclo", "régimen"), empty states, confirmations vs undo, destructive actions, success/error feedback, loading states, dark mode contrast, touch target sizes, forms layout, charts readability, tooltips/help texts. Compare against what an average non-technical user expects from a finance app.
+
+G. Accessibility and mobile. Labels on inputs, focus order, keyboard use, aria roles for modals/tabs/toggles, color-only meaning, contrast ratios, viewport/safe-area, small-screen overflow, PWA options (manifest, installability, icons, offline shell).
+
+H. Maintainability. Duplicated components/logic (e.g. the repeated MovimientoRow construction with every field), oversized files (Inversiones.tsx 1100+ lines, etc.), type safety gaps, dead code, inconsistent naming, missing lint, documentation gaps, repo hygiene (tracked build artifacts such as tsconfig.app.tsbuildinfo, the PROMPTS files, PDFs in the root).
+
+DELIVERABLE: AUDITORIA.md in Spanish, structured as:
+1. Resumen ejecutivo (10 lines max): overall state, top 5 risks, top 5 quick wins.
+2. Findings table: ID | Area (A–H) | Severity (Crítico / Alto / Medio / Bajo) | Evidence (file:line or screenshot description) | Problem | Recommended fix | Effort (S/M/L) | Verified or suspected.
+3. "Experiencia de primera vez": the current flow described step by step with its friction points, and your proposed redesigned onboarding (screens, copy in Spanish, templates, defaults). Include a simple text wireframe of each step.
+4. "Plan de mejoras por fases": group the fixes into phases that can each be done by a developer agent in one session (max ~6 related fixes per phase), ordered by impact/effort, each with acceptance criteria and the files involved. Phase 1 must be the quick wins that need no schema or data change.
+5. "Riesgos para los datos existentes": anything in your proposals that could affect a user's existing spreadsheet, and how to avoid it.
+6. "Lo que está bien": things worth keeping.
+
+Be critical and concrete. Prefer fewer, well-evidenced findings over a long list of generic advice. When done, print a short summary in chat (not the whole report) and run `npm run build` and `npm run test` once to confirm the baseline state, reporting the results.
+```
+
+---
+
+# PHASE F — Improvements from AUDITORIA.md
+
+One branch per phase: `git switch -c feature/mejoras-faseN`. Findings are referenced by the IDs used in AUDITORIA.md (read it first).
+
+## PROMPT 11 — Phase 1: quick wins (no schema or data changes) — Sonnet is fine
+
+```
+Read AUDITORIA.md (sections 2 and 4) and implement ONLY "Fase 1" of the plan: findings A-03 + E-08, B-01, E-01 + E-02, F-02, G-05, B-04, B-05. Do not touch anything else, do not refactor unrelated code, and do not change any sheet schema or existing data.
+
+1. A-03 + E-08 — default pocket for a new expense (src/pages/RegistrarEgreso.tsx): when a category is selected and it has `bolsillo_default_id` pointing to an ACTIVE pocket, preselect that pocket (the user can still change it). With no category default, preselect the active pocket with tipo === 'gasto'; only then fall back to the first pocket. Never override a pocket the user already chose manually in this form.
+
+2. B-01 — editing a fixed expense (src/pages/Fijos.tsx): only recompute `proximo_pago` when the frequency or the day changed. Renaming it or changing amount/pocket/category/active must keep `proximo_pago` and `ultimo_pago` untouched (an overdue bill must stay overdue).
+
+3. E-01 + E-02 — linked movements (src/pages/Movimientos.tsx, src/pages/EditarMovimiento.tsx): create a small pure helper `movimientoEnlazado(m)` (new file src/lib/enlaces.ts) returning `{ enlazado: boolean, destino?: '/deudas' | '/prestamos' | '/inversiones' | '/fijos' | '/metas', motivo?: string }`. A movement is linked when its tipo starts with 'deuda_', 'prestamo_' or 'inversion_', or it has a `gasto_fijo_id`, or its `origen` starts with 'abono_deuda:'. Look at how Metas contributions and any other module write movements (grep origen:) and include them if they update another record. For linked movements: hide/disable "Borrar" and "Editar" in Movimientos and show a short explanation with a link to the owning page; also guard the /movimientos/:id edit route so typing the URL cannot bypass it. Exception to decide by reading Fijos.tsx and reporting what you did: if the Fijos page has no way to undo a payment, DO NOT leave the user stuck: allow deleting a fixed-expense payment movement ONLY together with restoring that fixed expense's `ultimo_pago` and `proximo_pago` coherently (ultimo_pago = date of the previous payment movement of that fixed expense or empty; proximo_pago = the due date that payment had covered). If you cannot do this safely, keep it blocked and say so in your report. For grouped incomes (same grupo_id) keep Edit allowed but show a notice that only this portion changes. Add unit tests for movimientoEnlazado.
+
+4. F-02 — modals (src/components/ui.tsx and the other inline modal copies listed in G-01): they must render above the bottom navigation on mobile (z-50 or higher than the bar, ideally via a portal to document.body). Do not rewrite the modal for accessibility yet (that is Phase 6); only fix stacking, and make `Modal` in ui.tsx close on Escape as a cheap bonus.
+
+5. G-05 — index.html viewport meta: add `viewport-fit=cover`.
+
+6. B-04 — success feedback: show the success message after a transfer (Cuentas page must read `okMsg` from router state like Movimientos does and clear it from history state so it does not reappear), and after paying a fixed expense show a visible confirmation. After paying a fixed expense opened from Inicio ("Registrar pago"), return the user to where they came from if that is straightforward; otherwise leave navigation as is and tell me.
+
+7. B-05 — Enter submits: wrap the fields of RegistrarEgreso, RegistrarIngreso, TransferirCuenta and the Fijos create/edit/pay modals in a real <form onSubmit> with the primary button type="submit" (secondary buttons stay type="button"). Make sure double submit is impossible (button disabled while saving) and validation still blocks invalid saves.
+
+Run `npm run build` and `npm run test`; restore tsconfig.app.tsbuildinfo with git checkout if the build modifies it. Report: results, files changed, how each acceptance point below was verified, and anything you decided differently.
+
+Acceptance: a new expense uses the category's pocket or the 'gasto' pocket; renaming an overdue fixed expense keeps it overdue; in Movimientos, debt/loan/investment/fixed-payment movements cannot be deleted or edited directly and point to their page; modal is above the bottom bar at 375x667; Enter saves in the registration forms; transfer and fixed-payment show a confirmation; build and tests green.
+```
