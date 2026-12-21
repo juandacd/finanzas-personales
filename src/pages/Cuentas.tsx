@@ -1,9 +1,11 @@
 import { Link } from 'react-router-dom'
 import { useFinanzas } from '@/lib/FinanzasContext'
 import { formatCOP } from '@/lib/format'
+import { useOkMsg } from '@/lib/useOkMsg'
 
 export default function Cuentas() {
   const { cuentas, saldos, cargando, error } = useFinanzas()
+  const [okMsg] = useOkMsg()
   const activas = cuentas.filter((c) => c.activo)
 
   return (
@@ -17,6 +19,12 @@ export default function Cuentas() {
           Transferir / Retiro
         </Link>
       </div>
+
+      {okMsg && (
+        <p className="mt-4 rounded-lg bg-green-50 dark:bg-green-900/30 px-3 py-2 text-sm font-medium text-green-700 dark:text-green-400" role="status">
+          ✓ {okMsg}
+        </p>
+      )}
 
       {error && (
         <p className="mt-4 rounded-lg bg-red-50 dark:bg-red-900/30 px-3 py-2 text-sm text-red-700 dark:text-red-400" role="alert">

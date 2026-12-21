@@ -3,6 +3,7 @@ import { Link, useNavigate, useParams } from 'react-router-dom'
 import { updateRowById } from '@/lib/sheets'
 import { useFinanzas } from '@/lib/FinanzasContext'
 import { formatCOP, parseMontoInput } from '@/lib/format'
+import { movimientoEnlazado, nombreDestino } from '@/lib/enlaces'
 import type { MovimientoRow } from '@/types/sheets'
 import { Campo } from '@/components/ui'
 
@@ -60,24 +61,36 @@ export default function EditarMovimiento() {
 
   const tipo = original.tipo
 
-  // Los movimientos de deuda están enlazados a una fila de Deudas (monto pagado,
-  // estado): editarlos aquí rompería ese vínculo. Solo lectura.
-  if (tipo === 'deuda_recibida' || tipo === 'deuda_pagada') {
+  // Los movimientos enlazados (deuda, préstamo, inversión, pago de gasto fijo)
+  // alimentan otra ficha (monto pagado, estado, último/próximo pago): editarlos
+  // aquí la desincronizaría. Solo lectura; se corrigen en su página. Esto también
+  // cubre quien llegue escribiendo la URL a mano.
+  const enlace = movimientoEnlazado(original)
+  if (enlace.enlazado && enlace.destino) {
     return (
       <section className="space-y-4">
         <Link to="/movimientos" className="text-sm text-brand-600 dark:text-brand-400 hover:underline">
           ← Movimientos
         </Link>
         <h1 className="text-2xl font-semibold text-slate-900 dark:text-slate-100">
-          Movimiento de deuda
+          Este movimiento no se edita aquí
         </h1>
         <p className="rounded-lg bg-slate-50 px-3 py-2 text-sm text-slate-600 dark:bg-slate-700/50 dark:text-slate-300">
-          Este movimiento está enlazado a una deuda y no se puede editar aquí. Para
-          corregirlo, ve a la página <strong>Deudas</strong>.
+          {enlace.motivo}
         </p>
+        <Link
+          to={enlace.destino}
+          className="inline-block rounded-lg bg-brand-500 px-4 py-2 text-sm font-medium text-white hover:bg-brand-600"
+        >
+          Ir a {nombreDestino(enlace.destino)}
+        </Link>
       </section>
     )
   }
+  // Ingreso repartido: editar una porción cambia solo esa fila.
+  const hermanos = original.grupo_id
+    ? movimientos.filter((m) => m.grupo_id === original.grupo_id).length
+    : 1
   const montoNum = parseMontoInput(monto)
   const bolsillosActivos = bolsillos.filter((b) => b.activo)
   const cuentasActivas = cuentas.filter((c) => c.activo)
@@ -144,6 +157,13 @@ export default function EditarMovimiento() {
         </h1>
         <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">Tipo: {tipo}</p>
       </div>
+
+      {hermanos > 1 && (
+        <p className="rounded-lg bg-amber-50 px-3 py-2 text-sm text-amber-800 dark:bg-amber-900/30 dark:text-amber-300" role="note">
+          Este movimiento es una porción de un ingreso repartido en {hermanos}{' '}
+          partes. Solo cambiará esta porción; las demás no se modifican.
+        </p>
+      )}
 
       <div className="space-y-4 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 p-5 shadow-sm">
         <Campo label="Monto (COP)">

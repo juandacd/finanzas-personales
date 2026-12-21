@@ -2,17 +2,37 @@
  * Componentes y constantes de UI compartidos entre páginas.
  */
 
+import { useEffect, useRef } from 'react'
+import { createPortal } from 'react-dom'
+
 export const inputCls =
   'w-full rounded-md border border-slate-300 bg-white px-3 py-2 text-slate-900 focus:border-brand-500 focus:outline-none focus:ring-1 focus:ring-brand-500 dark:border-slate-600 dark:bg-slate-700 dark:text-slate-100'
 
 export function Modal({ titulo, children }: { titulo: string; children: React.ReactNode }) {
-  return (
-    <div className="fixed inset-0 z-20 flex items-center justify-center bg-black/40 p-4" role="dialog" aria-modal="true">
-      <div className="max-h-[90vh] w-full max-w-md overflow-y-auto rounded-xl bg-white p-6 shadow-lg dark:bg-slate-800">
+  const ref = useRef<HTMLDivElement>(null)
+
+  // Escape = pulsar el botón "Cancelar" del propio modal (el de <Acciones>). Si
+  // está deshabilitado (guardando) o el modal no lo tiene (p. ej. el de primer
+  // uso), no hace nada.
+  useEffect(() => {
+    function alTeclear(e: KeyboardEvent) {
+      if (e.key !== 'Escape') return
+      ref.current?.querySelector<HTMLButtonElement>('button[data-cancelar]')?.click()
+    }
+    document.addEventListener('keydown', alTeclear)
+    return () => document.removeEventListener('keydown', alTeclear)
+  }, [])
+
+  // Portal a <body>: así queda por encima de la barra de navegación inferior y del
+  // encabezado móvil (z-20) sin depender del contexto de apilado de <main>.
+  return createPortal(
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4" role="dialog" aria-modal="true">
+      <div ref={ref} className="max-h-[90vh] w-full max-w-md overflow-y-auto rounded-xl bg-white p-6 shadow-lg dark:bg-slate-800">
         <h2 className="mb-4 text-lg font-semibold text-slate-900 dark:text-slate-100">{titulo}</h2>
         {children}
       </div>
-    </div>
+    </div>,
+    document.body,
   )
 }
 
@@ -38,6 +58,7 @@ export function Acciones({
   deshabilitado,
   textoConfirmar,
   peligro,
+  enviar,
 }: {
   onCancelar: () => void
   onConfirmar: () => void
@@ -45,11 +66,14 @@ export function Acciones({
   deshabilitado: boolean
   textoConfirmar: string
   peligro?: boolean
+  /** El botón principal envía el <form> que envuelve a Acciones (Enter guarda). */
+  enviar?: boolean
 }) {
   return (
     <div className="mt-6 flex justify-end gap-2">
       <button
         type="button"
+        data-cancelar
         onClick={onCancelar}
         disabled={cargando}
         className="px-4 py-2 text-sm font-medium text-slate-500 hover:text-slate-800 dark:text-slate-400 dark:hover:text-slate-200"
@@ -57,8 +81,8 @@ export function Acciones({
         Cancelar
       </button>
       <button
-        type="button"
-        onClick={onConfirmar}
+        type={enviar ? 'submit' : 'button'}
+        onClick={enviar ? undefined : onConfirmar}
         disabled={deshabilitado}
         className={[
           'rounded-lg px-4 py-2 text-sm font-medium text-white disabled:cursor-not-allowed disabled:opacity-50',

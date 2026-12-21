@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useState, type FormEvent } from 'react'
 import { Link, useLocation, useNavigate } from 'react-router-dom'
 import { appendRows, generarId } from '@/lib/sheets'
 import { calcularReparto } from '@/lib/calculos'
@@ -248,7 +248,8 @@ export default function RegistrarIngreso() {
     }
   }
 
-  async function confirmar() {
+  async function confirmar(e?: FormEvent) {
+    e?.preventDefault()
     if (!puedeGuardar) return
     setGuardando(true)
     setErrorGuardar(null)
@@ -288,7 +289,7 @@ export default function RegistrarIngreso() {
   }
 
   return (
-    <section className="space-y-6">
+    <form onSubmit={confirmar} className="space-y-6">
       <div>
         <Link to="/movimientos" className="text-sm text-brand-600 dark:text-brand-400 hover:underline">
           ← Movimientos
@@ -623,8 +624,7 @@ export default function RegistrarIngreso() {
 
       <div className="flex items-center gap-3">
         <button
-          type="button"
-          onClick={confirmar}
+          type="submit"
           disabled={!puedeGuardar}
           className="rounded-lg bg-brand-500 px-5 py-2.5 text-sm font-medium text-white hover:bg-brand-600 disabled:cursor-not-allowed disabled:opacity-50"
         >
@@ -640,7 +640,7 @@ export default function RegistrarIngreso() {
       {!guardando && errores.length > 0 && montoNum > 0 && (
         <p className="text-xs text-slate-400 dark:text-slate-500">{errores[0]}</p>
       )}
-    </section>
+    </form>
   )
 }
 

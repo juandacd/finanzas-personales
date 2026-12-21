@@ -1,5 +1,5 @@
-import { useEffect, useMemo, useState } from 'react'
-import { useLocation } from 'react-router-dom'
+import { useEffect, useMemo, useState, type FormEvent } from 'react'
+import { useLocation, useNavigate } from 'react-router-dom'
 import {
   appendRow,
   deleteRowById,
@@ -15,6 +15,7 @@ import { useFinanzas } from '@/lib/FinanzasContext'
 import { formatCOP, hoyLocal, parseMontoInput } from '@/lib/format'
 import type { GastoFijoRow, MovimientoRow } from '@/types/sheets'
 import { Modal, Campo, Alerta, Acciones, inputCls } from '@/components/ui'
+import { useOkMsg } from '@/lib/useOkMsg'
 
 const FRECUENCIAS = [
   { value: 'mensual', label: 'Mensual' },
@@ -82,11 +83,19 @@ export default function Fijos() {
 
   // Abre el modal de pago si llegamos desde "Próximos pagos" (Inicio).
   const location = useLocation()
-  const pagarId = (location.state as { pagarId?: string } | null)?.pagarId
+  const navigate = useNavigate()
+  const [okMsg, setOkMsg] = useOkMsg()
+  const estadoNav = location.state as { pagarId?: string; volverA?: string } | null
+  const pagarId = estadoNav?.pagarId
+  // Si el pago se abrió desde otra pantalla (Inicio), al terminar se vuelve allí.
+  const [volverA, setVolverA] = useState<string | null>(null)
   useEffect(() => {
     if (pagarId) {
       const gf = gastosFijos.find((g) => g.id === pagarId)
-      if (gf) setPago(gf)
+      if (gf) {
+        setPago(gf)
+        setVolverA(estadoNav?.volverA ?? null)
+      }
       // Limpia el state para que no reabra al navegar de vuelta.
       window.history.replaceState({}, '')
     }
@@ -142,6 +151,12 @@ export default function Fijos() {
           + Gasto fijo
         </button>
       </div>
+
+      {okMsg && (
+        <p className="mt-4 rounded-lg bg-green-50 dark:bg-green-900/30 px-3 py-2 text-sm font-medium text-green-700 dark:text-green-400" role="status">
+          ✓ {okMsg}
+        </p>
+      )}
 
       {errorAccion && (
         <p className="mt-4 rounded-lg bg-red-50 dark:bg-red-900/30 px-3 py-2 text-sm text-red-700 dark:text-red-400" role="alert">
@@ -259,7 +274,14 @@ export default function Fijos() {
           onCerrar={() => setPago(null)}
           onGuardado={async () => {
             await refrescar()
+            const msg = `Pago de ${pago.nombre} registrado.`
             setPago(null)
+            if (volverA) {
+              setVolverA(null)
+              navigate(volverA, { state: { okMsg: msg } })
+            } else {
+              setOkMsg(msg)
+            }
           }}
         />
       )}
@@ -348,7 +370,18 @@ function FormularioGastoFijo({
   const montoNum = parseMontoInput(monto)
   const esSemanal = frecuencia === 'semanal'
 
-  const proximoPreview = calcularProximoPago(frecuencia, dia, new Date())
+  // Al editar, el próximo pago solo se recalcula si cambia la frecuencia o el día;
+  // renombrar o cambiar monto/bolsillo/categoría/activo lo deja intacto (un pago
+  // vencido sigue vencido).
+  const cambiaProgramacion =
+    modo === 'nuevo' ||
+    !gasto ||
+    frecuencia !== gasto.frecuencia ||
+    dia !== (Number(gasto.dia) || 1)
+  const proximoPreview =
+    cambiaProgramacion || !gasto?.proximo_pago?.trim()
+      ? calcularProximoPago(frecuencia, dia, new Date())
+      : gasto.proximo_pago.slice(0, 10)
 
   const errores: string[] = []
   if (!nombre.trim()) errores.push('Escribe un nombre.')
@@ -356,12 +389,13 @@ function FormularioGastoFijo({
   if (!bolsilloId) errores.push('Selecciona el bolsillo de origen.')
   const puedeGuardar = errores.length === 0 && !guardando
 
-  async function guardar() {
+  async function guardar(e?: FormEvent) {
+    e?.preventDefault()
     if (!puedeGuardar) return
     setGuardando(true)
     setError(null)
     try {
-      const proximo = calcularProximoPago(frecuencia, dia, new Date())
+      const proximo = proximoPreview
       if (modo === 'nuevo') {
         const fila: GastoFijoRow = {
           id: generarId(),
@@ -386,6 +420,7 @@ function FormularioGastoFijo({
           bolsillo_id: bolsilloId,
           categoria_id: categoriaId,
           activo,
+          // proximo_pago y ultimo_pago se conservan salvo que cambie la programación.
           proximo_pago: proximo,
         }
         await updateRowById('GastosFijos', gasto.id, fila)
@@ -399,6 +434,7 @@ function FormularioGastoFijo({
 
   return (
     <Modal titulo={modo === 'nuevo' ? 'Nuevo gasto fijo' : 'Editar gasto fijo'}>
+      <form onSubmit={guardar}>
       <div className="mt-4 space-y-4">
         <Campo label="Nombre">
           <input
@@ -527,7 +563,9 @@ function FormularioGastoFijo({
         cargando={guardando}
         deshabilitado={!puedeGuardar}
         textoConfirmar="Guardar"
+        enviar
       />
+      </form>
     </Modal>
   )
 }
@@ -575,7 +613,8 @@ function RegistrarPago({
   }
   const puedeGuardar = errores.length === 0 && !guardando
 
-  async function confirmar() {
+  async function confirmar(e?: FormEvent) {
+    e?.preventDefault()
     if (!puedeGuardar) return
     setGuardando(true)
     setError(null)
@@ -627,6 +666,7 @@ function RegistrarPago({
 
   return (
     <Modal titulo="Registrar pago">
+      <form onSubmit={confirmar}>
       <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">{gasto.nombre}</p>
 
       <div className="mt-4 space-y-4">
@@ -719,7 +759,9 @@ function RegistrarPago({
         cargando={guardando}
         deshabilitado={!puedeGuardar}
         textoConfirmar="Confirmar pago"
+        enviar
       />
+      </form>
     </Modal>
   )
 }

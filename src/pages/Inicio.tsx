@@ -6,9 +6,11 @@ import { patrimonioNeto } from '@/lib/deudas'
 import AutonomiaCard from '@/components/AutonomiaCard'
 import CicloActualCard from '@/components/CicloActualCard'
 import OnboardingFrecuencia from '@/components/OnboardingFrecuencia'
+import { useOkMsg } from '@/lib/useOkMsg'
 
 /** Página de inicio / dashboard mínimo. */
 export default function Inicio() {
+  const [okMsg] = useOkMsg()
   const {
     bolsillos,
     saldos,
@@ -44,6 +46,12 @@ export default function Inicio() {
       <p className="mt-1 text-slate-600 dark:text-slate-400">Bienvenido. Este es el resumen de tu dinero.</p>
 
       <OnboardingFrecuencia />
+
+      {okMsg && (
+        <p className="mt-4 rounded-lg bg-green-50 dark:bg-green-900/30 px-3 py-2 text-sm font-medium text-green-700 dark:text-green-400" role="status">
+          ✓ {okMsg}
+        </p>
+      )}
 
       {error && (
         <p className="mt-6 rounded-lg bg-red-50 dark:bg-red-900/30 px-3 py-2 text-sm text-red-700 dark:text-red-400" role="alert">
@@ -316,7 +324,7 @@ function FilaProximoPago({ pago }: { pago: ProximoPago }) {
       </div>
       <Link
         to="/fijos"
-        state={{ pagarId: gasto.id }}
+        state={{ pagarId: gasto.id, volverA: '/' }}
         className="shrink-0 rounded-lg bg-brand-500 px-3 py-1.5 text-xs font-medium text-white hover:bg-brand-600"
       >
         Registrar pago

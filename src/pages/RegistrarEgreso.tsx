@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useState, type FormEvent } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { appendRow, generarId } from '@/lib/sheets'
 import { useFinanzas } from '@/lib/FinanzasContext'
@@ -30,6 +30,8 @@ export default function RegistrarEgreso() {
 
   const [monto, setMonto] = useState('')
   const [bolsilloId, setBolsilloId] = useState('')
+  // true cuando el usuario eligió el bolsillo a mano: ninguna sugerencia lo pisa.
+  const [bolsilloManual, setBolsilloManual] = useState(false)
   const [cuentaId, setCuentaId] = useState('')
   const [categoriaId, setCategoriaId] = useState('')
   const [fecha, setFecha] = useState(hoyLocal())
@@ -41,9 +43,21 @@ export default function RegistrarEgreso() {
 
   const montoNum = parseMontoInput(monto)
 
+  // Bolsillo sugerido: el de la categoría (si está activo); si no, el bolsillo de
+  // tipo 'gasto'; y solo al final el primero de la lista.
+  function bolsilloSugerido(catId: string): string {
+    const porCategoria = categorias.find((c) => c.id === catId)?.bolsillo_default_id
+    if (porCategoria && bolsillos.some((b) => b.id === porCategoria)) return porCategoria
+    return (bolsillos.find((b) => b.tipo === 'gasto') ?? bolsillos[0])?.id ?? ''
+  }
+
   useEffect(() => {
-    if (!bolsilloId && bolsillos[0]) setBolsilloId(bolsillos[0].id)
-  }, [bolsillos, bolsilloId])
+    if (!bolsilloId && !bolsilloManual) {
+      const sugerido = bolsilloSugerido(categoriaId)
+      if (sugerido) setBolsilloId(sugerido)
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [bolsillos, bolsilloId, bolsilloManual])
   useEffect(() => {
     if (!cuentaId && cuentas[0]) setCuentaId(cuentas[0].id)
   }, [cuentas, cuentaId])
@@ -71,7 +85,13 @@ export default function RegistrarEgreso() {
   }
   const puedeGuardar = errores.length === 0 && !guardando
 
-  async function confirmar() {
+  function elegirCategoria(id: string) {
+    setCategoriaId(id)
+    if (!bolsilloManual) setBolsilloId(bolsilloSugerido(id))
+  }
+
+  async function confirmar(e?: FormEvent) {
+    e?.preventDefault()
     if (!puedeGuardar) return
     setGuardando(true)
     setErrorGuardar(null)
@@ -105,7 +125,7 @@ export default function RegistrarEgreso() {
   }
 
   return (
-    <section className="space-y-6">
+    <form onSubmit={confirmar} className="space-y-6">
       <div>
         <Link to="/movimientos" className="text-sm text-brand-600 dark:text-brand-400 hover:underline">
           ← Movimientos
@@ -138,7 +158,10 @@ export default function RegistrarEgreso() {
         <Campo label="Bolsillo de origen">
           <select
             value={bolsilloId}
-            onChange={(e) => setBolsilloId(e.target.value)}
+            onChange={(e) => {
+              setBolsilloId(e.target.value)
+              setBolsilloManual(true)
+            }}
             className="w-full rounded-md border border-slate-300 dark:border-slate-600 px-3 py-2 focus:border-brand-500 focus:outline-none focus:ring-1 focus:ring-brand-500 dark:bg-slate-700 dark:text-slate-100"
           >
             {bolsillos.map((b) => {
@@ -183,7 +206,7 @@ export default function RegistrarEgreso() {
           <Campo label="Categoría de egreso">
             <select
               value={categoriaId}
-              onChange={(e) => setCategoriaId(e.target.value)}
+              onChange={(e) => elegirCategoria(e.target.value)}
               className="w-full rounded-md border border-slate-300 dark:border-slate-600 px-3 py-2 focus:border-brand-500 focus:outline-none focus:ring-1 focus:ring-brand-500 dark:bg-slate-700 dark:text-slate-100"
             >
               <option value="">— Selecciona —</option>
@@ -260,8 +283,7 @@ export default function RegistrarEgreso() {
 
       <div className="flex items-center gap-3">
         <button
-          type="button"
-          onClick={confirmar}
+          type="submit"
           disabled={!puedeGuardar}
           className="rounded-lg bg-brand-500 px-5 py-2.5 text-sm font-medium text-white hover:bg-brand-600 disabled:cursor-not-allowed disabled:opacity-50"
         >
@@ -277,6 +299,6 @@ export default function RegistrarEgreso() {
       {!guardando && errores.length > 0 && montoNum > 0 && (
         <p className="text-xs text-slate-400 dark:text-slate-500">{errores[0]}</p>
       )}
-    </section>
+    </form>
   )
 }

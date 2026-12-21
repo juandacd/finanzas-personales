@@ -254,7 +254,7 @@ function ModalEditar({
   const [bolsillo, setBolsillo] = useState(categoria.bolsillo_default_id)
 
   return (
-    <div className="fixed inset-0 z-20 flex items-center justify-center bg-black/40 p-4" role="dialog" aria-modal="true">
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4" role="dialog" aria-modal="true">
       <div className="w-full max-w-sm rounded-xl bg-white dark:bg-slate-800 p-6 shadow-lg">
         <h2 className="text-lg font-semibold text-slate-900 dark:text-slate-100">Editar categoría</h2>
         <div className="mt-4 space-y-3">
@@ -322,7 +322,7 @@ function ModalBorrar({
   onConfirmar: () => void
 }) {
   return (
-    <div className="fixed inset-0 z-20 flex items-center justify-center bg-black/40 p-4" role="dialog" aria-modal="true">
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4" role="dialog" aria-modal="true">
       <div className="w-full max-w-sm rounded-xl bg-white dark:bg-slate-800 p-6 shadow-lg">
         <h2 className="text-lg font-semibold text-slate-900 dark:text-slate-100">Borrar categoría</h2>
         <p className="mt-2 text-sm text-slate-600 dark:text-slate-400">{categoria.nombre}</p>

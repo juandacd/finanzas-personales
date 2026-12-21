@@ -1,8 +1,9 @@
 import { useMemo, useState } from 'react'
 import { Link, useLocation } from 'react-router-dom'
-import { deleteRowById, deleteRowsByIds } from '@/lib/sheets'
+import { deleteRowById, deleteRowsByIds, updateRowById } from '@/lib/sheets'
 import { useFinanzas } from '@/lib/FinanzasContext'
 import { formatCOP } from '@/lib/format'
+import { movimientoEnlazado, nombreDestino, planBorrarPagoFijo } from '@/lib/enlaces'
 import type { MovimientoRow, TipoMovimiento } from '@/types/sheets'
 
 interface EstiloTipo {
@@ -72,7 +73,7 @@ export default function Movimientos() {
   const stateMsg = (location.state as { okMsg?: string } | null)?.okMsg ?? null
   const [okMsg, setOkMsg] = useState<string | null>(stateMsg)
 
-  const { movimientos, bolsillos, nombreDe, refrescar, cargando, error } =
+  const { movimientos, bolsillos, gastosFijos, nombreDe, refrescar, cargando, error } =
     useFinanzas()
 
   const [filtroTipo, setFiltroTipo] = useState<'' | TipoMovimiento>('')
@@ -102,12 +103,45 @@ export default function Movimientos() {
   const grupoDe = (m: MovimientoRow): MovimientoRow[] =>
     m.grupo_id ? movimientos.filter((x) => x.grupo_id === m.grupo_id) : [m]
 
+  // Pago de un gasto fijo: se puede borrar solo si el gasto fijo se deja coherente.
+  const enlaceConfirmar = confirmar ? movimientoEnlazado(confirmar) : null
+  const planPagoFijo =
+    confirmar && enlaceConfirmar?.destino === '/fijos'
+      ? planBorrarPagoFijo(
+          gastosFijos.find((g) => g.id === confirmar.gasto_fijo_id),
+          confirmar,
+          movimientos,
+        )
+      : null
+
   async function borrar(soloEste: boolean) {
     if (!confirmar) return
     setBorrando(true)
     setErrorBorrar(null)
     try {
-      if (!soloEste && confirmar.grupo_id) {
+      if (enlaceConfirmar?.enlazado) {
+        // Defensa: los enlazados solo se borran desde su página, salvo el pago de
+        // un gasto fijo, que restaura su último/próximo pago antes de borrarse.
+        if (!planPagoFijo || planPagoFijo.accion === 'bloqueado') {
+          setErrorBorrar(
+            planPagoFijo?.accion === 'bloqueado'
+              ? planPagoFijo.motivo
+              : (enlaceConfirmar.motivo ?? 'Este movimiento no se puede borrar aquí.'),
+          )
+          return
+        }
+        if (planPagoFijo.accion === 'restaurar') {
+          const gf = gastosFijos.find((g) => g.id === confirmar.gasto_fijo_id)
+          if (gf) {
+            await updateRowById('GastosFijos', gf.id, {
+              ...gf,
+              ultimo_pago: planPagoFijo.ultimo_pago,
+              proximo_pago: planPagoFijo.proximo_pago,
+            })
+          }
+        }
+        await deleteRowById('Movimientos', confirmar.id)
+      } else if (!soloEste && confirmar.grupo_id) {
         const ids = grupoDe(confirmar).map((m) => m.id)
         await deleteRowsByIds('Movimientos', ids)
       } else {
@@ -236,26 +270,52 @@ export default function Movimientos() {
                       {prefijo}
                       {formatCOP(m.monto)}
                     </p>
-                    <div className="mt-1 flex justify-end gap-2 text-xs">
-                      <Link
-                        to={`/movimientos/${m.id}/editar`}
-                        className="text-brand-600 dark:text-brand-400 hover:underline"
-                        aria-label="Editar movimiento"
-                      >
-                        Editar
-                      </Link>
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setErrorBorrar(null)
-                          setConfirmar(m)
-                        }}
-                        className="text-red-600 dark:text-red-400 hover:underline"
-                        aria-label="Borrar movimiento"
-                      >
-                        Borrar
-                      </button>
-                    </div>
+                    {(() => {
+                      const enl = movimientoEnlazado(m)
+                      // Los enlazados no se editan aquí; solo el pago de un gasto
+                      // fijo se puede borrar (restaura el gasto fijo).
+                      const puedeBorrar = !enl.enlazado || enl.destino === '/fijos'
+                      return (
+                        <>
+                          {enl.enlazado && enl.destino && (
+                            <p className="mt-1 text-xs text-slate-400 dark:text-slate-500">
+                              Se gestiona en{' '}
+                              <Link
+                                to={enl.destino}
+                                className="font-medium text-brand-600 dark:text-brand-400 hover:underline"
+                                title={enl.motivo}
+                              >
+                                {nombreDestino(enl.destino)} →
+                              </Link>
+                            </p>
+                          )}
+                          <div className="mt-1 flex justify-end gap-2 text-xs">
+                            {!enl.enlazado && (
+                              <Link
+                                to={`/movimientos/${m.id}/editar`}
+                                className="text-brand-600 dark:text-brand-400 hover:underline"
+                                aria-label="Editar movimiento"
+                              >
+                                Editar
+                              </Link>
+                            )}
+                            {puedeBorrar && (
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  setErrorBorrar(null)
+                                  setConfirmar(m)
+                                }}
+                                className="text-red-600 dark:text-red-400 hover:underline"
+                                aria-label="Borrar movimiento"
+                              >
+                                Borrar
+                              </button>
+                            )}
+                          </div>
+                        </>
+                      )
+                    })()}
                   </div>
                 </div>
               </li>
@@ -272,7 +332,7 @@ export default function Movimientos() {
 
       {/* Modal de confirmación de borrado */}
       {confirmar && (
-        <div className="fixed inset-0 z-20 flex items-center justify-center bg-black/40 p-4" role="dialog" aria-modal="true">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4" role="dialog" aria-modal="true">
           <div className="w-full max-w-sm rounded-xl bg-white dark:bg-slate-800 p-6 shadow-lg">
             <h2 className="text-lg font-semibold text-slate-900 dark:text-slate-100">
               Borrar movimiento
@@ -322,6 +382,18 @@ export default function Movimientos() {
               </>
             ) : (
               <>
+                {planPagoFijo?.accion === 'restaurar' && (
+                  <p className="mt-4 rounded-lg bg-amber-50 dark:bg-amber-900/30 px-3 py-2 text-sm text-amber-800 dark:text-amber-300">
+                    Es el pago de un gasto fijo. Al borrarlo, el gasto fijo vuelve a
+                    quedar pendiente de pago desde el{' '}
+                    <strong>{planPagoFijo.proximo_pago}</strong>.
+                  </p>
+                )}
+                {planPagoFijo?.accion === 'bloqueado' && (
+                  <p className="mt-4 rounded-lg bg-amber-50 dark:bg-amber-900/30 px-3 py-2 text-sm text-amber-800 dark:text-amber-300">
+                    {planPagoFijo.motivo}
+                  </p>
+                )}
                 <p className="mt-4 text-sm text-slate-500 dark:text-slate-400">
                   Esta acción no se puede deshacer.
                 </p>
@@ -342,7 +414,7 @@ export default function Movimientos() {
                   <button
                     type="button"
                     onClick={() => borrar(true)}
-                    disabled={borrando}
+                    disabled={borrando || planPagoFijo?.accion === 'bloqueado'}
                     className="rounded-lg bg-red-600 px-4 py-2 text-sm font-medium text-white hover:bg-red-700 disabled:opacity-50"
                   >
                     {borrando ? 'Borrando…' : 'Borrar'}
