@@ -1,11 +1,49 @@
 import { useState } from 'react'
-import { appendRow, deleteRowById, generarId, updateRowById } from '@/lib/sheets'
+import {
+  appendRow,
+  deleteRowById,
+  generarId,
+  reinsertarSiFaltan,
+  updateRowById,
+} from '@/lib/sheets'
+import { ejecutarConCompensacion, type Paso } from '@/lib/transacciones'
 import { useFinanzas, type InversionCalculada } from '@/lib/FinanzasContext'
 import { formatCOP, hoyLocal, parseMontoInput } from '@/lib/format'
-import type { BolsilloRow, CuentaRow, EstadoInversion, TipoInversion } from '@/types/sheets'
+import type {
+  BolsilloRow,
+  CuentaRow,
+  EstadoInversion,
+  InversionRow,
+  MovimientoRow,
+  TipoInversion,
+} from '@/types/sheets'
 import { PieChart, Pie, Cell, Tooltip, ResponsiveContainer } from 'recharts'
 import { Modal, Campo, Alerta, Acciones, inputCls } from '@/components/ui'
 import { useChartTheme } from '@/lib/useChartTheme'
+
+// ---------------------------------------------------------------------------
+// Pasos con compensación (ver lib/transacciones.ts)
+// ---------------------------------------------------------------------------
+
+/** Paso: agregar un movimiento; deshacer = borrarlo por su id (pregenerado). */
+function pasoMovimiento(nombre: string, mov: MovimientoRow): Paso {
+  return {
+    nombre,
+    hacer: () => appendRow('Movimientos', mov),
+    deshacer: () => deleteRowById('Movimientos', mov.id),
+    pendiente: `Borra en Movimientos "${mov.descripcion}" de ${formatCOP(mov.monto)}; si repites la operación quedaría doble.`,
+  }
+}
+
+/** Paso: actualizar la inversión; deshacer = restaurar la copia anterior. */
+function pasoActualizarInversion(antes: InversionRow, despues: InversionRow): Paso {
+  return {
+    nombre: 'actualizar la inversión',
+    hacer: () => updateRowById('Inversiones', antes.id, despues),
+    deshacer: () => updateRowById('Inversiones', antes.id, antes),
+    pendiente: `Revisa en Inversiones los montos y el estado de "${antes.nombre}".`,
+  }
+}
 
 // ---------------------------------------------------------------------------
 // Etiquetas amigables para tipos de inversión
@@ -457,7 +495,7 @@ function FormInversion({
       if (modo === 'nuevo') {
         const movId = generarId()
         // 1) Movimiento de inversión realizada (resta bolsillo y cuenta).
-        await appendRow('Movimientos', {
+        const mov: MovimientoRow = {
           id: movId,
           fecha,
           tipo: 'inversion_realizada',
@@ -473,10 +511,11 @@ function FormInversion({
           conciliado: false,
           grupo_id: '',
           es_quincena: false,
-        })
-        // 2) Fila en Inversiones.
-        await appendRow('Inversiones', {
-          id: generarId(),
+        }
+        // 2) Fila en Inversiones (id generado antes de escribir).
+        const invId = generarId()
+        const nueva: InversionRow = {
+          id: invId,
           nombre: nombre.trim(),
           tipo,
           monto_invertido: montoNum,
@@ -488,7 +527,16 @@ function FormInversion({
           cuenta_id: cuentaId,
           movimiento_id: movId,
           notas: notas.trim(),
-        })
+        }
+        await ejecutarConCompensacion([
+          pasoMovimiento('registrar la salida del dinero', mov),
+          {
+            nombre: 'guardar la inversión',
+            hacer: () => appendRow('Inversiones', nueva),
+            deshacer: () => deleteRowById('Inversiones', invId),
+            pendiente: `Revisa en Inversiones si quedó "${nueva.nombre}" y bórrala si sobra.`,
+          },
+        ])
       } else if (inv) {
         // Editar: solo campos de la ficha (no toca movimientos/saldos).
         await updateRowById('Inversiones', inv.id, {
@@ -669,7 +717,7 @@ function AportarMas({
     setError(null)
     try {
       // 1) Movimiento de inversión realizada (resta bolsillo y cuenta).
-      await appendRow('Movimientos', {
+      const mov: MovimientoRow = {
         id: generarId(),
         fecha,
         tipo: 'inversion_realizada',
@@ -685,13 +733,13 @@ function AportarMas({
         conciliado: false,
         grupo_id: '',
         es_quincena: false,
-      })
+      }
       // 2) Actualiza monto_invertido.
       const nuevoInvertido = (Number(inversion.monto_invertido) || 0) + montoNum
-      await updateRowById('Inversiones', inversion.id, {
-        ...inversion,
-        monto_invertido: nuevoInvertido,
-      })
+      await ejecutarConCompensacion([
+        pasoMovimiento('registrar el aporte', mov),
+        pasoActualizarInversion(inversion, { ...inversion, monto_invertido: nuevoInvertido }),
+      ])
       await onGuardado()
     } catch (e) {
       setError(e instanceof Error ? e.message : 'No se pudo registrar el aporte.')
@@ -806,7 +854,7 @@ function RegistrarRetorno({
     setError(null)
     try {
       // 1) Movimiento de retorno (suma bolsillo y cuenta).
-      await appendRow('Movimientos', {
+      const mov: MovimientoRow = {
         id: generarId(),
         fecha,
         tipo: 'inversion_retorno',
@@ -822,13 +870,13 @@ function RegistrarRetorno({
         conciliado: false,
         grupo_id: '',
         es_quincena: false,
-      })
+      }
       // 2) Actualiza monto_retornado.
       const nuevoRetornado = (Number(inversion.monto_retornado) || 0) + montoNum
-      await updateRowById('Inversiones', inversion.id, {
-        ...inversion,
-        monto_retornado: nuevoRetornado,
-      })
+      await ejecutarConCompensacion([
+        pasoMovimiento('registrar el retorno', mov),
+        pasoActualizarInversion(inversion, { ...inversion, monto_retornado: nuevoRetornado }),
+      ])
       await onGuardado()
     } catch (e) {
       setError(e instanceof Error ? e.message : 'No se pudo registrar el retorno.')
@@ -945,7 +993,7 @@ function CerrarInversion({
           setGuardando(false)
           return
         }
-        await appendRow('Movimientos', {
+        const mov: MovimientoRow = {
           id: generarId(),
           fecha,
           tipo: 'inversion_retorno',
@@ -961,13 +1009,16 @@ function CerrarInversion({
           conciliado: false,
           grupo_id: '',
           es_quincena: false,
-        })
+        }
         const nuevoRetornado = (Number(inversion.monto_retornado) || 0) + montoFinalNum
-        await updateRowById('Inversiones', inversion.id, {
-          ...inversion,
-          monto_retornado: nuevoRetornado,
-          estado: 'cerrada',
-        })
+        await ejecutarConCompensacion([
+          pasoMovimiento('registrar el producto del cierre', mov),
+          pasoActualizarInversion(inversion, {
+            ...inversion,
+            monto_retornado: nuevoRetornado,
+            estado: 'cerrada',
+          }),
+        ])
       } else {
         await updateRowById('Inversiones', inversion.id, {
           ...inversion,
@@ -1066,6 +1117,7 @@ function EliminarInversion({
   onGuardado: () => void | Promise<void>
 }) {
   const { inversion } = ic
+  const { movimientos } = useFinanzas()
   const puedeRevertir =
     inversion.tipo_registro === 'en_app' && !!inversion.movimiento_id
   const [revertir, setRevertir] = useState(false)
@@ -1077,10 +1129,24 @@ function EliminarInversion({
     setError(null)
     try {
       // Opción: revertir el movimiento de inversión inicial (la plata vuelve al saldo).
+      const pasos: Paso[] = []
       if (puedeRevertir && revertir) {
-        await deleteRowById('Movimientos', inversion.movimiento_id)
+        // Copia del movimiento para poder restaurarlo si falla lo siguiente.
+        const mov = movimientos.find((m) => m.id === inversion.movimiento_id)
+        pasos.push({
+          nombre: 'revertir la salida del dinero',
+          hacer: () => deleteRowById('Movimientos', inversion.movimiento_id),
+          deshacer: mov ? () => reinsertarSiFaltan('Movimientos', [mov]) : undefined,
+          pendiente: `Se borró el movimiento de "${inversion.nombre}" pero la inversión sigue; vuelve a registrarlo o borra también la inversión.`,
+        })
       }
-      await deleteRowById('Inversiones', inversion.id)
+      pasos.push({
+        nombre: 'eliminar la inversión',
+        hacer: () => deleteRowById('Inversiones', inversion.id),
+        deshacer: () => reinsertarSiFaltan('Inversiones', [inversion]),
+        pendiente: `Revisa en Inversiones si "${inversion.nombre}" sigue o no.`,
+      })
+      await ejecutarConCompensacion(pasos)
       await onGuardado()
     } catch (e) {
       setError(e instanceof Error ? e.message : 'No se pudo eliminar la inversión.')

@@ -14,7 +14,7 @@ import {
   revocarToken,
   solicitarToken,
 } from './googleAuth'
-import { registrarRefrescador, setAccessToken } from './sheets'
+import { registrarRefrescador, resetDatos, setAccessToken } from './sheets'
 
 interface AuthContextValor {
   /** Usuario autenticado, o `null` si no hay sesión. */
@@ -126,6 +126,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     limpiarTimer()
     limpiarSesionStorage()
     setAccessToken(null)
+    // Olvida el archivo de la cuenta anterior para que otra no lo herede.
+    resetDatos()
     setToken(null)
     setUsuario(null)
     setExpiresAt(0)

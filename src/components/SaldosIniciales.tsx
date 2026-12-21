@@ -1,104 +1,85 @@
-import { useEffect, useMemo, useState } from 'react'
-import { getRows, updateRow } from '@/lib/sheets'
+import { useState } from 'react'
+import { actualizarCamposPorId, detalleError } from '@/lib/sheets'
 import { useFinanzas } from '@/lib/FinanzasContext'
 import { formatCOP, parseMontoInput } from '@/lib/format'
-import type { BolsilloRow, CuentaRow } from '@/types/sheets'
 
-/** Fila de datos junto con su número de fila en la hoja (para updateRow). */
-interface ConFila<T> {
-  row: T
-  fila: number
-}
-
+/**
+ * Edición de los saldos iniciales de cuentas y bolsillos.
+ *
+ * Lee las filas del store (no guarda números de fila) y al guardar escribe
+ * SOLO la columna `saldo_inicial` de las filas que cambiaron, ubicándolas por
+ * id en ese momento (`actualizarCamposPorId`). Así, si una cuenta o bolsillo
+ * se borró, renombró o movió entretanto (en otra pestaña o dispositivo), no se
+ * resucita ni se pisa nada: o se guardan todos los cambios o ninguno.
+ */
 export default function SaldosIniciales() {
-  const { refrescar } = useFinanzas()
-  const [cuentas, setCuentas] = useState<ConFila<CuentaRow>[]>([])
-  const [bolsillos, setBolsillos] = useState<ConFila<BolsilloRow>[]>([])
-  /** id → texto del input de saldo_inicial. */
-  const [valores, setValores] = useState<Record<string, string>>({})
+  const { cuentas, bolsillos, cargando, refrescar } = useFinanzas()
+  /** id → texto editado del input. Lo no editado se muestra desde el store. */
+  const [editados, setEditados] = useState<Record<string, string>>({})
 
-  const [cargando, setCargando] = useState(true)
   const [error, setError] = useState<string | null>(null)
   const [guardando, setGuardando] = useState(false)
   const [guardadoOk, setGuardadoOk] = useState(false)
+  /** true tras el primer clic con descuadre: pide una confirmación explícita. */
+  const [avisoDescuadre, setAvisoDescuadre] = useState(false)
 
-  function cargar() {
-    setCargando(true)
-    setError(null)
-    Promise.all([getRows('Cuentas'), getRows('Bolsillos')])
-      .then(([cs, bs]) => {
-        const cuentasConFila = cs.map((row, i) => ({ row, fila: i + 2 }))
-        const bolsillosConFila = bs.map((row, i) => ({ row, fila: i + 2 }))
-        setCuentas(cuentasConFila)
-        setBolsillos(bolsillosConFila)
-        const inicial: Record<string, string> = {}
-        for (const { row } of cuentasConFila) {
-          inicial[row.id] = String(row.saldo_inicial ?? 0)
-        }
-        for (const { row } of bolsillosConFila) {
-          inicial[row.id] = String(row.saldo_inicial ?? 0)
-        }
-        setValores(inicial)
-      })
-      .catch((e: unknown) =>
-        setError(
-          e instanceof Error ? e.message : 'No se pudieron cargar los saldos.',
-        ),
-      )
-      .finally(() => setCargando(false))
-  }
+  const texto = (id: string, saldo: number | undefined) =>
+    editados[id] ?? String(saldo ?? 0)
 
-  useEffect(cargar, [])
-
-  const totalCuentas = useMemo(
-    () => cuentas.reduce((acc, { row }) => acc + parseMontoInput(valores[row.id] ?? ''), 0),
-    [cuentas, valores],
+  const totalCuentas = cuentas.reduce(
+    (acc, c) => acc + parseMontoInput(texto(c.id, c.saldo_inicial)),
+    0,
   )
-  const totalBolsillos = useMemo(
-    () =>
-      bolsillos.reduce((acc, { row }) => acc + parseMontoInput(valores[row.id] ?? ''), 0),
-    [bolsillos, valores],
+  const totalBolsillos = bolsillos.reduce(
+    (acc, b) => acc + parseMontoInput(texto(b.id, b.saldo_inicial)),
+    0,
   )
   const diferencia = totalCuentas - totalBolsillos
   const cuadrado = diferencia === 0
 
-  function cambiarValor(id: string, texto: string) {
+  function cambiarValor(id: string, t: string) {
     setGuardadoOk(false)
-    setValores((prev) => ({ ...prev, [id]: texto }))
+    setAvisoDescuadre(false)
+    setEditados((prev) => ({ ...prev, [id]: t }))
+  }
+
+  /** Solo las filas cuyo valor editado difiere del guardado. */
+  function cambiosDe<T extends { id: string; saldo_inicial?: number }>(filas: T[]) {
+    return filas
+      .filter((f) => f.id in editados && parseMontoInput(editados[f.id]) !== (f.saldo_inicial ?? 0))
+      .map((f) => ({ id: f.id, valores: { saldo_inicial: parseMontoInput(editados[f.id]) } }))
   }
 
   async function guardar() {
+    if (!cuadrado && !avisoDescuadre) {
+      // Se permite guardar descuadrado, pero solo tras avisar.
+      setAvisoDescuadre(true)
+      return
+    }
     setGuardando(true)
     setError(null)
     setGuardadoOk(false)
     try {
-      for (const { row, fila } of cuentas) {
-        await updateRow('Cuentas', fila, {
-          ...row,
-          saldo_inicial: parseMontoInput(valores[row.id] ?? ''),
-        })
-      }
-      for (const { row, fila } of bolsillos) {
-        await updateRow('Bolsillos', fila, {
-          ...row,
-          saldo_inicial: parseMontoInput(valores[row.id] ?? ''),
-        })
-      }
+      const cambiosCuentas = cambiosDe(cuentas)
+      const cambiosBolsillos = cambiosDe(bolsillos)
+      await actualizarCamposPorId('Cuentas', cambiosCuentas)
+      await actualizarCamposPorId('Bolsillos', cambiosBolsillos)
+      setEditados({})
+      setAvisoDescuadre(false)
       setGuardadoOk(true)
-      cargar()
       // Propaga los cambios al store para que Inicio, Bolsillos, etc. se
       // actualicen de inmediato sin recargar la página.
       await refrescar()
     } catch (e) {
-      setError(
-        e instanceof Error ? e.message : 'No se pudieron guardar los saldos.',
-      )
+      setError(detalleError(e) || 'No se pudieron guardar los saldos.')
+      // Si las cuentas se guardaron y los bolsillos no, el store debe reflejarlo.
+      await refrescar().catch(() => undefined)
     } finally {
       setGuardando(false)
     }
   }
 
-  if (cargando) {
+  if (cargando && cuentas.length === 0 && bolsillos.length === 0) {
     return (
       <div className="flex items-center gap-3 text-sm text-slate-500 dark:text-slate-400">
         <span className="h-4 w-4 animate-spin rounded-full border-2 border-slate-300 dark:border-slate-600 border-t-brand-500" />
@@ -113,13 +94,13 @@ export default function SaldosIniciales() {
       <div>
         <h3 className="mb-2 text-sm font-semibold text-slate-700 dark:text-slate-300">Cuentas</h3>
         <div className="divide-y divide-slate-100 dark:divide-slate-700/50 rounded-lg border border-slate-200 dark:border-slate-700">
-          {cuentas.map(({ row }) => (
+          {cuentas.map((c) => (
             <FilaSaldo
-              key={row.id}
-              nombre={row.nombre}
-              etiqueta={row.tipo}
-              valor={valores[row.id] ?? ''}
-              onChange={(t) => cambiarValor(row.id, t)}
+              key={c.id}
+              nombre={c.nombre}
+              etiqueta={c.tipo}
+              valor={texto(c.id, c.saldo_inicial)}
+              onChange={(t) => cambiarValor(c.id, t)}
             />
           ))}
         </div>
@@ -130,13 +111,13 @@ export default function SaldosIniciales() {
       <div>
         <h3 className="mb-2 text-sm font-semibold text-slate-700 dark:text-slate-300">Bolsillos</h3>
         <div className="divide-y divide-slate-100 dark:divide-slate-700/50 rounded-lg border border-slate-200 dark:border-slate-700">
-          {bolsillos.map(({ row }) => (
+          {bolsillos.map((b) => (
             <FilaSaldo
-              key={row.id}
-              nombre={row.nombre}
-              color={row.color}
-              valor={valores[row.id] ?? ''}
-              onChange={(t) => cambiarValor(row.id, t)}
+              key={b.id}
+              nombre={b.nombre}
+              color={b.color}
+              valor={texto(b.id, b.saldo_inicial)}
+              onChange={(t) => cambiarValor(b.id, t)}
             />
           ))}
         </div>
@@ -160,10 +141,20 @@ export default function SaldosIniciales() {
         </div>
       )}
 
+      {avisoDescuadre && !cuadrado && (
+        <p
+          role="alert"
+          className="rounded-lg bg-amber-50 dark:bg-amber-900/30 px-3 py-2 text-sm text-amber-800 dark:text-amber-300"
+        >
+          Cuentas y bolsillos no cuadran por {formatCOP(Math.abs(diferencia))}. Puedes guardar
+          igual y ajustarlo después, pero tus saldos mostrarán esa diferencia.
+        </p>
+      )}
+
       {error && (
         <p
           role="alert"
-          className="rounded-lg bg-red-50 dark:bg-red-900/30 px-3 py-2 text-sm text-red-700 dark:text-red-400"
+          className="whitespace-pre-line rounded-lg bg-red-50 dark:bg-red-900/30 px-3 py-2 text-sm text-red-700 dark:text-red-400"
         >
           {error}
         </p>
@@ -176,7 +167,11 @@ export default function SaldosIniciales() {
           disabled={guardando}
           className="rounded-lg bg-brand-500 px-4 py-2 text-sm font-medium text-white hover:bg-brand-600 disabled:cursor-not-allowed disabled:opacity-60"
         >
-          {guardando ? 'Guardando…' : 'Guardar saldos iniciales'}
+          {guardando
+            ? 'Guardando…'
+            : avisoDescuadre && !cuadrado
+              ? 'Guardar de todas formas'
+              : 'Guardar saldos iniciales'}
         </button>
         {guardadoOk && !guardando && (
           <span className="text-sm font-medium text-green-700 dark:text-green-400">

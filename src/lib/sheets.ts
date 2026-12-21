@@ -257,52 +257,204 @@ function filaDesdeObjeto(def: HojaDef, obj: Record<string, unknown>): string[] {
 }
 
 // ---------------------------------------------------------------------------
-// Cliente HTTP con Bearer token y reintento ante 401
+// Errores con mensaje humano (el detalle técnico queda en `detalle` y `cause`)
 // ---------------------------------------------------------------------------
 
-/** Fetch con Bearer token y reintento ante 401, SIN lanzar en !ok. */
-async function apiFetchRaw(
-  url: string,
-  init: RequestInit = {},
-  yaReintento = false,
-): Promise<Response> {
-  if (!accessToken) {
-    throw new Error('No hay una sesión de Google activa.')
-  }
+export type CodigoErrorApi =
+  | 'sin_conexion'
+  | 'tiempo_agotado'
+  /** Escritura sin respuesta: puede que se haya guardado o no. */
+  | 'incierto'
+  | 'limite'
+  | 'permiso'
+  | 'no_existe'
+  | 'sesion'
+  | 'servidor'
+  /** La fila esperada ya no está donde estaba (otro dispositivo cambió la hoja). */
+  | 'conflicto'
+  | 'rechazado'
 
-  const res = await fetch(url, {
-    ...init,
-    headers: {
-      ...(init.headers ?? {}),
-      Authorization: `Bearer ${accessToken}`,
-    },
-  })
+/** Error de la capa de datos: `message` es para el usuario; `detalle`, técnico. */
+export class ErrorApi extends Error {
+  readonly codigo: CodigoErrorApi
+  readonly status?: number
+  readonly detalle?: string
 
-  // Token expirado/invalidado: intenta refrescar una vez y reintenta.
-  if (res.status === 401 && !yaReintento && refrescarToken) {
-    const nuevo = await refrescarToken()
-    if (nuevo) {
-      accessToken = nuevo
-      return apiFetchRaw(url, init, true)
+  constructor(
+    codigo: CodigoErrorApi,
+    mensaje: string,
+    extra: { status?: number; detalle?: string; cause?: unknown } = {},
+  ) {
+    super(mensaje)
+    this.name = 'ErrorApi'
+    this.codigo = codigo
+    this.status = extra.status
+    this.detalle = extra.detalle
+    if (extra.cause !== undefined) {
+      ;(this as { cause?: unknown }).cause = extra.cause
     }
   }
-
-  return res
 }
 
-/** Como apiFetchRaw pero lanza un Error claro si la respuesta no es ok. */
+export const MENSAJES_ERROR = {
+  sin_conexion: 'Sin conexión. Revisa tu internet e intenta de nuevo.',
+  tiempo_agotado: 'Google tardó demasiado en responder. Intenta de nuevo en un momento.',
+  incierto_tiempo:
+    'Google tardó demasiado en responder y no sabemos si el cambio se guardó. ' +
+    'Recarga la app y revisa antes de intentarlo de nuevo, para no duplicarlo.',
+  incierto_red:
+    'Se perdió la conexión con Google y no sabemos si el cambio se guardó. ' +
+    'Recarga la app y revisa antes de intentarlo de nuevo, para no duplicarlo.',
+  limite: 'Demasiadas solicitudes, intenta de nuevo en unos segundos.',
+  permiso: 'No tienes permiso para esta hoja.',
+  permiso_scope:
+    'Permisos de Google insuficientes. Cierra sesión y vuelve a entrar para conceder el acceso a Drive.',
+  no_existe: 'La hoja no existe o fue movida a la papelera.',
+  sesion: 'Tu sesión de Google expiró. Vuelve a iniciar sesión.',
+  servidor: 'Google tuvo un problema al responder. Intenta de nuevo en un momento.',
+  conflicto: 'Los datos cambiaron en otro dispositivo, recarga la app.',
+} as const
+
+/** Mensaje + detalle técnico (para la página de Diagnóstico). */
+export function detalleError(e: unknown): string {
+  if (e instanceof ErrorApi) {
+    return e.detalle ? `${e.message}\nDetalle: ${e.detalle}` : e.message
+  }
+  return e instanceof Error ? e.message : String(e)
+}
+
+function errorConflicto(detalle: string): ErrorApi {
+  return new ErrorApi('conflicto', MENSAJES_ERROR.conflicto, { detalle })
+}
+
+/** Convierte una respuesta no-ok de Google en un ErrorApi con mensaje humano. */
+async function errorDesdeRespuesta(res: Response): Promise<ErrorApi> {
+  const cuerpo = await res.text().catch(() => '')
+  const status = res.status
+  const detalle = `HTTP ${status}${cuerpo ? `: ${cuerpo.slice(0, 2000)}` : ''}`
+  const extra = { status, detalle }
+  if (status === 401) return new ErrorApi('sesion', MENSAJES_ERROR.sesion, extra)
+  if (status === 403) {
+    if (/SCOPE|insufficient/i.test(cuerpo)) {
+      return new ErrorApi('permiso', MENSAJES_ERROR.permiso_scope, extra)
+    }
+    if (/rateLimit|RATE_LIMIT|quota|RESOURCE_EXHAUSTED/i.test(cuerpo)) {
+      return new ErrorApi('limite', MENSAJES_ERROR.limite, extra)
+    }
+    return new ErrorApi('permiso', MENSAJES_ERROR.permiso, extra)
+  }
+  if (status === 404) return new ErrorApi('no_existe', MENSAJES_ERROR.no_existe, extra)
+  if (status === 429) return new ErrorApi('limite', MENSAJES_ERROR.limite, extra)
+  if (status >= 500) return new ErrorApi('servidor', MENSAJES_ERROR.servidor, extra)
+  return new ErrorApi('rechazado', `Google rechazó la solicitud (código ${status}).`, extra)
+}
+
+// ---------------------------------------------------------------------------
+// Cliente HTTP: Bearer token, timeout, reintentos y refresco ante 401
+// ---------------------------------------------------------------------------
+//
+// Política de reintentos (una escritura NUNCA se reintenta a ciegas: un
+// `append` repetido duplicaría la fila):
+// - Lecturas (GET): reintento ante error de red, timeout, 429 y 5xx.
+// - Escrituras (POST/PUT): reintento SOLO ante 429 (Google la rechazó antes de
+//   procesarla). Un timeout o error de red en una escritura NO se reintenta: se
+//   lanza un error 'incierto' que pide revisar antes de repetir.
+// - Ambas: ante 401 se refresca el token una vez y se repite.
+// Máximo 3 intentos, backoff exponencial con jitter. Timeout de 20 s por intento.
+
+const MAX_INTENTOS = 3
+const TIMEOUT_MS = 20_000
+
+const esperaReal = (ms: number) => new Promise<void>((r) => setTimeout(r, ms))
+let esperar: (ms: number) => Promise<void> = esperaReal
+let timeoutMs = TIMEOUT_MS
+
+/** Espera antes del intento n+1: 400 ms · 2^(n−1) + jitter de hasta 300 ms. */
+function backoff(intento: number): number {
+  return 400 * 2 ** (intento - 1) + Math.floor(Math.random() * 300)
+}
+
+function sinConexion(): boolean {
+  return typeof navigator !== 'undefined' && navigator.onLine === false
+}
+
+/** Fetch con Bearer token, timeout, reintentos y refresco ante 401, SIN lanzar en !ok. */
+async function apiFetchRaw(url: string, init: RequestInit = {}): Promise<Response> {
+  const metodo = (init.method ?? 'GET').toUpperCase()
+  const esLectura = metodo === 'GET'
+  let refrescado = false
+  let intento = 1
+
+  for (;;) {
+    if (sinConexion()) {
+      throw new ErrorApi('sin_conexion', MENSAJES_ERROR.sin_conexion, {
+        detalle: `${metodo} ${url}: navigator.onLine = false`,
+      })
+    }
+    if (!accessToken) {
+      throw new ErrorApi('sesion', 'No hay una sesión de Google activa.')
+    }
+
+    const control = new AbortController()
+    const timer = setTimeout(() => control.abort(), timeoutMs)
+    let res: Response
+    try {
+      res = await fetch(url, {
+        ...init,
+        signal: control.signal,
+        headers: {
+          ...(init.headers ?? {}),
+          Authorization: `Bearer ${accessToken}`,
+        },
+      })
+    } catch (e) {
+      const porTiempo = control.signal.aborted
+      const detalle = `${metodo} ${url}: ${porTiempo ? `sin respuesta en ${timeoutMs} ms` : String(e)}`
+      if (esLectura && intento < MAX_INTENTOS) {
+        await esperar(backoff(intento))
+        intento++
+        continue
+      }
+      if (!esLectura) {
+        throw new ErrorApi(
+          'incierto',
+          porTiempo ? MENSAJES_ERROR.incierto_tiempo : MENSAJES_ERROR.incierto_red,
+          { detalle, cause: e },
+        )
+      }
+      if (!porTiempo || sinConexion()) {
+        throw new ErrorApi('sin_conexion', MENSAJES_ERROR.sin_conexion, { detalle, cause: e })
+      }
+      throw new ErrorApi('tiempo_agotado', MENSAJES_ERROR.tiempo_agotado, { detalle, cause: e })
+    } finally {
+      clearTimeout(timer)
+    }
+
+    // Token expirado/invalidado: intenta refrescar una vez y repite.
+    if (res.status === 401 && !refrescado && refrescarToken) {
+      refrescado = true
+      const nuevo = await refrescarToken()
+      if (nuevo) {
+        accessToken = nuevo
+        continue
+      }
+      return res
+    }
+
+    const reintentable = res.status === 429 || (esLectura && res.status >= 500)
+    if (reintentable && intento < MAX_INTENTOS) {
+      await esperar(backoff(intento))
+      intento++
+      continue
+    }
+    return res
+  }
+}
+
+/** Como apiFetchRaw pero lanza un ErrorApi con mensaje humano si la respuesta no es ok. */
 async function apiFetch(url: string, init: RequestInit = {}): Promise<Response> {
   const res = await apiFetchRaw(url, init)
-  if (!res.ok) {
-    const detalle = await res.text().catch(() => '')
-    if (res.status === 403 && /SCOPE|insufficient/i.test(detalle)) {
-      throw new Error(
-        'Permisos de Google insuficientes (scope). Cierra sesión y vuelve a ' +
-          'entrar para conceder el acceso a Drive.',
-      )
-    }
-    throw new Error(`Google API respondió ${res.status}: ${detalle}`)
-  }
+  if (!res.ok) throw await errorDesdeRespuesta(res)
   return res
 }
 
@@ -405,23 +557,14 @@ function datosIniciales(): Partial<Record<HojaNombre, Record<string, unknown>[]>
  * archivos creados por la app). Devuelve:
  * - 'ok' si existe y no está en la papelera,
  * - 'no_existe' si es 404 o está en la papelera,
- * - lanza un Error claro ante 403 de scope u otros fallos.
+ * - lanza un ErrorApi claro ante 403 de scope u otros fallos.
  */
 async function verificarArchivo(id: string): Promise<'ok' | 'no_existe'> {
   const res = await apiFetchRaw(
     `${DRIVE_FILES}/${encodeURIComponent(id)}?fields=id,trashed`,
   )
   if (res.status === 404) return 'no_existe'
-  if (!res.ok) {
-    const detalle = await res.text().catch(() => '')
-    if (res.status === 403 && /SCOPE|insufficient/i.test(detalle)) {
-      throw new Error(
-        'Permisos de Google insuficientes (scope). Cierra sesión y vuelve a ' +
-          'entrar para conceder el acceso a Drive.',
-      )
-    }
-    throw new Error(`No se pudo verificar la hoja (${res.status}): ${detalle}`)
-  }
+  if (!res.ok) throw await errorDesdeRespuesta(res)
   const data = (await res.json()) as { trashed?: boolean }
   return data.trashed ? 'no_existe' : 'ok'
 }
@@ -442,18 +585,13 @@ function rangosEncabezadosYDatos(
   })
 }
 
-/** Escribe encabezados y datos iniciales en todas las hojas de una sola vez. */
-async function escribirDatosIniciales(id: string): Promise<void> {
-  await apiFetch(`${SHEETS_BASE}/${id}/values:batchUpdate`, {
-    method: 'POST',
-    ...jsonBody({
-      valueInputOption: 'RAW',
-      data: rangosEncabezadosYDatos(ORDEN_HOJAS),
-    }),
-  })
-}
-
-async function crearArchivo(): Promise<string> {
+/**
+ * Crea el archivo con todas sus pestañas (vacías) y guarda su id para el usuario
+ * ANTES de sembrar datos. La siembra la hace `sincronizarEncabezados`, que la
+ * completa también en el arranque siguiente si esta vez falló: así un fallo a
+ * mitad del primer uso nunca crea un segundo archivo.
+ */
+async function crearArchivo(userId: string): Promise<string> {
   const body = {
     properties: { title: NOMBRE_ARCHIVO },
     sheets: ORDEN_HOJAS.map((nombre) => ({ properties: { title: nombre } })),
@@ -462,21 +600,24 @@ async function crearArchivo(): Promise<string> {
     method: 'POST',
     ...jsonBody(body),
   })
-  await escribirDatosIniciales(data.spreadsheetId)
+  guardarIdLocal(userId, data.spreadsheetId)
   return data.spreadsheetId
 }
 
 /**
- * Migración ligera del archivo existente. Es idempotente:
+ * Migración ligera y siembra del archivo. Es idempotente:
  *
  * 1) Consulta las pestañas reales del spreadsheet (spreadsheets.get).
- * 2) CREA (addSheet) las hojas definidas en HOJAS que aún no existan y les
- *    escribe su fila de encabezados y sus datos iniciales. Nunca lee el rango de
- *    una pestaña inexistente: primero la crea.
- * 3) Solo entonces sincroniza los encabezados de las pestañas que sí existían:
- *    reescribe la fila 1 de aquellas cuyo encabezado difiera (sin tocar datos).
+ * 2) CREA (addSheet) las hojas definidas en HOJAS que aún no existan.
+ * 3) Lee las dos primeras filas de las pestañas que sí existían.
+ * 4) Si NINGUNA pestaña tiene contenido (archivo recién creado, o cuya siembra
+ *    falló), escribe encabezados y datos iniciales en todas. En otro caso:
+ *    encabezados + datos iniciales solo en las pestañas recién creadas, y solo
+ *    el encabezado (fila 1) en las existentes cuyo encabezado difiera. Una
+ *    pestaña con datos nunca recibe datos iniciales.
+ * Todo en un único `values:batchUpdate`.
  *
- * @returns Los nombres de las hojas creadas o cuyo encabezado fue corregido.
+ * @returns Los nombres de las hojas creadas, sembradas o cuyo encabezado se corrigió.
  */
 export async function sincronizarEncabezados(): Promise<string[]> {
   const id = requerirSpreadsheetId()
@@ -491,9 +632,7 @@ export async function sincronizarEncabezados(): Promise<string[]> {
       .filter((t): t is string => Boolean(t)),
   )
 
-  const cambiadas: string[] = []
-
-  // 2) Crea las hojas definidas que falten, con encabezados y datos iniciales.
+  // 2) Crea las hojas definidas que falten.
   const faltantes = ORDEN_HOJAS.filter((h) => !existentes.has(h))
   if (faltantes.length > 0) {
     await apiFetch(`${SHEETS_BASE}/${id}:batchUpdate`, {
@@ -505,42 +644,45 @@ export async function sincronizarEncabezados(): Promise<string[]> {
       }),
     })
     mapaSheetId = null // los gid cambiaron; invalida el caché
-
-    await apiFetch(`${SHEETS_BASE}/${id}/values:batchUpdate`, {
-      method: 'POST',
-      ...jsonBody({
-        valueInputOption: 'RAW',
-        data: rangosEncabezadosYDatos(faltantes),
-      }),
-    })
-    cambiadas.push(...faltantes)
   }
 
-  // 3) Sincroniza encabezados SOLO de las pestañas que ya existían (las recién
-  //    creadas ya tienen los encabezados correctos). Lee su fila 1 de una vez.
+  // 3) Dos primeras filas de las pestañas que ya existían (encabezado + ¿datos?).
   const aRevisar = ORDEN_HOJAS.filter((h) => existentes.has(h))
-  if (aRevisar.length === 0) return cambiadas
+  let primeras: string[][][] = []
+  if (aRevisar.length > 0) {
+    const query = aRevisar
+      .map((h) => `ranges=${encodeURIComponent(`${h}!A1:Z2`)}`)
+      .join('&')
+    const vg = await apiJson<{ valueRanges?: { values?: string[][] }[] }>(
+      `${SHEETS_BASE}/${id}/values:batchGet?${query}`,
+    )
+    primeras = aRevisar.map((_, i) => vg.valueRanges?.[i]?.values ?? [])
+  }
+  const tieneContenido = (filas: string[][]) =>
+    filas.some((f) => (f ?? []).some((c) => String(c ?? '').trim() !== ''))
+  const archivoVacio = primeras.every((f) => !tieneContenido(f))
 
-  const query = aRevisar
-    .map((h) => `ranges=${encodeURIComponent(`${h}!1:1`)}`)
-    .join('&')
-  const vg = await apiJson<{ valueRanges?: { values?: string[][] }[] }>(
-    `${SHEETS_BASE}/${id}/values:batchGet?${query}`,
-  )
-  const valueRanges = vg.valueRanges ?? []
-
+  // 4) Qué escribir.
   const data: { range: string; values: string[][] }[] = []
-  aRevisar.forEach((hoja, i) => {
-    const esperado = HOJAS[hoja].columnas.map((c) => c.key)
-    const actual = valueRanges[i]?.values?.[0] ?? []
-    const coincide =
-      actual.length === esperado.length &&
-      esperado.every((clave, j) => actual[j] === clave)
-    if (!coincide) {
-      data.push({ range: `${hoja}!A1`, values: [esperado] })
-      cambiadas.push(hoja)
-    }
-  })
+  const cambiadas: string[] = []
+  if (archivoVacio) {
+    data.push(...rangosEncabezadosYDatos(ORDEN_HOJAS))
+    cambiadas.push(...ORDEN_HOJAS)
+  } else {
+    data.push(...rangosEncabezadosYDatos(faltantes))
+    cambiadas.push(...faltantes)
+    aRevisar.forEach((hoja, i) => {
+      const esperado = HOJAS[hoja].columnas.map((c) => c.key)
+      const actual = primeras[i][0] ?? []
+      const coincide =
+        actual.length === esperado.length &&
+        esperado.every((clave, j) => actual[j] === clave)
+      if (!coincide) {
+        data.push({ range: `${hoja}!A1`, values: [esperado] })
+        cambiadas.push(hoja)
+      }
+    })
+  }
 
   if (data.length > 0) {
     await apiFetch(`${SHEETS_BASE}/${id}/values:batchUpdate`, {
@@ -563,6 +705,22 @@ function guardarIdLocal(userId: string, id: string): void {
   }
 }
 
+/** spreadsheetId en memoria, solo si pertenece a ese usuario (o null). */
+export function getSpreadsheetIdPara(userId: string): string | null {
+  return spreadsheetId && usuarioActualId === userId ? spreadsheetId : null
+}
+
+/**
+ * Olvida el estado en memoria de la capa de datos (spreadsheet, usuario, mapa de
+ * pestañas). Se llama al cerrar sesión para que otra cuenta no herede el archivo
+ * anterior. No toca localStorage ni la hoja.
+ */
+export function resetDatos(): void {
+  spreadsheetId = null
+  usuarioActualId = null
+  mapaSheetId = null
+}
+
 /**
  * Bootstrap de la base de datos SIN usar drive.files.list (con scope drive.file
  * no se puede buscar por nombre). El id del spreadsheet se guarda por usuario
@@ -570,7 +728,9 @@ function guardarIdLocal(userId: string, id: string): void {
  * 1) Si hay id guardado para el usuario, se verifica con drive.files.get; si
  *    existe, se usa.
  * 2) Si no hay id guardado, o el archivo ya no existe (404), se crea uno nuevo
- *    con todas las hojas y datos iniciales, y se guarda su id.
+ *    (y su id se guarda en cuanto existe, antes de sembrarlo).
+ * 3) `sincronizarEncabezados` siembra el archivo si está vacío (también si una
+ *    siembra anterior falló) y migra encabezados.
  *
  * @param userId Identificador estable del usuario (sub/id de Google).
  */
@@ -587,17 +747,29 @@ export async function inicializarDatos(userId: string): Promise<string> {
     id = cacheado
   } else {
     // No hay id válido guardado para este usuario/dispositivo: crea uno nuevo.
-    id = await crearArchivo()
-    guardarIdLocal(userId, id)
+    id = await crearArchivo(userId)
   }
 
   spreadsheetId = id
   usuarioActualId = userId
   mapaSheetId = null
 
-  // Migración ligera: asegura que los encabezados incluyan cualquier columna
-  // nueva (p. ej. grupo_id) sin tocar los datos existentes. Idempotente.
-  await sincronizarEncabezados()
+  try {
+    await sincronizarEncabezados()
+  } catch (e) {
+    // El archivo ya existe y su id está guardado en localStorage: el próximo
+    // intento lo reutiliza. Se olvida en memoria para que ese intento vuelva a
+    // pasar por la preparación en lugar de dar el archivo por listo.
+    resetDatos()
+    if (e instanceof ErrorApi) {
+      throw new ErrorApi(
+        e.codigo,
+        `${e.message} Tu hoja ya existe; al reintentar se terminará de preparar sin crear otra.`,
+        { status: e.status, detalle: e.detalle, cause: e },
+      )
+    }
+    throw e
+  }
 
   return id
 }
@@ -655,14 +827,7 @@ export async function appendRow<K extends HojaNombre>(
   hoja: K,
   datos: RowPorHoja[K],
 ): Promise<void> {
-  const id = requerirSpreadsheetId()
-  const def = HOJAS[hoja]
-  const fila = filaDesdeObjeto(def, datos as unknown as Record<string, unknown>)
-  const range = encodeURIComponent(`${hoja}!A1`)
-  const url =
-    `${SHEETS_BASE}/${id}/values/${range}:append` +
-    `?valueInputOption=RAW&insertDataOption=INSERT_ROWS`
-  await apiFetch(url, { method: 'POST', ...jsonBody({ values: [fila] }) })
+  await appendRows(hoja, [datos])
 }
 
 /**
@@ -686,16 +851,201 @@ export async function appendRows<K extends HojaNombre>(
   await apiFetch(url, { method: 'POST', ...jsonBody({ values: valores }) })
 }
 
+// --- Localizar filas y guardia de concurrencia -------------------------------
+//
+// Todas las escrituras sobre filas existentes las ubican por su id (columna A;
+// en Config, la clave) con una lectura de la columna A hecha JUSTO antes de
+// escribir, sin otra petición en medio. Si un número de fila viene de una
+// lectura anterior (con otras peticiones en medio), `asegurarFilas` relee esas
+// celdas y, si alguna ya no tiene el id esperado, vuelve a ubicarlas una vez; si
+// el id ya no está o está repetido, lanza 'conflicto' en vez de escribir sobre
+// otra fila.
+
+/** Columna A de una hoja: valor por fila (índice 0 = fila 1, el encabezado). */
+async function leerColumnaA(hoja: HojaNombre): Promise<string[]> {
+  const id = requerirSpreadsheetId()
+  const url = `${SHEETS_BASE}/${id}/values/${encodeURIComponent(`${hoja}!A:A`)}`
+  const data = await apiJson<{ values?: string[][] }>(url)
+  return (data.values ?? []).map((f) => String(f?.[0] ?? ''))
+}
+
+/**
+ * Vuelve a agregar las filas (copias completas) cuyo id ya no está en la hoja;
+ * las que siguen ahí no se tocan. Es el "deshacer" idempotente de un borrado:
+ * si el borrado no llegó a aplicarse (p. ej. tiempo agotado), no duplica nada.
+ * Las filas reinsertadas quedan al final de la hoja (cambia el orden, no los
+ * datos). Devuelve cuántas filas agregó.
+ */
+export async function reinsertarSiFaltan<K extends HojaNombre>(
+  hoja: K,
+  filas: RowPorHoja[K][],
+): Promise<number> {
+  if (filas.length === 0) return 0
+  const presentes = new Set((await leerColumnaA(hoja)).slice(1))
+  const faltan = filas.filter(
+    (f) => !presentes.has(String((f as unknown as Record<string, unknown>)[HOJAS[hoja].columnas[0].key])),
+  )
+  await appendRows(hoja, faltan)
+  return faltan.length
+}
+
+/**
+ * Fila (1-based) del id en una columna A ya leída, o null si no está. Un id
+ * repetido es ambiguo y lanza 'conflicto'; en Config gana la primera clave, que
+ * es la que usa la app al leer (`find`).
+ */
+function filaEnColumna(hoja: HojaNombre, colA: string[], id: string): number | null {
+  const filas: number[] = []
+  for (let i = 1; i < colA.length; i++) if (colA[i] === id) filas.push(i + 1)
+  if (filas.length === 0) return null
+  if (filas.length > 1 && hoja !== 'Config') {
+    throw errorConflicto(`El id "${id}" aparece repetido en ${hoja} (filas ${filas.join(', ')}).`)
+  }
+  return filas[0]
+}
+
+/**
+ * Guardia para números de fila que salieron de una lectura anterior: relee la
+ * celda A de cada fila y comprueba que sigue el id esperado. Si alguna no
+ * coincide, vuelve a ubicar todas una vez; si un id ya no está o es ambiguo,
+ * lanza 'conflicto'. Devuelve id → fila vigente.
+ */
+export async function asegurarFilas(
+  hoja: HojaNombre,
+  esperadas: { id: string; fila: number }[],
+): Promise<Map<string, number>> {
+  if (esperadas.length === 0) return new Map()
+  const sp = requerirSpreadsheetId()
+  const query = esperadas
+    .map((e) => `ranges=${encodeURIComponent(`${hoja}!A${e.fila}`)}`)
+    .join('&')
+  const vg = await apiJson<{ valueRanges?: { values?: string[][] }[] }>(
+    `${SHEETS_BASE}/${sp}/values:batchGet?${query}`,
+  )
+  const vr = vg.valueRanges ?? []
+  const coinciden = esperadas.every(
+    (e, i) => String(vr[i]?.values?.[0]?.[0] ?? '') === e.id,
+  )
+  if (coinciden) return new Map(esperadas.map((e) => [e.id, e.fila]))
+
+  // Algo se movió: re-ubicar una sola vez.
+  const colA = await leerColumnaA(hoja)
+  const mapa = new Map<string, number>()
+  for (const e of esperadas) {
+    const fila = filaEnColumna(hoja, colA, e.id)
+    if (fila === null) {
+      throw errorConflicto(`"${e.id}" ya no está en ${hoja} (se esperaba en la fila ${e.fila}).`)
+    }
+    mapa.set(e.id, fila)
+  }
+  return mapa
+}
+
+/**
+ * Utilidad: devuelve el número de fila (1-based) cuyo `id` coincide, o `null`.
+ * Lee solo la columna A. Lanza 'conflicto' si el id está repetido.
+ */
+export async function buscarFilaPorId<K extends HojaNombre>(
+  hoja: K,
+  id: string,
+): Promise<number | null> {
+  const colA = await leerColumnaA(hoja)
+  return filaEnColumna(hoja, colA, id)
+}
+
+/**
+ * Reemplaza el contenido de una fila.
+ * @param fila Número de fila en la hoja (1-based; la fila 1 es el encabezado,
+ *   los datos empiezan en la fila 2).
+ * @param idEsperado Si se pasa, antes de escribir se comprueba (guardia) que la
+ *   fila siga teniendo ese id en la columna A; si se movió, se re-ubica.
+ */
+export async function updateRow<K extends HojaNombre>(
+  hoja: K,
+  fila: number,
+  datos: RowPorHoja[K],
+  idEsperado?: string,
+): Promise<void> {
+  const id = requerirSpreadsheetId()
+  let destino = fila
+  if (idEsperado !== undefined) {
+    destino = (await asegurarFilas(hoja, [{ id: idEsperado, fila }])).get(idEsperado)!
+  }
+  const def = HOJAS[hoja]
+  const valores = filaDesdeObjeto(
+    def,
+    datos as unknown as Record<string, unknown>,
+  )
+  const range = encodeURIComponent(`${hoja}!A${destino}`)
+  const url = `${SHEETS_BASE}/${id}/values/${range}?valueInputOption=RAW`
+  await apiFetch(url, { method: 'PUT', ...jsonBody({ values: [valores] }) })
+}
+
+/** Reemplaza una fila localizándola por su `id` justo antes de escribir. */
+export async function updateRowById<K extends HojaNombre>(
+  hoja: K,
+  id: string,
+  datos: RowPorHoja[K],
+): Promise<void> {
+  const fila = await buscarFilaPorId(hoja, id)
+  if (fila === null) {
+    throw errorConflicto(`No se encontró el registro ${id} en "${hoja}".`)
+  }
+  await updateRow(hoja, fila, datos)
+}
+
+/** Letra de columna (A, B, …) para un índice 0-based (las hojas tienen < 26). */
+function letraColumna(indice: number): string {
+  if (indice < 0 || indice >= 26) throw new Error(`Columna fuera de rango: ${indice}`)
+  return String.fromCharCode(65 + indice)
+}
+
+/**
+ * Actualiza SOLO las celdas indicadas de varias filas, ubicadas por id. Lee la
+ * columna A una vez y escribe todo en UN `values:batchUpdate` (atómico: o se
+ * escriben todas las celdas o ninguna). Si algún id ya no existe o está
+ * repetido, lanza 'conflicto' sin escribir nada.
+ */
+export async function actualizarCamposPorId<K extends HojaNombre>(
+  hoja: K,
+  cambios: { id: string; valores: Partial<RowPorHoja[K]> }[],
+): Promise<void> {
+  if (cambios.length === 0) return
+  const sp = requerirSpreadsheetId()
+  const def = HOJAS[hoja]
+  const colA = await leerColumnaA(hoja)
+
+  const data: { range: string; values: string[][] }[] = []
+  for (const c of cambios) {
+    const fila = filaEnColumna(hoja, colA, c.id)
+    if (fila === null) {
+      throw errorConflicto(`"${c.id}" ya no está en ${hoja}.`)
+    }
+    for (const [clave, valor] of Object.entries(c.valores as Record<string, unknown>)) {
+      const indice = def.columnas.findIndex((col) => col.key === clave)
+      if (indice < 0) throw new Error(`La hoja ${hoja} no tiene la columna "${clave}".`)
+      if (indice === 0) throw new Error('No se puede cambiar el id/clave con actualizarCamposPorId.')
+      data.push({
+        range: `${hoja}!${letraColumna(indice)}${fila}`,
+        values: [[formatCelda(valor, def.columnas[indice].tipo)]],
+      })
+    }
+  }
+  if (data.length === 0) return
+  await apiFetch(`${SHEETS_BASE}/${sp}/values:batchUpdate`, {
+    method: 'POST',
+    ...jsonBody({ valueInputOption: 'RAW', data }),
+  })
+}
+
 /**
  * Crea o actualiza una clave de la hoja Config (clave/valor). Config no tiene
- * columna `id`, así que se localiza la fila por su clave.
+ * columna `id`: la fila se ubica por su clave, justo antes de escribir.
  */
 export async function upsertConfig(clave: string, valor: string): Promise<void> {
-  const filas = await getRows('Config')
-  const i = filas.findIndex((f) => f.clave === clave)
-  if (i >= 0) {
-    // Los datos empiezan en la fila 2 de la hoja.
-    await updateRow('Config', i + 2, { clave, valor })
+  const fila = await buscarFilaPorId('Config', clave)
+  if (fila !== null) {
+    await updateRow('Config', fila, { clave, valor })
   } else {
     await appendRow('Config', { clave, valor })
   }
@@ -706,7 +1056,9 @@ export async function upsertConfig(clave: string, valor: string): Promise<void> 
  * claves antiguas (`ciclo`, `dia_pago`, `ventana_pago_dias`) como ESPEJO del
  * régimen vigente hoy, para que hojas y código antiguos sigan funcionando. Si
  * cambia la frecuencia respecto al espejo anterior, limpia `dias_ciclo` (una
- * duración manual vieja falsearía el régimen nuevo). Lee Config una sola vez.
+ * duración manual vieja falsearía el régimen nuevo). Lee Config una sola vez,
+ * comprueba las filas con la guardia y escribe todos los cambios en un único
+ * `values:batchUpdate` (más un único append para las claves nuevas).
  */
 export async function guardarHistorialCiclo(historial: Regimen[]): Promise<void> {
   const json = serializarHistorial(historial)
@@ -730,17 +1082,36 @@ export async function guardarHistorialCiclo(historial: Regimen[]): Promise<void>
     }
   }
 
+  const actualizar: { clave: string; valor: string; fila: number }[] = []
+  const nuevas: ConfigRow[] = []
   for (const [clave, valor] of pares) {
     const i = filas.findIndex((f) => f.clave === clave)
     if (i >= 0) {
-      if (filas[i].valor !== valor) {
-        // Los datos empiezan en la fila 2 de la hoja.
-        await updateRow('Config', i + 2, { clave, valor })
-      }
+      // Los datos empiezan en la fila 2 de la hoja.
+      if (filas[i].valor !== valor) actualizar.push({ clave, valor, fila: i + 2 })
     } else if (valor !== '') {
-      await appendRow('Config', { clave, valor })
+      nuevas.push({ clave, valor })
     }
   }
+
+  if (actualizar.length > 0) {
+    const sp = requerirSpreadsheetId()
+    const vigentes = await asegurarFilas(
+      'Config',
+      actualizar.map((a) => ({ id: a.clave, fila: a.fila })),
+    )
+    await apiFetch(`${SHEETS_BASE}/${sp}/values:batchUpdate`, {
+      method: 'POST',
+      ...jsonBody({
+        valueInputOption: 'RAW',
+        data: actualizar.map((a) => ({
+          range: `Config!A${vigentes.get(a.clave)}`,
+          values: [[a.clave, a.valor]],
+        })),
+      }),
+    })
+  }
+  if (nuevas.length > 0) await appendRows('Config', nuevas)
 }
 
 /** Entrada del historial vigente en `fecha` (misma regla que `regimenEn`). */
@@ -749,27 +1120,6 @@ function regimenVigenteEntrada(historial: Regimen[], fecha: string): Regimen | u
   let r = orden[0]
   for (const e of orden) if (e.desde <= fecha) r = e
   return r
-}
-
-/**
- * Reemplaza el contenido de una fila.
- * @param fila Número de fila en la hoja (1-based; la fila 1 es el encabezado,
- *   los datos empiezan en la fila 2).
- */
-export async function updateRow<K extends HojaNombre>(
-  hoja: K,
-  fila: number,
-  datos: RowPorHoja[K],
-): Promise<void> {
-  const id = requerirSpreadsheetId()
-  const def = HOJAS[hoja]
-  const valores = filaDesdeObjeto(
-    def,
-    datos as unknown as Record<string, unknown>,
-  )
-  const range = encodeURIComponent(`${hoja}!A${fila}`)
-  const url = `${SHEETS_BASE}/${id}/values/${range}?valueInputOption=RAW`
-  await apiFetch(url, { method: 'PUT', ...jsonBody({ values: [valores] }) })
 }
 
 async function obtenerMapaSheetId(): Promise<Record<string, number>> {
@@ -788,121 +1138,87 @@ async function obtenerMapaSheetId(): Promise<Record<string, number>> {
   return mapa
 }
 
-/**
- * Elimina una fila de la hoja.
- * @param fila Número de fila en la hoja (1-based; la 1 es el encabezado).
- */
-export async function deleteRow<K extends HojaNombre>(
-  hoja: K,
-  fila: number,
-): Promise<void> {
-  const id = requerirSpreadsheetId()
+async function sheetIdDe(hoja: HojaNombre): Promise<number> {
   const mapa = await obtenerMapaSheetId()
   const sheetId = mapa[hoja]
   if (sheetId === undefined) {
     throw new Error(`No se encontró la hoja "${hoja}".`)
   }
-  const body = {
-    requests: [
-      {
-        deleteDimension: {
-          range: {
-            sheetId,
-            dimension: 'ROWS',
-            startIndex: fila - 1, // 0-based inclusivo
-            endIndex: fila, // exclusivo
-          },
-        },
-      },
-    ],
-  }
-  await apiFetch(`${SHEETS_BASE}/${id}:batchUpdate`, {
-    method: 'POST',
-    ...jsonBody(body),
-  })
+  return sheetId
 }
 
-/**
- * Utilidad: devuelve el número de fila (1-based) cuyo `id` coincide, o `null`.
- * Útil para usar updateRow/deleteRow a partir del id de un registro.
- */
-export async function buscarFilaPorId<K extends HojaNombre>(
-  hoja: K,
-  id: string,
-): Promise<number | null> {
-  const filas = await getRows(hoja)
-  const indice = filas.findIndex(
-    (r) => (r as { id?: string }).id === id,
-  )
-  return indice === -1 ? null : indice + 2 // +2: salta encabezado y pasa a 1-based
-}
-
-/** Reemplaza una fila localizándola por su `id`. */
-export async function updateRowById<K extends HojaNombre>(
-  hoja: K,
-  id: string,
-  datos: RowPorHoja[K],
-): Promise<void> {
-  const fila = await buscarFilaPorId(hoja, id)
-  if (fila === null) {
-    throw new Error(`No se encontró el registro ${id} en "${hoja}".`)
-  }
-  await updateRow(hoja, fila, datos)
-}
-
-/** Elimina una fila localizándola por su `id`. Devuelve `true` si existía. */
-export async function deleteRowById<K extends HojaNombre>(
-  hoja: K,
-  id: string,
-): Promise<boolean> {
-  const fila = await buscarFilaPorId(hoja, id)
-  if (fila === null) return false
-  await deleteRow(hoja, fila)
-  return true
-}
-
-/**
- * Elimina varias filas por sus `id` en una sola operación. Ordena los borrados
- * de mayor a menor índice para que las eliminaciones no desplacen a las
- * siguientes. Devuelve cuántas filas se eliminaron.
- */
-export async function deleteRowsByIds<K extends HojaNombre>(
-  hoja: K,
-  ids: string[],
-): Promise<number> {
-  if (ids.length === 0) return 0
-  const spId = requerirSpreadsheetId()
-  const filasHoja = await getRows(hoja)
-  const idSet = new Set(ids)
-  const filas: number[] = []
-  filasHoja.forEach((r, i) => {
-    if (idSet.has((r as { id?: string }).id ?? '')) filas.push(i + 2)
-  })
-  if (filas.length === 0) return 0
-
-  const mapa = await obtenerMapaSheetId()
-  const sheetId = mapa[hoja]
-  if (sheetId === undefined) {
-    throw new Error(`No se encontró la hoja "${hoja}".`)
-  }
-
-  const requests = filas
+async function borrarFilas(sheetId: number, filas: number[]): Promise<void> {
+  const sp = requerirSpreadsheetId()
+  const requests = [...filas]
     .sort((a, b) => b - a) // descendente: borrar primero las filas de más abajo
     .map((fila) => ({
       deleteDimension: {
         range: {
           sheetId,
           dimension: 'ROWS',
-          startIndex: fila - 1,
-          endIndex: fila,
+          startIndex: fila - 1, // 0-based inclusivo
+          endIndex: fila, // exclusivo
         },
       },
     }))
-
-  await apiFetch(`${SHEETS_BASE}/${spId}:batchUpdate`, {
+  await apiFetch(`${SHEETS_BASE}/${sp}:batchUpdate`, {
     method: 'POST',
     ...jsonBody({ requests }),
   })
+}
+
+/**
+ * Elimina una fila de la hoja.
+ * @param fila Número de fila en la hoja (1-based; la 1 es el encabezado).
+ * @param idEsperado Si se pasa, se comprueba (guardia) que la fila siga teniendo
+ *   ese id antes de borrarla; si se movió, se re-ubica; si ya no está, 'conflicto'.
+ */
+export async function deleteRow<K extends HojaNombre>(
+  hoja: K,
+  fila: number,
+  idEsperado?: string,
+): Promise<void> {
+  const sheetId = await sheetIdDe(hoja)
+  let destino = fila
+  if (idEsperado !== undefined) {
+    destino = (await asegurarFilas(hoja, [{ id: idEsperado, fila }])).get(idEsperado)!
+  }
+  await borrarFilas(sheetId, [destino])
+}
+
+/**
+ * Elimina una fila localizándola por su `id` justo antes de borrar. Devuelve
+ * `true` si existía (si ya no estaba, no borra nada y devuelve `false`).
+ */
+export async function deleteRowById<K extends HojaNombre>(
+  hoja: K,
+  id: string,
+): Promise<boolean> {
+  return (await deleteRowsByIds(hoja, [id])) > 0
+}
+
+/**
+ * Elimina varias filas por sus `id` en una sola operación (atómica). Ubica las
+ * filas justo antes de borrar y borra de mayor a menor índice para que los
+ * borrados no desplacen a los siguientes. Los ids que ya no están se ignoran;
+ * un id repetido lanza 'conflicto'. Devuelve cuántas filas se eliminaron.
+ */
+export async function deleteRowsByIds<K extends HojaNombre>(
+  hoja: K,
+  ids: string[],
+): Promise<number> {
+  if (ids.length === 0) return 0
+  // El gid se obtiene ANTES de ubicar, para que entre ubicar y borrar no haya
+  // ninguna otra petición.
+  const sheetId = await sheetIdDe(hoja)
+  const colA = await leerColumnaA(hoja)
+  const filas: number[] = []
+  for (const id of new Set(ids)) {
+    const fila = filaEnColumna(hoja, colA, id)
+    if (fila !== null) filas.push(fila)
+  }
+  if (filas.length === 0) return 0
+  await borrarFilas(sheetId, filas)
   return filas.length
 }
 
@@ -975,4 +1291,34 @@ export async function obtenerResumenHojas(): Promise<ResumenSpreadsheet> {
     url: `https://docs.google.com/spreadsheets/d/${id}/edit`,
     hojas,
   }
+}
+
+// ---------------------------------------------------------------------------
+// Solo para pruebas unitarias
+// ---------------------------------------------------------------------------
+
+/**
+ * Ganchos para las pruebas (vitest con `fetch` simulado). Inertes en producción:
+ * ningún código de la app los llama.
+ */
+export const __pruebas = {
+  fijarSpreadsheet(id: string | null, userId: string | null = null): void {
+    spreadsheetId = id
+    usuarioActualId = userId
+    mapaSheetId = null
+  },
+  /** Sustituye la espera del backoff (p. ej. por una que no espera). */
+  fijarEspera(fn: (ms: number) => Promise<void>): void {
+    esperar = fn
+  },
+  fijarTimeout(ms: number): void {
+    timeoutMs = ms
+  },
+  reiniciar(): void {
+    esperar = esperaReal
+    timeoutMs = TIMEOUT_MS
+    accessToken = null
+    refrescarToken = null
+    resetDatos()
+  },
 }

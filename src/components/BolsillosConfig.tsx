@@ -1,8 +1,15 @@
 import { useEffect, useMemo, useState } from 'react'
-import { appendRow, deleteRowById, generarId, updateRowById } from '@/lib/sheets'
+import {
+  appendRow,
+  deleteRowById,
+  generarId,
+  reinsertarSiFaltan,
+  updateRowById,
+} from '@/lib/sheets'
+import { ejecutarConCompensacion, type Paso } from '@/lib/transacciones'
 import { useFinanzas } from '@/lib/FinanzasContext'
 import { formatCOP, hoyLocal } from '@/lib/format'
-import type { BolsilloRow, TipoBolsillo } from '@/types/sheets'
+import type { MovimientoRow, BolsilloRow, TipoBolsillo } from '@/types/sheets'
 
 const PALETA = [
   '#6366f1', '#10b981', '#f59e0b', '#3b82f6', '#ef4444',
@@ -321,8 +328,10 @@ function ModalEliminar({
     setGuardando(true)
     setError(null)
     try {
+      const pasos: Paso[] = []
       if (debeMover) {
-        await appendRow('Movimientos', {
+        // Traslada el saldo antes de cerrar (id generado antes de escribir).
+        const traslado: MovimientoRow = {
           id: generarId(),
           fecha: hoyLocal(),
           tipo: 'transferencia_bolsillo',
@@ -338,14 +347,31 @@ function ModalEliminar({
           conciliado: false,
           grupo_id: '',
           es_quincena: false,
+        }
+        pasos.push({
+          nombre: 'trasladar el saldo',
+          hacer: () => appendRow('Movimientos', traslado),
+          deshacer: () => deleteRowById('Movimientos', traslado.id),
+          pendiente: `Borra en Movimientos "${traslado.descripcion}" de ${formatCOP(saldo)}.`,
         })
       }
       if (borradoFisico) {
-        await deleteRowById('Bolsillos', bolsillo.id)
+        pasos.push({
+          nombre: 'eliminar el bolsillo',
+          hacer: () => deleteRowById('Bolsillos', bolsillo.id),
+          deshacer: () => reinsertarSiFaltan('Bolsillos', [bolsillo]),
+          pendiente: `Revisa en Configuración si el bolsillo "${bolsillo.nombre}" sigue o no.`,
+        })
       } else {
         // Conserva el historial: se marca inactivo (con saldo ya en 0).
-        await updateRowById('Bolsillos', bolsillo.id, { ...bolsillo, activo: false })
+        pasos.push({
+          nombre: 'desactivar el bolsillo',
+          hacer: () => updateRowById('Bolsillos', bolsillo.id, { ...bolsillo, activo: false }),
+          deshacer: () => updateRowById('Bolsillos', bolsillo.id, bolsillo),
+          pendiente: `Reactiva el bolsillo "${bolsillo.nombre}" en Configuración.`,
+        })
       }
+      await ejecutarConCompensacion(pasos)
       await onHecho()
     } catch (e) {
       setError(e instanceof Error ? e.message : 'No se pudo eliminar el bolsillo.')

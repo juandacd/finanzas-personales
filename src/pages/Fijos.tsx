@@ -6,6 +6,7 @@ import {
   generarId,
   updateRowById,
 } from '@/lib/sheets'
+import { ejecutarConCompensacion } from '@/lib/transacciones'
 import {
   calcularProximoPago,
   estadoGastoFijo,
@@ -637,7 +638,6 @@ function RegistrarPago({
         grupo_id: '',
         es_quincena: false,
       }
-      await appendRow('Movimientos', egreso)
 
       // 2) Avanza el gasto fijo: último pago = fecha; próximo pago = siguiente ciclo.
       //    Se calcula desde el día siguiente al POSTERIOR entre la fecha de pago
@@ -650,11 +650,25 @@ function RegistrarPago({
         Number(gasto.dia) || 1,
         diaSiguiente(baseAvance),
       )
-      await updateRowById('GastosFijos', gasto.id, {
-        ...gasto,
-        ultimo_pago: fecha,
-        proximo_pago: proximo,
-      })
+      await ejecutarConCompensacion([
+        {
+          nombre: 'registrar el egreso del pago',
+          hacer: () => appendRow('Movimientos', egreso),
+          deshacer: () => deleteRowById('Movimientos', egreso.id),
+          pendiente: `Borra en Movimientos el egreso "${egreso.descripcion}" de ${formatCOP(montoNum)}; si repites el pago quedaría doble.`,
+        },
+        {
+          nombre: 'avanzar la fecha del gasto fijo',
+          hacer: () =>
+            updateRowById('GastosFijos', gasto.id, {
+              ...gasto,
+              ultimo_pago: fecha,
+              proximo_pago: proximo,
+            }),
+          deshacer: () => updateRowById('GastosFijos', gasto.id, gasto),
+          pendiente: `Revisa en Fijos las fechas de "${gasto.nombre}" (último pago y próximo pago).`,
+        },
+      ])
 
       // 3) Refresca el store.
       await onGuardado()

@@ -1,8 +1,15 @@
 import { useEffect, useMemo, useState } from 'react'
-import { appendRow, deleteRowById, generarId, updateRowById } from '@/lib/sheets'
+import {
+  appendRow,
+  deleteRowById,
+  generarId,
+  reinsertarSiFaltan,
+  updateRowById,
+} from '@/lib/sheets'
+import { ejecutarConCompensacion, type Paso } from '@/lib/transacciones'
 import { useFinanzas } from '@/lib/FinanzasContext'
 import { formatCOP, hoyLocal, parseMontoInput } from '@/lib/format'
-import type { CuentaRow } from '@/types/sheets'
+import type { MovimientoRow, CuentaRow } from '@/types/sheets'
 
 const TIPOS = ['banco', 'efectivo', 'otro']
 
@@ -313,8 +320,10 @@ function ModalEliminar({
     setGuardando(true)
     setError(null)
     try {
+      const pasos: Paso[] = []
       if (debeMover) {
-        await appendRow('Movimientos', {
+        // Traslada el saldo antes de cerrar (id generado antes de escribir).
+        const traslado: MovimientoRow = {
           id: generarId(),
           fecha: hoyLocal(),
           tipo: 'transferencia_cuenta',
@@ -330,14 +339,31 @@ function ModalEliminar({
           conciliado: false,
           grupo_id: '',
           es_quincena: false,
+        }
+        pasos.push({
+          nombre: 'trasladar el saldo',
+          hacer: () => appendRow('Movimientos', traslado),
+          deshacer: () => deleteRowById('Movimientos', traslado.id),
+          pendiente: `Borra en Movimientos "${traslado.descripcion}" de ${formatCOP(saldo)}.`,
         })
       }
       if (borradoFisico) {
-        await deleteRowById('Cuentas', cuenta.id)
+        pasos.push({
+          nombre: 'eliminar la cuenta',
+          hacer: () => deleteRowById('Cuentas', cuenta.id),
+          deshacer: () => reinsertarSiFaltan('Cuentas', [cuenta]),
+          pendiente: `Revisa en Configuración si la cuenta "${cuenta.nombre}" sigue o no.`,
+        })
       } else {
         // Conserva el historial: se marca inactiva (con saldo ya en 0).
-        await updateRowById('Cuentas', cuenta.id, { ...cuenta, activo: false })
+        pasos.push({
+          nombre: 'desactivar la cuenta',
+          hacer: () => updateRowById('Cuentas', cuenta.id, { ...cuenta, activo: false }),
+          deshacer: () => updateRowById('Cuentas', cuenta.id, cuenta),
+          pendiente: `Reactiva la cuenta "${cuenta.nombre}" en Configuración.`,
+        })
       }
+      await ejecutarConCompensacion(pasos)
       await onHecho()
     } catch (e) {
       setError(e instanceof Error ? e.message : 'No se pudo eliminar la cuenta.')

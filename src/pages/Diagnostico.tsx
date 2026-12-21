@@ -6,6 +6,7 @@ import {
   buscarFilaPorId,
   conectarSpreadsheetId,
   deleteRow,
+  detalleError,
   generarId,
   getRows,
   obtenerResumenHojas,
@@ -55,7 +56,7 @@ export default function Diagnostico() {
       setIdManual('')
     } catch (e) {
       setConectarError(
-        e instanceof Error ? e.message : 'No se pudo conectar la hoja.',
+        detalleError(e) || 'No se pudo conectar la hoja.',
       )
     } finally {
       setConectando(false)
@@ -69,7 +70,7 @@ export default function Diagnostico() {
       .then(setResumen)
       .catch((e: unknown) =>
         setErrorResumen(
-          e instanceof Error ? e.message : 'No se pudo leer el spreadsheet.',
+          detalleError(e) || 'No se pudo leer el spreadsheet.',
         ),
       )
       .finally(() => setCargando(false))
@@ -91,7 +92,7 @@ export default function Diagnostico() {
       })
       .catch((e: unknown) =>
         setErrorSaldos(
-          e instanceof Error ? e.message : 'No se pudieron calcular los saldos.',
+          detalleError(e) || 'No se pudieron calcular los saldos.',
         ),
       )
   }
@@ -128,7 +129,8 @@ export default function Diagnostico() {
       }
 
       setPrueba({ estado: 'corriendo', paso: 'Borrando fila de prueba…' })
-      await deleteRow('Movimientos', filaNum)
+      // Con el id esperado: si la fila se movió entretanto, no borra otra.
+      await deleteRow('Movimientos', filaNum, id)
 
       const sigue = await buscarFilaPorId('Movimientos', id)
       if (sigue !== null) {
@@ -144,7 +146,7 @@ export default function Diagnostico() {
       setPrueba({
         estado: 'error',
         detalle:
-          e instanceof Error ? e.message : 'Falló la prueba de escritura.',
+          detalleError(e) || 'Falló la prueba de escritura.',
       })
     }
   }
@@ -368,7 +370,7 @@ function Alerta({ children }: { children: React.ReactNode }) {
   return (
     <p
       role="alert"
-      className="rounded-lg bg-red-50 dark:bg-red-900/30 px-3 py-2 text-sm text-red-700 dark:text-red-400"
+      className="whitespace-pre-line break-words rounded-lg bg-red-50 dark:bg-red-900/30 px-3 py-2 text-sm text-red-700 dark:text-red-400"
     >
       {children}
     </p>

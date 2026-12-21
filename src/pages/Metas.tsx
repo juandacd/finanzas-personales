@@ -1,8 +1,15 @@
 import { useState } from 'react'
-import { appendRow, deleteRowById, generarId, updateRowById } from '@/lib/sheets'
+import {
+  appendRow,
+  deleteRowById,
+  generarId,
+  reinsertarSiFaltan,
+  updateRowById,
+} from '@/lib/sheets'
+import { ejecutarConCompensacion, type Paso } from '@/lib/transacciones'
 import { useFinanzas, type MetaCalculada } from '@/lib/FinanzasContext'
 import { formatCOP, hoyLocal, parseMontoInput } from '@/lib/format'
-import type { BolsilloRow, CuentaRow, EstadoMeta } from '@/types/sheets'
+import type { BolsilloRow, CuentaRow, EstadoMeta, MetaRow, MovimientoRow } from '@/types/sheets'
 import { Modal, Campo, Alerta, Acciones, inputCls } from '@/components/ui'
 
 const PALETA = [
@@ -284,8 +291,9 @@ function FormMeta({
     setError(null)
     try {
       if (modo === 'nuevo') {
-        // 1) Bolsillo tipo meta.
+        // Ids generados antes de escribir: el deshacer sabe qué fila borrar.
         const bolsilloId = generarId()
+        const metaId = generarId()
         const bolsillo: BolsilloRow = {
           id: bolsilloId,
           nombre: nombre.trim(),
@@ -295,37 +303,61 @@ function FormMeta({
           saldo_inicial: 0,
           activo: true,
         }
-        await appendRow('Bolsillos', bolsillo)
-        // 2) Meta asociada.
-        await appendRow('Metas', {
-          id: generarId(),
-          nombre: nombre.trim(),
-          monto_objetivo: objetivoNum,
-          fecha_objetivo: fecha,
-          bolsillo_id: bolsilloId,
-          bolsillo_origen_default_id: origenDef,
-          estado: 'activa',
-          notas: '',
-        })
+        await ejecutarConCompensacion([
+          {
+            // 1) Bolsillo tipo meta.
+            nombre: 'crear el bolsillo de la meta',
+            hacer: () => appendRow('Bolsillos', bolsillo),
+            deshacer: () => deleteRowById('Bolsillos', bolsilloId),
+            pendiente: `Borra en Configuración el bolsillo "${bolsillo.nombre}" que quedó sin meta.`,
+          },
+          {
+            // 2) Meta asociada.
+            nombre: 'guardar la meta',
+            hacer: () =>
+              appendRow('Metas', {
+                id: metaId,
+                nombre: nombre.trim(),
+                monto_objetivo: objetivoNum,
+                fecha_objetivo: fecha,
+                bolsillo_id: bolsilloId,
+                bolsillo_origen_default_id: origenDef,
+                estado: 'activa',
+                notas: '',
+              }),
+            deshacer: () => deleteRowById('Metas', metaId),
+            pendiente: `Revisa en Metas si quedó "${bolsillo.nombre}" y bórrala si sobra.`,
+          },
+        ])
       } else if (meta) {
-        // Actualiza la meta.
-        await updateRowById('Metas', meta.id, {
-          ...meta,
-          nombre: nombre.trim(),
-          monto_objetivo: objetivoNum,
-          fecha_objetivo: fecha,
-          bolsillo_origen_default_id: origenDef,
-          estado,
-        })
+        const pasos: Paso[] = [
+          {
+            // Actualiza la meta.
+            nombre: 'actualizar la meta',
+            hacer: () =>
+              updateRowById('Metas', meta.id, {
+                ...meta,
+                nombre: nombre.trim(),
+                monto_objetivo: objetivoNum,
+                fecha_objetivo: fecha,
+                bolsillo_origen_default_id: origenDef,
+                estado,
+              }),
+            deshacer: () => updateRowById('Metas', meta.id, meta),
+            pendiente: `Revisa en Metas los datos de "${meta.nombre}".`,
+          },
+        ]
         // Si cambió nombre/color, sincroniza el bolsillo asociado.
         const b = mc?.bolsillo
         if (b && (b.nombre !== nombre.trim() || b.color !== color)) {
-          await updateRowById('Bolsillos', b.id, {
-            ...b,
-            nombre: nombre.trim(),
-            color,
+          pasos.push({
+            nombre: 'actualizar el bolsillo de la meta',
+            hacer: () => updateRowById('Bolsillos', b.id, { ...b, nombre: nombre.trim(), color }),
+            deshacer: () => updateRowById('Bolsillos', b.id, b),
+            pendiente: `Revisa en Configuración el nombre y color del bolsillo "${b.nombre}".`,
           })
         }
+        await ejecutarConCompensacion(pasos)
       }
       await onGuardado()
     } catch (e) {
@@ -495,56 +527,67 @@ function AportarModal({
     setGuardando(true)
     setError(null)
     try {
-      if (modo === 'bolsillo') {
-        // A) Transferencia entre bolsillos (no toca cuentas).
-        await appendRow('Movimientos', {
-          id: generarId(),
-          fecha: hoyLocal(),
-          tipo: 'transferencia_bolsillo',
-          monto: montoNum,
-          bolsillo_id: origenId,
-          bolsillo_destino_id: mc.meta.bolsillo_id,
-          cuenta_id: '',
-          cuenta_destino_id: '',
-          categoria_id: '',
-          descripcion: `Aporte a ${mc.meta.nombre}`,
-          gasto_fijo_id: '',
-          origen: 'manual',
-          conciliado: false,
-          grupo_id: '',
-          es_quincena: false,
-        })
-      } else {
-        // B) Ingreso nuevo que entra completo al bolsillo de la meta.
-        await appendRow('Movimientos', {
-          id: generarId(),
-          fecha,
-          tipo: 'ingreso',
-          monto: montoNum,
-          bolsillo_id: mc.meta.bolsillo_id,
-          bolsillo_destino_id: '',
-          cuenta_id: cuentaId,
-          cuenta_destino_id: '',
-          categoria_id: '',
-          descripcion: `Aporte a ${mc.meta.nombre}`,
-          gasto_fijo_id: '',
-          origen: 'manual',
-          conciliado: false,
-          grupo_id: '',
-          es_quincena: false,
-        })
-      }
+      const mov: MovimientoRow =
+        modo === 'bolsillo'
+          ? {
+              // A) Transferencia entre bolsillos (no toca cuentas).
+              id: generarId(),
+              fecha: hoyLocal(),
+              tipo: 'transferencia_bolsillo',
+              monto: montoNum,
+              bolsillo_id: origenId,
+              bolsillo_destino_id: mc.meta.bolsillo_id,
+              cuenta_id: '',
+              cuenta_destino_id: '',
+              categoria_id: '',
+              descripcion: `Aporte a ${mc.meta.nombre}`,
+              gasto_fijo_id: '',
+              origen: 'manual',
+              conciliado: false,
+              grupo_id: '',
+              es_quincena: false,
+            }
+          : {
+              // B) Ingreso nuevo que entra completo al bolsillo de la meta.
+              id: generarId(),
+              fecha,
+              tipo: 'ingreso',
+              monto: montoNum,
+              bolsillo_id: mc.meta.bolsillo_id,
+              bolsillo_destino_id: '',
+              cuenta_id: cuentaId,
+              cuenta_destino_id: '',
+              categoria_id: '',
+              descripcion: `Aporte a ${mc.meta.nombre}`,
+              gasto_fijo_id: '',
+              origen: 'manual',
+              conciliado: false,
+              grupo_id: '',
+              es_quincena: false,
+            }
+      const pasos: Paso[] = [
+        {
+          nombre: 'registrar el aporte',
+          hacer: () => appendRow('Movimientos', mov),
+          deshacer: () => deleteRowById('Movimientos', mov.id),
+          pendiente: `Borra en Movimientos "${mov.descripcion}" de ${formatCOP(montoNum)}; si repites el aporte quedaría doble.`,
+        },
+      ]
 
       // ¿Alcanzó el objetivo? (ambas formas suman al bolsillo de la meta)
       const nuevoSaldo = (saldos[mc.meta.bolsillo_id] ?? 0) + montoNum
       const cumplida =
         mc.progreso.objetivo > 0 && nuevoSaldo >= mc.progreso.objetivo
       if (cumplida && mc.meta.estado !== 'cumplida') {
-        await updateRowById('Metas', mc.meta.id, {
-          ...mc.meta,
-          estado: 'cumplida',
+        const antes: MetaRow = mc.meta
+        pasos.push({
+          nombre: 'marcar la meta como cumplida',
+          hacer: () => updateRowById('Metas', antes.id, { ...antes, estado: 'cumplida' }),
+          deshacer: () => updateRowById('Metas', antes.id, antes),
+          pendiente: `Revisa el estado de la meta "${antes.nombre}" en Metas.`,
         })
       }
+      await ejecutarConCompensacion(pasos)
 
       await refrescar()
       if (cumplida) setFelicidad(true)
@@ -726,9 +769,10 @@ function EliminarModal({
     setGuardando(true)
     setError(null)
     try {
+      const pasos: Paso[] = []
       // 1) Si el bolsillo de la meta tiene saldo, muévelo antes de eliminar.
       if (hayque) {
-        await appendRow('Movimientos', {
+        const traslado: MovimientoRow = {
           id: generarId(),
           fecha: hoyLocal(),
           tipo: 'transferencia_bolsillo',
@@ -744,17 +788,33 @@ function EliminarModal({
           conciliado: false,
           grupo_id: '',
           es_quincena: false,
+        }
+        pasos.push({
+          nombre: 'trasladar el saldo de la meta',
+          hacer: () => appendRow('Movimientos', traslado),
+          deshacer: () => deleteRowById('Movimientos', traslado.id),
+          pendiente: `Borra en Movimientos "${traslado.descripcion}" de ${formatCOP(saldoBolsillo)}.`,
         })
       }
       // 2) Marca el bolsillo de la meta como inactivo (conserva historial).
-      if (mc.bolsillo) {
-        await updateRowById('Bolsillos', mc.bolsillo.id, {
-          ...mc.bolsillo,
-          activo: false,
+      const b = mc.bolsillo
+      if (b) {
+        pasos.push({
+          nombre: 'desactivar el bolsillo de la meta',
+          hacer: () => updateRowById('Bolsillos', b.id, { ...b, activo: false }),
+          deshacer: () => updateRowById('Bolsillos', b.id, b),
+          pendiente: `Reactiva en Configuración el bolsillo "${b.nombre}".`,
         })
       }
       // 3) Borra la fila de la meta.
-      await deleteRowById('Metas', mc.meta.id)
+      const meta = mc.meta
+      pasos.push({
+        nombre: 'eliminar la meta',
+        hacer: () => deleteRowById('Metas', meta.id),
+        deshacer: () => reinsertarSiFaltan('Metas', [meta]),
+        pendiente: `Revisa en Metas si "${meta.nombre}" sigue o no.`,
+      })
+      await ejecutarConCompensacion(pasos)
       await onGuardado()
     } catch (e) {
       setError(e instanceof Error ? e.message : 'No se pudo eliminar la meta.')

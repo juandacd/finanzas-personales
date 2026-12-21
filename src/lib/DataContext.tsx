@@ -8,7 +8,7 @@ import {
   type ReactNode,
 } from 'react'
 import { useAuth } from './AuthContext'
-import { getSpreadsheetId, inicializarDatos } from './sheets'
+import { getSpreadsheetIdPara, inicializarDatos } from './sheets'
 
 interface DataContextValor {
   /** Id del archivo de Google Sheets que actúa como base de datos. */
@@ -31,14 +31,26 @@ const DataContext = createContext<DataContextValor | null>(null)
  */
 export function DataProvider({ children }: { children: ReactNode }) {
   const { token, usuario } = useAuth()
-  const [spreadsheetId, setSpreadsheetId] = useState<string | null>(
-    getSpreadsheetId(),
-  )
+  const userId = usuario?.id ?? ''
+  // El id del archivo se guarda junto con el usuario dueño: si cambia la cuenta
+  // (o se cierra sesión) el id anterior deja de valer y se vuelve a preparar.
+  const [archivo, setArchivo] = useState<{ id: string; de: string } | null>(() => {
+    const id = userId ? getSpreadsheetIdPara(userId) : null
+    return id ? { id, de: userId } : null
+  })
   const [cargando, setCargando] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const enCurso = useRef(false)
+  const usuarioVigente = useRef(userId)
+  usuarioVigente.current = userId
 
-  const userId = usuario?.id ?? ''
+  const spreadsheetId = archivo && userId && archivo.de === userId ? archivo.id : null
+
+  // Al cambiar de usuario o quedar sin usuario se olvida el archivo y el error.
+  useEffect(() => {
+    setArchivo((a) => (a && a.de !== userId ? null : a))
+    setError(null)
+  }, [userId])
 
   const ejecutarBootstrap = useCallback(async () => {
     if (enCurso.current || !token || !userId) return
@@ -47,11 +59,12 @@ export function DataProvider({ children }: { children: ReactNode }) {
     setError(null)
     try {
       const id = await inicializarDatos(userId)
-      setSpreadsheetId(id)
+      // Si la cuenta cambió mientras se preparaba, el resultado ya no aplica.
+      if (usuarioVigente.current === userId) setArchivo({ id, de: userId })
     } catch (e) {
       const mensaje =
         e instanceof Error ? e.message : 'No se pudo preparar la base de datos.'
-      setError(mensaje)
+      if (usuarioVigente.current === userId) setError(mensaje)
     } finally {
       setCargando(false)
       enCurso.current = false

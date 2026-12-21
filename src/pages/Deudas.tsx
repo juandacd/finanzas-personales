@@ -5,8 +5,10 @@ import {
   deleteRowById,
   deleteRowsByIds,
   generarId,
+  reinsertarSiFaltan,
   updateRowById,
 } from '@/lib/sheets'
+import { ejecutarConCompensacion, type Paso } from '@/lib/transacciones'
 import { useFinanzas, type DeudaCalculada } from '@/lib/FinanzasContext'
 import {
   estadoGuardadoDeuda,
@@ -292,57 +294,55 @@ function FormDeuda({
     setError(null)
     try {
       if (modo === 'nuevo') {
+        // Ids generados antes de escribir: el deshacer sabe qué fila borrar.
         const movId = recibido ? generarId() : ''
+        const deudaId = generarId()
+        const nombre = acreedor.trim()
+        const pasos: Paso[] = []
         if (recibido) {
-          await appendRow('Movimientos', {
-            id: movId,
-            fecha: fechaDeuda,
-            tipo: 'deuda_recibida',
-            monto: montoNum,
-            bolsillo_id: bolsilloId,
-            bolsillo_destino_id: '',
-            cuenta_id: cuentaId,
-            cuenta_destino_id: '',
-            categoria_id: '',
-            descripcion: `Deuda con ${acreedor.trim()}`,
-            gasto_fijo_id: '',
-            origen: 'manual',
-            conciliado: false,
-            grupo_id: '',
-            es_quincena: false,
+          pasos.push({
+            nombre: 'registrar el ingreso del dinero',
+            hacer: () =>
+              appendRow('Movimientos', {
+                id: movId,
+                fecha: fechaDeuda,
+                tipo: 'deuda_recibida',
+                monto: montoNum,
+                bolsillo_id: bolsilloId,
+                bolsillo_destino_id: '',
+                cuenta_id: cuentaId,
+                cuenta_destino_id: '',
+                categoria_id: '',
+                descripcion: `Deuda con ${nombre}`,
+                gasto_fijo_id: '',
+                origen: 'manual',
+                conciliado: false,
+                grupo_id: '',
+                es_quincena: false,
+              }),
+            deshacer: () => deleteRowById('Movimientos', movId),
+            pendiente: `Borra a mano en Movimientos "Deuda con ${nombre}" de ${formatCOP(montoNum)} o tu saldo quedará inflado.`,
           })
         }
-        try {
-          await appendRow('Deudas', {
-            id: generarId(),
-            acreedor: acreedor.trim(),
-            monto: montoNum,
-            fecha_deuda: fechaDeuda,
-            fecha_vencimiento: fechaVence,
-            monto_pagado: 0,
-            estado: 'pendiente',
-            tipo_registro: recibido ? 'en_app' : 'inicial',
-            movimiento_id: movId,
-            notas: notas.trim(),
-          })
-        } catch (e) {
-          // La plata ya entró a tu saldo pero la deuda no quedó: intentamos deshacer.
-          if (recibido) {
-            let deshecho = false
-            try {
-              await deleteRowById('Movimientos', movId)
-              deshecho = true
-            } catch {
-              /* se informa abajo */
-            }
-            throw new Error(
-              deshecho
-                ? 'No se pudo guardar la deuda; se deshizo el ingreso del dinero. No cambió nada, intenta de nuevo.'
-                : `No se pudo guardar la deuda y tampoco se pudo deshacer el movimiento "Deuda con ${acreedor.trim()}" de ${formatCOP(montoNum)}. Bórralo a mano en Movimientos o tu saldo quedará inflado.`,
-            )
-          }
-          throw e
-        }
+        pasos.push({
+          nombre: 'guardar la deuda',
+          hacer: () =>
+            appendRow('Deudas', {
+              id: deudaId,
+              acreedor: nombre,
+              monto: montoNum,
+              fecha_deuda: fechaDeuda,
+              fecha_vencimiento: fechaVence,
+              monto_pagado: 0,
+              estado: 'pendiente',
+              tipo_registro: recibido ? 'en_app' : 'inicial',
+              movimiento_id: movId,
+              notas: notas.trim(),
+            }),
+          deshacer: () => deleteRowById('Deudas', deudaId),
+          pendiente: `Revisa en Deudas si quedó la deuda con ${nombre} y bórrala si sobra.`,
+        })
+        await ejecutarConCompensacion(pasos)
       } else if (d) {
         await updateRowById('Deudas', d.id, {
           ...d,
@@ -592,30 +592,29 @@ function RegistrarAbono({
         })
       }
 
-      // 1) Movimientos del abono, en una sola escritura.
-      await appendRows('Movimientos', filas)
-
-      // 2) Actualiza la deuda (solo suma el capital).
-      try {
-        await updateRowById('Deudas', deuda.id, {
-          ...deuda,
-          monto_pagado: plan.nuevoPagado,
-          estado: plan.nuevoEstado,
-        })
-      } catch {
-        let deshecho = false
-        try {
-          await deleteRowsByIds('Movimientos', filas.map((f) => f.id))
-          deshecho = true
-        } catch {
-          /* se informa abajo */
-        }
-        throw new Error(
-          deshecho
-            ? 'No se pudo actualizar la deuda; se deshizo el abono. No cambió nada, intenta de nuevo.'
-            : 'El abono quedó en Movimientos pero no se pudo actualizar la deuda (ni deshacerlo). Revisa Movimientos: hay un "Abono a deuda" que debes borrar o repetir el abono quedaría doble.',
-        )
-      }
+      // La categoría "Intereses" (si se creó arriba) se deja aunque falle el
+      // resto: es inocua y se reutiliza en el siguiente intento.
+      await ejecutarConCompensacion([
+        {
+          // 1) Movimientos del abono, en una sola escritura.
+          nombre: 'registrar el abono',
+          hacer: () => appendRows('Movimientos', filas),
+          deshacer: () => deleteRowsByIds('Movimientos', filas.map((f) => f.id)),
+          pendiente: `Hay un "Abono a deuda con ${deuda.acreedor}" en Movimientos que debes borrar; si repites el abono quedaría doble.`,
+        },
+        {
+          // 2) Actualiza la deuda (solo suma el capital).
+          nombre: 'actualizar la deuda',
+          hacer: () =>
+            updateRowById('Deudas', deuda.id, {
+              ...deuda,
+              monto_pagado: plan.nuevoPagado,
+              estado: plan.nuevoEstado,
+            }),
+          deshacer: () => updateRowById('Deudas', deuda.id, deuda),
+          pendiente: `Revisa en Deudas que lo pagado a ${deuda.acreedor} sea ${formatCOP(deuda.monto_pagado)}.`,
+        },
+      ])
       await onGuardado()
     } catch (e) {
       setError(e instanceof Error ? e.message : 'No se pudo registrar el abono.')
@@ -740,10 +739,23 @@ function EliminarDeuda({
     setGuardando(true)
     setError(null)
     try {
+      const pasos: Paso[] = []
       if (revertir && enlazados.length > 0) {
-        await deleteRowsByIds('Movimientos', enlazados.map((m) => m.id))
+        pasos.push({
+          nombre: 'borrar los movimientos de la deuda',
+          hacer: () => deleteRowsByIds('Movimientos', enlazados.map((m) => m.id)),
+          // Vuelve a agregar solo los que falten (quedan al final de la hoja).
+          deshacer: () => reinsertarSiFaltan('Movimientos', enlazados),
+          pendiente: `Se borraron los movimientos de la deuda con ${deuda.acreedor} pero la deuda sigue; vuelve a registrarlos o borra también la deuda.`,
+        })
       }
-      await deleteRowById('Deudas', deuda.id)
+      pasos.push({
+        nombre: 'eliminar la deuda',
+        hacer: () => deleteRowById('Deudas', deuda.id),
+        deshacer: () => reinsertarSiFaltan('Deudas', [deuda]),
+        pendiente: `Revisa en Deudas si la deuda con ${deuda.acreedor} sigue o no.`,
+      })
+      await ejecutarConCompensacion(pasos)
       await onGuardado()
     } catch (e) {
       setError(e instanceof Error ? e.message : 'No se pudo eliminar la deuda.')

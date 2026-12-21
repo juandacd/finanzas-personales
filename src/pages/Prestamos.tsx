@@ -1,5 +1,12 @@
 import { useState } from 'react'
-import { appendRow, deleteRowById, generarId, updateRowById } from '@/lib/sheets'
+import {
+  appendRow,
+  deleteRowById,
+  generarId,
+  reinsertarSiFaltan,
+  updateRowById,
+} from '@/lib/sheets'
+import { ejecutarConCompensacion, type Paso } from '@/lib/transacciones'
 import { useFinanzas, type PrestamoCalculado } from '@/lib/FinanzasContext'
 import type { EstadoPrestamoCalc } from '@/lib/calculos'
 import { formatCOP, hoyLocal, parseMontoInput } from '@/lib/format'
@@ -282,38 +289,55 @@ function FormPrestamo({
     setError(null)
     try {
       if (modo === 'nuevo') {
+        // Ids generados antes de escribir: el deshacer sabe qué fila borrar.
         const movId = generarId()
-        // 1) Movimiento de otorgamiento (resta bolsillo y cuenta).
-        await appendRow('Movimientos', {
-          id: movId,
-          fecha: fechaPrestamo,
-          tipo: 'prestamo_otorgado',
-          monto: montoNum,
-          bolsillo_id: bolsilloId,
-          bolsillo_destino_id: '',
-          cuenta_id: cuentaId,
-          cuenta_destino_id: '',
-          categoria_id: '',
-          descripcion: `Préstamo a ${persona.trim()}`,
-          gasto_fijo_id: '',
-          origen: 'manual',
-          conciliado: false,
-          grupo_id: '',
-          es_quincena: false,
-        })
-        // 2) Fila en Prestamos.
-        await appendRow('Prestamos', {
-          id: generarId(),
-          persona: persona.trim(),
-          monto: montoNum,
-          fecha_prestamo: fechaPrestamo,
-          fecha_esperada: fechaEsperada,
-          monto_pagado: 0,
-          estado: 'pendiente',
-          tipo_registro: 'en_app',
-          movimiento_id: movId,
-          notas: notas.trim(),
-        })
+        const prestamoId = generarId()
+        const nombre = persona.trim()
+        await ejecutarConCompensacion([
+          {
+            // 1) Movimiento de otorgamiento (resta bolsillo y cuenta).
+            nombre: 'registrar la salida del dinero',
+            hacer: () =>
+              appendRow('Movimientos', {
+                id: movId,
+                fecha: fechaPrestamo,
+                tipo: 'prestamo_otorgado',
+                monto: montoNum,
+                bolsillo_id: bolsilloId,
+                bolsillo_destino_id: '',
+                cuenta_id: cuentaId,
+                cuenta_destino_id: '',
+                categoria_id: '',
+                descripcion: `Préstamo a ${nombre}`,
+                gasto_fijo_id: '',
+                origen: 'manual',
+                conciliado: false,
+                grupo_id: '',
+                es_quincena: false,
+              }),
+            deshacer: () => deleteRowById('Movimientos', movId),
+            pendiente: `Borra en Movimientos "Préstamo a ${nombre}" de ${formatCOP(montoNum)} o tu saldo quedará más bajo de lo real.`,
+          },
+          {
+            // 2) Fila en Prestamos.
+            nombre: 'guardar el préstamo',
+            hacer: () =>
+              appendRow('Prestamos', {
+                id: prestamoId,
+                persona: nombre,
+                monto: montoNum,
+                fecha_prestamo: fechaPrestamo,
+                fecha_esperada: fechaEsperada,
+                monto_pagado: 0,
+                estado: 'pendiente',
+                tipo_registro: 'en_app',
+                movimiento_id: movId,
+                notas: notas.trim(),
+              }),
+            deshacer: () => deleteRowById('Prestamos', prestamoId),
+            pendiente: `Revisa en Préstamos si quedó el préstamo a ${nombre} y bórralo si sobra.`,
+          },
+        ])
       } else if (p) {
         // Editar: solo campos de la ficha (no toca movimientos/saldos).
         await updateRowById('Prestamos', p.id, {
@@ -488,32 +512,47 @@ function RegistrarPago({
     setGuardando(true)
     setError(null)
     try {
-      // 1) Movimiento de devolución (suma bolsillo y cuenta).
-      await appendRow('Movimientos', {
-        id: generarId(),
-        fecha,
-        tipo: 'prestamo_devuelto',
-        monto: montoNum,
-        bolsillo_id: bolsilloId,
-        bolsillo_destino_id: '',
-        cuenta_id: cuentaId,
-        cuenta_destino_id: '',
-        categoria_id: '',
-        descripcion: `Abono de ${prestamo.persona}`,
-        gasto_fijo_id: '',
-        origen: 'manual',
-        conciliado: false,
-        grupo_id: '',
-        es_quincena: false,
-      })
-      // 2) Actualiza el préstamo.
+      const movId = generarId()
       const monto = Number(prestamo.monto) || 0
       const nuevoPagado = (Number(prestamo.monto_pagado) || 0) + montoNum
-      await updateRowById('Prestamos', prestamo.id, {
-        ...prestamo,
-        monto_pagado: nuevoPagado,
-        estado: estadoGuardado(nuevoPagado, monto),
-      })
+      await ejecutarConCompensacion([
+        {
+          // 1) Movimiento de devolución (suma bolsillo y cuenta).
+          nombre: 'registrar el dinero recibido',
+          hacer: () =>
+            appendRow('Movimientos', {
+              id: movId,
+              fecha,
+              tipo: 'prestamo_devuelto',
+              monto: montoNum,
+              bolsillo_id: bolsilloId,
+              bolsillo_destino_id: '',
+              cuenta_id: cuentaId,
+              cuenta_destino_id: '',
+              categoria_id: '',
+              descripcion: `Abono de ${prestamo.persona}`,
+              gasto_fijo_id: '',
+              origen: 'manual',
+              conciliado: false,
+              grupo_id: '',
+              es_quincena: false,
+            }),
+          deshacer: () => deleteRowById('Movimientos', movId),
+          pendiente: `Borra en Movimientos "Abono de ${prestamo.persona}" de ${formatCOP(montoNum)}; si repites el pago quedaría doble.`,
+        },
+        {
+          // 2) Actualiza el préstamo.
+          nombre: 'actualizar el préstamo',
+          hacer: () =>
+            updateRowById('Prestamos', prestamo.id, {
+              ...prestamo,
+              monto_pagado: nuevoPagado,
+              estado: estadoGuardado(nuevoPagado, monto),
+            }),
+          deshacer: () => updateRowById('Prestamos', prestamo.id, prestamo),
+          pendiente: `Revisa en Préstamos que lo pagado por ${prestamo.persona} sea ${formatCOP(Number(prestamo.monto_pagado) || 0)}.`,
+        },
+      ])
       await onGuardado()
     } catch (e) {
       setError(e instanceof Error ? e.message : 'No se pudo registrar el pago.')
@@ -601,6 +640,7 @@ function EliminarPrestamo({
   onGuardado: () => void | Promise<void>
 }) {
   const { prestamo } = pc
+  const { movimientos } = useFinanzas()
   const puedeRevertir =
     prestamo.tipo_registro === 'en_app' && !!prestamo.movimiento_id
   const [revertir, setRevertir] = useState(false)
@@ -611,11 +651,25 @@ function EliminarPrestamo({
     setGuardando(true)
     setError(null)
     try {
+      const pasos: Paso[] = []
       // Opción: revertir el movimiento de otorgamiento (la plata vuelve al saldo).
       if (puedeRevertir && revertir) {
-        await deleteRowById('Movimientos', prestamo.movimiento_id)
+        // Copia del movimiento para poder restaurarlo si falla lo siguiente.
+        const mov = movimientos.find((m) => m.id === prestamo.movimiento_id)
+        pasos.push({
+          nombre: 'revertir la salida del dinero',
+          hacer: () => deleteRowById('Movimientos', prestamo.movimiento_id),
+          deshacer: mov ? () => reinsertarSiFaltan('Movimientos', [mov]) : undefined,
+          pendiente: `Se borró el movimiento "Préstamo a ${prestamo.persona}" pero el préstamo sigue; vuelve a registrarlo o borra también el préstamo.`,
+        })
       }
-      await deleteRowById('Prestamos', prestamo.id)
+      pasos.push({
+        nombre: 'eliminar el préstamo',
+        hacer: () => deleteRowById('Prestamos', prestamo.id),
+        deshacer: () => reinsertarSiFaltan('Prestamos', [prestamo]),
+        pendiente: `Revisa en Préstamos si el préstamo a ${prestamo.persona} sigue o no.`,
+      })
+      await ejecutarConCompensacion(pasos)
       await onGuardado()
     } catch (e) {
       setError(e instanceof Error ? e.message : 'No se pudo eliminar el préstamo.')
