@@ -37,7 +37,7 @@ export default function Metas() {
         <button
           type="button"
           onClick={() => setForm({ modo: 'nuevo' })}
-          className="rounded-lg bg-brand-500 px-4 py-2 text-sm font-medium text-white hover:bg-brand-600"
+          className="rounded-lg bg-brand-500 px-4 py-2 text-sm font-medium text-white hover:bg-brand-600 min-h-[44px] min-w-[44px] sm:min-h-0 sm:min-w-0 inline-flex items-center justify-center"
         >
           + Meta
         </button>
@@ -188,7 +188,7 @@ function MetaCard({
 
       {/* Barra de progreso */}
       <div className="mt-3">
-        <div className="h-2.5 w-full overflow-hidden rounded-full bg-slate-100 dark:bg-slate-700">
+        <div className="h-2.5 w-full overflow-hidden rounded-full bg-slate-100 dark:bg-slate-700" role="progressbar" aria-valuenow={Math.round(progreso.porcentaje)} aria-valuemin={0} aria-valuemax={100} aria-label={`Progreso de ${meta.nombre}`}>
           <div
             className="h-full rounded-full"
             style={{ width: `${progreso.porcentaje}%`, backgroundColor: color }}
@@ -222,25 +222,25 @@ function MetaCard({
 
       <div className="mt-4 flex flex-wrap gap-2">
         {!progreso.cumplida && (
-          <button
+          <button aria-label={`Aportar a la meta ${meta.nombre}`}
             type="button"
             onClick={onAportar}
-            className="rounded-lg bg-brand-500 px-3 py-1.5 text-sm font-medium text-white hover:bg-brand-600"
+            className="rounded-lg bg-brand-500 px-3 py-1.5 text-sm font-medium text-white hover:bg-brand-600 min-h-[44px] min-w-[44px] sm:min-h-0 sm:min-w-0 inline-flex items-center justify-center"
           >
             Aportar
           </button>
         )}
-        <button
+        <button aria-label={`Editar meta ${meta.nombre}`}
           type="button"
           onClick={onEditar}
-          className="rounded-lg border border-slate-300 dark:border-slate-600 px-3 py-1.5 text-sm font-medium text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-700/50"
+          className="rounded-lg border border-slate-300 dark:border-slate-600 px-3 py-1.5 text-sm font-medium text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-700/50 min-h-[44px] min-w-[44px] sm:min-h-0 sm:min-w-0 inline-flex items-center justify-center"
         >
           Editar
         </button>
-        <button
+        <button aria-label={`Eliminar meta ${meta.nombre}`}
           type="button"
           onClick={onEliminar}
-          className="rounded-lg px-3 py-1.5 text-sm font-medium text-red-600 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-900/30"
+          className="rounded-lg px-3 py-1.5 text-sm font-medium text-red-600 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-900/30 min-h-[44px] min-w-[44px] sm:min-h-0 sm:min-w-0 inline-flex items-center"
         >
           Eliminar
         </button>
@@ -413,7 +413,7 @@ function FormMeta({
                 type="button"
                 onClick={() => setColor(c)}
                 className={[
-                  'h-7 w-7 rounded-full',
+                  "relative h-7 w-7 rounded-full before:absolute before:-inset-2 before:content-['']",
                   color === c ? 'ring-2 ring-slate-900 ring-offset-2' : '',
                 ].join(' ')}
                 style={{ backgroundColor: c }}
@@ -609,7 +609,7 @@ function AportarModal({
           <button
             type="button"
             onClick={onCerrar}
-            className="rounded-lg bg-brand-500 px-4 py-2 text-sm font-medium text-white hover:bg-brand-600"
+            className="rounded-lg bg-brand-500 px-4 py-2 text-sm font-medium text-white hover:bg-brand-600 min-h-[44px] min-w-[44px] sm:min-h-0 sm:min-w-0 inline-flex items-center justify-center"
           >
             ¡Listo!
           </button>
@@ -664,7 +664,7 @@ function AportarModal({
               ))}
             </select>
             {seExcede && (
-              <label className="mt-2 flex items-center gap-2 text-sm text-amber-700 dark:text-amber-400">
+              <label className="mt-2 flex items-center gap-2 text-sm text-amber-700 dark:text-amber-400 min-h-[44px] sm:min-h-0">
                 <input
                   type="checkbox"
                   checked={confirmarExceso}
@@ -728,7 +728,7 @@ function BotonModo({
       type="button"
       onClick={onClick}
       className={[
-        'rounded-md px-3 py-2 text-xs font-medium transition-colors',
+        'min-h-[44px] rounded-md px-3 py-2 text-xs font-medium transition-colors sm:min-h-0',
         activo ? 'bg-white dark:bg-slate-800 text-brand-700 dark:text-brand-300 shadow-sm' : 'text-slate-500 dark:text-slate-400 hover:text-slate-700 dark:hover:text-slate-300',
       ].join(' ')}
     >

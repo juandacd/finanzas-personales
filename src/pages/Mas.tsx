@@ -11,7 +11,7 @@ export default function Mas() {
           <li key={to}>
             <Link
               to={to}
-              className="flex min-h-[64px] items-center gap-4 rounded-xl border border-slate-200 bg-white px-4 py-3 shadow-sm hover:bg-slate-50 active:bg-slate-100 dark:border-slate-700 dark:bg-slate-800 dark:hover:bg-slate-700/50"
+              className="flex min-h-[64px] items-center gap-4 rounded-xl border border-slate-200 bg-white px-4 py-3 shadow-sm hover:bg-slate-50 active:bg-slate-100 dark:border-slate-700 dark:bg-slate-800 dark:hover:bg-slate-700/50 min-h-[44px] min-w-[44px] sm:min-h-0 sm:min-w-0 items-center justify-center"
             >
               <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-brand-50 text-brand-600 dark:bg-brand-900/30 dark:text-brand-300">
                 <Icon className="h-6 w-6" />

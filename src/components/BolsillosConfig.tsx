@@ -161,27 +161,27 @@ export default function BolsillosConfig() {
             className="rounded-lg border border-slate-200 dark:border-slate-700 p-3"
           >
             <div className="grid grid-cols-1 gap-2 sm:grid-cols-[1fr_auto_auto]">
-              <input
+              <input aria-label="Nombre del bolsillo"
                 type="text"
                 value={f.nombre}
                 onChange={(e) => cambiar(f.key, 'nombre', e.target.value)}
                 placeholder="Nombre"
-                className="rounded-md border border-slate-300 dark:border-slate-600 px-3 py-2 text-sm dark:bg-slate-700 dark:text-slate-100 focus:border-brand-500 focus:outline-none focus:ring-1 focus:ring-brand-500"
+                className="rounded-md border border-slate-300 dark:border-slate-600 px-3 py-2 text-base sm:text-sm dark:bg-slate-700 dark:text-slate-100 focus:border-brand-500 focus:outline-none focus:ring-1 focus:ring-brand-500"
               />
               <div className="flex items-center gap-1">
-                <input
+                <input aria-label="Porcentaje del bolsillo"
                   type="text"
                   inputMode="decimal"
                   value={f.porcentaje}
                   onChange={(e) => cambiar(f.key, 'porcentaje', e.target.value)}
-                  className="w-20 rounded-md border border-slate-300 dark:border-slate-600 px-2 py-2 text-right text-sm dark:bg-slate-700 dark:text-slate-100 focus:border-brand-500 focus:outline-none focus:ring-1 focus:ring-brand-500"
+                  className="w-20 rounded-md border border-slate-300 dark:border-slate-600 px-2 py-2 text-right text-base sm:text-sm dark:bg-slate-700 dark:text-slate-100 focus:border-brand-500 focus:outline-none focus:ring-1 focus:ring-brand-500"
                 />
                 <span className="text-sm text-slate-400 dark:text-slate-500">%</span>
               </div>
-              <select
+              <select aria-label="Tipo de bolsillo"
                 value={f.tipo}
                 onChange={(e) => cambiar(f.key, 'tipo', e.target.value)}
-                className="rounded-md border border-slate-300 dark:border-slate-600 px-2 py-2 text-sm dark:bg-slate-700 dark:text-slate-100 focus:border-brand-500 focus:outline-none focus:ring-1 focus:ring-brand-500"
+                className="rounded-md border border-slate-300 dark:border-slate-600 px-2 py-2 text-base sm:text-sm dark:bg-slate-700 dark:text-slate-100 focus:border-brand-500 focus:outline-none focus:ring-1 focus:ring-brand-500"
               >
                 <option value="acumula">{etiquetaBolsillo('acumula')}</option>
                 <option value="gasto">{etiquetaBolsillo('gasto')}</option>
@@ -196,20 +196,21 @@ export default function BolsillosConfig() {
                     type="button"
                     onClick={() => cambiar(f.key, 'color', c)}
                     className={[
-                      'h-5 w-5 rounded-full',
+                      "relative h-5 w-5 rounded-full before:absolute before:-inset-3 before:content-['']",
                       f.color === c ? 'ring-2 ring-slate-900 dark:ring-slate-100 ring-offset-1' : '',
                     ].join(' ')}
                     style={{ backgroundColor: c }}
                     aria-label={`Color ${c}`}
+                    aria-pressed={f.color === c}
                   />
                 ))}
               </div>
-              <button
+              <button aria-label={`${f.nuevo ? 'Quitar' : 'Eliminar'} bolsillo ${f.nombre || 'sin nombre'}`}
                 type="button"
                 onClick={() =>
                   f.nuevo ? quitarNuevo(f.key) : setAEliminar(f)
                 }
-                className="text-xs font-medium text-red-600 dark:text-red-400 hover:underline"
+                className="text-xs font-medium text-red-600 dark:text-red-400 hover:underline min-h-[44px] min-w-[44px] sm:min-h-0 sm:min-w-0 inline-flex items-center"
               >
                 {f.nuevo ? 'Quitar' : 'Eliminar'}
               </button>
@@ -221,7 +222,7 @@ export default function BolsillosConfig() {
       <button
         type="button"
         onClick={agregar}
-        className="w-full rounded-lg border border-dashed border-slate-300 dark:border-slate-600 py-2 text-sm font-medium text-slate-500 dark:text-slate-400 hover:bg-slate-50 dark:hover:bg-slate-700/50"
+        className="w-full rounded-lg border border-dashed border-slate-300 dark:border-slate-600 py-2 text-sm font-medium text-slate-500 dark:text-slate-400 hover:bg-slate-50 dark:hover:bg-slate-700/50 min-h-[44px] min-w-[44px] sm:min-h-0 sm:min-w-0"
       >
         + Agregar bolsillo
       </button>
@@ -257,7 +258,7 @@ export default function BolsillosConfig() {
           type="button"
           onClick={guardar}
           disabled={!puedeGuardar}
-          className="rounded-lg bg-brand-500 px-4 py-2 text-sm font-medium text-white hover:bg-brand-600 disabled:cursor-not-allowed disabled:opacity-50"
+          className="rounded-lg bg-brand-500 px-4 py-2 text-sm font-medium text-white hover:bg-brand-600 disabled:cursor-not-allowed disabled:opacity-50 min-h-[44px] min-w-[44px] sm:min-h-0 sm:min-w-0 inline-flex items-center justify-center"
         >
           {guardando ? 'Guardando…' : 'Guardar cambios'}
         </button>
@@ -453,7 +454,7 @@ function ModalEliminar({
             type="button"
             data-cancelar
             onClick={onCerrar}
-            className="px-4 py-2 text-sm font-medium text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-slate-200"
+            className="px-4 py-2 text-sm font-medium text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-slate-200 min-h-[44px] min-w-[44px] sm:min-h-0 sm:min-w-0 inline-flex items-center"
           >
             Cerrar
           </button>

@@ -16,7 +16,7 @@ function Barra({ meses }: { meses: number }) {
   const color =
     meses < 1 ? 'bg-red-500' : meses < 3 ? 'bg-amber-500' : 'bg-brand-500'
   return (
-    <div className="mt-1.5 h-2.5 w-full overflow-hidden rounded-full bg-slate-100 dark:bg-slate-700">
+    <div className="mt-1.5 h-2.5 w-full overflow-hidden rounded-full bg-slate-100 dark:bg-slate-700" role="progressbar" aria-valuenow={Math.round(Math.min(100, (meses / MESES_BARRA) * 100))} aria-valuemin={0} aria-valuemax={100} aria-label="Meses de gasto que cubre tu dinero">
       <div
         className={`h-full ${color}`}
         style={{ width: `${Math.min(100, (meses / MESES_BARRA) * 100)}%` }}
@@ -123,7 +123,7 @@ export default function AutonomiaCard() {
         )}
       </div>
 
-      <label className="mt-3 flex cursor-pointer items-center gap-2 text-xs text-slate-500 dark:text-slate-400">
+      <label className="mt-3 flex cursor-pointer items-center gap-2 text-xs text-slate-500 dark:text-slate-400 min-h-[44px] sm:min-h-0">
         <input
           type="checkbox"
           checked={incluirMetas}

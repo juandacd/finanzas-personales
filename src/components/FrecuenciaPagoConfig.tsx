@@ -12,7 +12,7 @@ import {
   type Regimen,
 } from '@/lib/ciclo'
 import { formatFecha, hoyLocal } from '@/lib/format'
-import { Alerta, Ayuda, Campo, inputCls } from '@/components/ui'
+import { Alerta, Ayuda, Campo, alTeclearRadios, inputCls } from '@/components/ui'
 import { AYUDA_CICLO, AYUDA_DIAS_MARGEN } from '@/lib/textos'
 import type { ConfigRow } from '@/types/sheets'
 
@@ -182,8 +182,8 @@ export default function FrecuenciaPagoConfig({
 
   return (
     <div className="space-y-4">
-      <div role="radiogroup" aria-label="Frecuencia de pago" className="grid gap-2 sm:grid-cols-2">
-        {OPCIONES.map((o) => {
+      <div role="radiogroup" aria-label="Frecuencia de pago" className="grid gap-2 sm:grid-cols-2" onKeyDown={alTeclearRadios}>
+        {OPCIONES.map((o, i) => {
           const activo = frecuencia === o.value
           return (
             <button
@@ -191,6 +191,7 @@ export default function FrecuenciaPagoConfig({
               type="button"
               role="radio"
               aria-checked={activo}
+              tabIndex={activo || (!frecuencia && i === 0) ? 0 : -1}
               onClick={() => elegir(o.value)}
               className={[
                 'rounded-lg border p-3 text-left transition-colors',
@@ -277,7 +278,7 @@ export default function FrecuenciaPagoConfig({
             Opciones avanzadas
           </summary>
           <div className="mt-3 space-y-4">
-            <label className="flex cursor-pointer items-start gap-3">
+            <label className="flex cursor-pointer items-start gap-3 min-h-[44px] sm:min-h-0">
               <input
                 type="checkbox"
                 checked={mostrarAutonomia}
@@ -341,7 +342,7 @@ export default function FrecuenciaPagoConfig({
         type="button"
         onClick={guardar}
         disabled={!diaValido || !ventanaValida || guardando || sinCambios}
-        className="rounded-lg bg-brand-500 px-5 py-2.5 text-sm font-medium text-white hover:bg-brand-600 disabled:cursor-not-allowed disabled:opacity-50"
+        className="rounded-lg bg-brand-500 px-5 py-2.5 text-sm font-medium text-white hover:bg-brand-600 disabled:cursor-not-allowed disabled:opacity-50 min-h-[44px] min-w-[44px] sm:min-h-0 sm:min-w-0 inline-flex items-center justify-center"
       >
         {guardando ? 'Guardando…' : onboarding ? 'Continuar' : 'Guardar'}
       </button>

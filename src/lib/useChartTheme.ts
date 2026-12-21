@@ -1,12 +1,22 @@
-import { useMemo } from 'react'
+import { useMemo, useSyncExternalStore } from 'react'
 
-/** Colores de gráficos adaptados al tema actual. */
+/** Suscripción al cambio de tema: la clase "dark" de <html> (la pone useTema). */
+function suscribir(avisar: () => void) {
+  const obs = new MutationObserver(avisar)
+  obs.observe(document.documentElement, { attributes: true, attributeFilter: ['class'] })
+  return () => obs.disconnect()
+}
+
+function esOscuro() {
+  return document.documentElement.classList.contains('dark')
+}
+
+/** Colores de gráficos adaptados al tema actual (se actualizan sin recargar). */
 export function useChartTheme() {
-  const dark = typeof document !== 'undefined'
-    ? document.documentElement.classList.contains('dark')
-    : false
+  const dark = useSyncExternalStore(suscribir, esOscuro, () => false)
 
   return useMemo(() => ({
+    dark,
     gridStroke: dark ? '#334155' : '#f1f5f9',       // slate-700 : slate-100
     tickFill: dark ? '#94a3b8' : '#64748b',          // slate-400 : slate-500
     tooltipStyle: {

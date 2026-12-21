@@ -44,7 +44,7 @@ export default function PrimerosPasos() {
           type="button"
           disabled={ocupado}
           onClick={() => void escribir(CLAVES_ONBOARDING.checklistOculta, 'true')}
-          className="text-sm text-slate-500 hover:underline disabled:opacity-50 dark:text-slate-400"
+          className="text-sm text-slate-500 hover:underline disabled:opacity-50 dark:text-slate-400 min-h-[44px] min-w-[44px] sm:min-h-0 sm:min-w-0 inline-flex items-center"
         >
           Ocultar
         </button>
@@ -67,7 +67,7 @@ export default function PrimerosPasos() {
           type="button"
           disabled={ocupado}
           onClick={() => void escribir(CLAVES_ONBOARDING.pospuesto, 'false')}
-          className="mt-3 text-sm font-medium text-brand-600 hover:underline disabled:opacity-50 dark:text-brand-400"
+          className="mt-3 text-sm font-medium text-brand-600 hover:underline disabled:opacity-50 dark:text-brand-400 min-h-[44px] min-w-[44px] sm:min-h-0 sm:min-w-0 inline-flex items-center"
         >
           Continuar asistente
         </button>

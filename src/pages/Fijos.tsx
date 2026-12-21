@@ -148,7 +148,7 @@ export default function Fijos() {
         <button
           type="button"
           onClick={() => setForm({ modo: 'nuevo' })}
-          className="rounded-lg bg-brand-500 px-4 py-2 text-sm font-medium text-white hover:bg-brand-600"
+          className="rounded-lg bg-brand-500 px-4 py-2 text-sm font-medium text-white hover:bg-brand-600 min-h-[44px] min-w-[44px] sm:min-h-0 sm:min-w-0 inline-flex items-center justify-center"
         >
           + Gasto fijo
         </button>
@@ -207,6 +207,7 @@ export default function Fijos() {
                   <p className="font-semibold text-slate-900 dark:text-slate-100">{formatCOP(gf.monto)}</p>
                   <div className="mt-2 flex items-center justify-end gap-3">
                     <Switch
+                      nombre={`Gasto fijo ${gf.nombre} activo`}
                       activo={gf.activo}
                       disabled={ocupadoId === gf.id}
                       onChange={() => toggleActivo(gf)}
@@ -216,8 +217,8 @@ export default function Fijos() {
                     <button
                       type="button"
                       onClick={() => setForm({ modo: 'editar', gasto: gf })}
-                      className="text-brand-600 dark:text-brand-400 hover:underline"
-                      aria-label="Editar gasto fijo"
+                      className="text-brand-600 dark:text-brand-400 hover:underline min-h-[44px] min-w-[44px] sm:min-h-0 sm:min-w-0 inline-flex items-center"
+                      aria-label={`Editar gasto fijo ${gf.nombre}`}
                     >
                       Editar
                     </button>
@@ -227,8 +228,8 @@ export default function Fijos() {
                         setErrorAccion(null)
                         setConfirmar(gf)
                       }}
-                      className="text-red-600 dark:text-red-400 hover:underline"
-                      aria-label="Borrar gasto fijo"
+                      className="text-red-600 dark:text-red-400 hover:underline min-h-[44px] min-w-[44px] sm:min-h-0 sm:min-w-0 inline-flex items-center"
+                      aria-label={`Borrar gasto fijo ${gf.nombre}`}
                     >
                       Borrar
                     </button>
@@ -238,10 +239,10 @@ export default function Fijos() {
 
               {gf.activo && (
                 <div className="mt-3 border-t border-slate-100 dark:border-slate-700/50 pt-3">
-                  <button
+                  <button aria-label={`Registrar pago de ${gf.nombre}`}
                     type="button"
                     onClick={() => setPago(gf)}
-                    className="rounded-lg bg-brand-500 px-3 py-1.5 text-sm font-medium text-white hover:bg-brand-600"
+                    className="rounded-lg bg-brand-500 px-3 py-1.5 text-sm font-medium text-white hover:bg-brand-600 min-h-[44px] min-w-[44px] sm:min-h-0 sm:min-w-0 inline-flex items-center justify-center"
                   >
                     Registrar pago
                   </button>
@@ -314,8 +315,10 @@ function Switch({
   activo,
   disabled,
   onChange,
+  nombre,
 }: {
   activo: boolean
+  nombre: string
   disabled?: boolean
   onChange: () => void
 }) {
@@ -324,10 +327,11 @@ function Switch({
       type="button"
       role="switch"
       aria-checked={activo}
+      aria-label={nombre}
       disabled={disabled}
       onClick={onChange}
       className={[
-        'relative inline-flex h-5 w-9 items-center rounded-full transition-colors disabled:opacity-50',
+        "relative inline-flex h-5 w-9 items-center before:absolute before:-inset-x-1 before:-inset-y-3 before:content-['']  rounded-full transition-colors disabled:opacity-50",
         activo ? 'bg-brand-500' : 'bg-slate-300',
       ].join(' ')}
     >
@@ -547,7 +551,7 @@ function FormularioGastoFijo({
           </select>
         </Campo>
 
-        <label className="flex items-center gap-2 text-sm text-slate-700 dark:text-slate-300">
+        <label className="flex items-center gap-2 text-sm text-slate-700 dark:text-slate-300 min-h-[44px] sm:min-h-0">
           <input
             type="checkbox"
             checked={activo}
@@ -754,7 +758,7 @@ function RegistrarPago({
             <p className="text-sm font-medium text-amber-800 dark:text-amber-300">
               Te pasas del saldo de este bolsillo por {formatCOP(exceso)}.
             </p>
-            <label className="mt-2 flex items-center gap-2 text-sm text-amber-800 dark:text-amber-300">
+            <label className="mt-2 flex items-center gap-2 text-sm text-amber-800 dark:text-amber-300 min-h-[44px] sm:min-h-0">
               <input
                 type="checkbox"
                 checked={confirmarExceso}

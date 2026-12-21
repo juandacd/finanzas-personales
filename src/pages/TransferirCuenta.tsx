@@ -4,7 +4,7 @@ import { appendRow, generarId } from '@/lib/sheets'
 import { useFinanzas } from '@/lib/FinanzasContext'
 import { formatCOP, hoyLocal, interpretarMonto, parseMontoInput } from '@/lib/format'
 import type { MovimientoRow } from '@/types/sheets'
-import { AvisoMonto, Campo } from '@/components/ui'
+import { AvisoMonto, Campo, inputCls } from '@/components/ui'
 
 export default function TransferirCuenta() {
   const navigate = useNavigate()
@@ -77,7 +77,7 @@ export default function TransferirCuenta() {
   return (
     <form onSubmit={confirmar} className="space-y-6">
       <div>
-        <Link to="/cuentas" className="text-sm text-brand-600 dark:text-brand-400 hover:underline">
+        <Link to="/cuentas" className="text-sm text-brand-600 dark:text-brand-400 hover:underline min-h-[44px] min-w-[44px] sm:min-h-0 sm:min-w-0 inline-flex items-center">
           ← Cuentas
         </Link>
         <h1 className="mt-1 text-2xl font-semibold text-slate-900 dark:text-slate-100">
@@ -109,7 +109,7 @@ export default function TransferirCuenta() {
             <select
               value={origenId}
               onChange={(e) => setOrigenId(e.target.value)}
-              className="w-full rounded-md border border-slate-300 dark:border-slate-600 px-3 py-2 focus:border-brand-500 focus:outline-none focus:ring-1 focus:ring-brand-500 dark:bg-slate-700 dark:text-slate-100"
+              className={inputCls}
             >
               {cuentas.map((c) => (
                 <option key={c.id} value={c.id}>
@@ -123,7 +123,7 @@ export default function TransferirCuenta() {
             <select
               value={destinoId}
               onChange={(e) => setDestinoId(e.target.value)}
-              className="w-full rounded-md border border-slate-300 dark:border-slate-600 px-3 py-2 focus:border-brand-500 focus:outline-none focus:ring-1 focus:ring-brand-500 dark:bg-slate-700 dark:text-slate-100"
+              className={inputCls}
             >
               {cuentas.map((c) => (
                 <option key={c.id} value={c.id}>
@@ -140,7 +140,7 @@ export default function TransferirCuenta() {
               type="date"
               value={fecha}
               onChange={(e) => setFecha(e.target.value)}
-              className="w-full rounded-md border border-slate-300 dark:border-slate-600 px-3 py-2 focus:border-brand-500 focus:outline-none focus:ring-1 focus:ring-brand-500 dark:bg-slate-700 dark:text-slate-100"
+              className={inputCls}
             />
           </Campo>
 
@@ -150,7 +150,7 @@ export default function TransferirCuenta() {
               value={descripcion}
               onChange={(e) => setDescripcion(e.target.value)}
               placeholder="Ej: Retiro cajero"
-              className="w-full rounded-md border border-slate-300 dark:border-slate-600 px-3 py-2 focus:border-brand-500 focus:outline-none focus:ring-1 focus:ring-brand-500 dark:bg-slate-700 dark:text-slate-100"
+              className={inputCls}
             />
           </Campo>
         </div>
@@ -166,13 +166,13 @@ export default function TransferirCuenta() {
         <button
           type="submit"
           disabled={!puedeGuardar}
-          className="rounded-lg bg-brand-500 px-5 py-2.5 text-sm font-medium text-white hover:bg-brand-600 disabled:cursor-not-allowed disabled:opacity-50"
+          className="rounded-lg bg-brand-500 px-5 py-2.5 text-sm font-medium text-white hover:bg-brand-600 disabled:cursor-not-allowed disabled:opacity-50 min-h-[44px] min-w-[44px] sm:min-h-0 sm:min-w-0 inline-flex items-center justify-center"
         >
           {guardando ? 'Guardando…' : 'Confirmar transferencia'}
         </button>
         <Link
           to="/cuentas"
-          className="text-sm font-medium text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-slate-200"
+          className="text-sm font-medium text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-slate-200 min-h-[44px] min-w-[44px] sm:min-h-0 sm:min-w-0 inline-flex items-center"
         >
           Cancelar
         </Link>

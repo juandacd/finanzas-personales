@@ -140,17 +140,17 @@ export default function CuentasConfig() {
             key={f.key}
             className="grid grid-cols-1 gap-2 rounded-lg border border-slate-200 dark:border-slate-700 p-3 sm:grid-cols-[1fr_auto_auto]"
           >
-            <input
+            <input aria-label="Nombre de la cuenta"
               type="text"
               value={f.nombre}
               onChange={(e) => cambiar(f.key, 'nombre', e.target.value)}
               placeholder="Nombre"
-              className="rounded-md border border-slate-300 dark:border-slate-600 px-3 py-2 text-sm dark:bg-slate-700 dark:text-slate-100 focus:border-brand-500 focus:outline-none focus:ring-1 focus:ring-brand-500"
+              className="rounded-md border border-slate-300 dark:border-slate-600 px-3 py-2 text-base sm:text-sm dark:bg-slate-700 dark:text-slate-100 focus:border-brand-500 focus:outline-none focus:ring-1 focus:ring-brand-500"
             />
-            <select
+            <select aria-label="Tipo de cuenta"
               value={f.tipo}
               onChange={(e) => cambiar(f.key, 'tipo', e.target.value)}
-              className="rounded-md border border-slate-300 dark:border-slate-600 px-2 py-2 text-sm dark:bg-slate-700 dark:text-slate-100 focus:border-brand-500 focus:outline-none focus:ring-1 focus:ring-brand-500"
+              className="rounded-md border border-slate-300 dark:border-slate-600 px-2 py-2 text-base sm:text-sm dark:bg-slate-700 dark:text-slate-100 focus:border-brand-500 focus:outline-none focus:ring-1 focus:ring-brand-500"
             >
               {TIPOS.map((t) => (
                 <option key={t} value={t}>
@@ -164,10 +164,10 @@ export default function CuentasConfig() {
               <span className="text-sm text-slate-500 dark:text-slate-400">
                 {formatCOP(saldos.cuentas[f.id] ?? 0)}
               </span>
-              <button
+              <button aria-label={`Eliminar cuenta ${f.nombre || "sin nombre"}`}
                 type="button"
                 onClick={() => setAEliminar(f.original)}
-                className="text-xs font-medium text-red-600 dark:text-red-400 hover:underline"
+                className="text-xs font-medium text-red-600 dark:text-red-400 hover:underline min-h-[44px] min-w-[44px] sm:min-h-0 sm:min-w-0 inline-flex items-center"
               >
                 Eliminar
               </button>
@@ -177,7 +177,7 @@ export default function CuentasConfig() {
               <select
                 value={f.bolsilloFijoId}
                 onChange={(e) => cambiar(f.key, 'bolsilloFijoId', e.target.value)}
-                className="min-w-0 rounded-md border border-slate-300 dark:border-slate-600 px-2 py-1.5 text-sm dark:bg-slate-700 dark:text-slate-100 focus:border-brand-500 focus:outline-none focus:ring-1 focus:ring-brand-500"
+                className="min-w-0 rounded-md border border-slate-300 dark:border-slate-600 px-2 py-1.5 text-base sm:text-sm dark:bg-slate-700 dark:text-slate-100 focus:border-brand-500 focus:outline-none focus:ring-1 focus:ring-brand-500"
               >
                 <option value="">Repartir por %</option>
                 {bolsillosRuta.map((b) => (
@@ -210,7 +210,7 @@ export default function CuentasConfig() {
           type="button"
           onClick={guardar}
           disabled={!puedeGuardar}
-          className="rounded-lg bg-brand-500 px-4 py-2 text-sm font-medium text-white hover:bg-brand-600 disabled:cursor-not-allowed disabled:opacity-50"
+          className="rounded-lg bg-brand-500 px-4 py-2 text-sm font-medium text-white hover:bg-brand-600 disabled:cursor-not-allowed disabled:opacity-50 min-h-[44px] min-w-[44px] sm:min-h-0 sm:min-w-0 inline-flex items-center justify-center"
         >
           {guardando ? 'Guardando…' : 'Guardar cambios'}
         </button>
@@ -223,17 +223,17 @@ export default function CuentasConfig() {
       <div className="rounded-lg border border-slate-200 dark:border-slate-700 p-3">
         <p className="mb-2 text-sm font-medium text-slate-700 dark:text-slate-300">Nueva cuenta</p>
         <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
-          <input
+          <input aria-label="Nombre de la nueva cuenta"
             type="text"
             value={nombre}
             onChange={(e) => setNombre(e.target.value)}
             placeholder="Nombre (ej. Davivienda)"
-            className="rounded-md border border-slate-300 dark:border-slate-600 px-3 py-2 text-sm dark:bg-slate-700 dark:text-slate-100 focus:border-brand-500 focus:outline-none focus:ring-1 focus:ring-brand-500"
+            className="rounded-md border border-slate-300 dark:border-slate-600 px-3 py-2 text-base sm:text-sm dark:bg-slate-700 dark:text-slate-100 focus:border-brand-500 focus:outline-none focus:ring-1 focus:ring-brand-500"
           />
-          <select
+          <select aria-label="Tipo de la nueva cuenta"
             value={tipo}
             onChange={(e) => setTipo(e.target.value)}
-            className="rounded-md border border-slate-300 dark:border-slate-600 px-2 py-2 text-sm dark:bg-slate-700 dark:text-slate-100 focus:border-brand-500 focus:outline-none focus:ring-1 focus:ring-brand-500"
+            className="rounded-md border border-slate-300 dark:border-slate-600 px-2 py-2 text-base sm:text-sm dark:bg-slate-700 dark:text-slate-100 focus:border-brand-500 focus:outline-none focus:ring-1 focus:ring-brand-500"
           >
             {TIPOS.map((t) => (
               <option key={t} value={t}>
@@ -243,13 +243,13 @@ export default function CuentasConfig() {
           </select>
           <div className="flex items-center gap-1">
             <span className="text-slate-400 dark:text-slate-500">$</span>
-            <input
+            <input aria-label="Saldo inicial de la nueva cuenta"
               type="text"
               inputMode="numeric"
               value={saldoInicial}
               onChange={(e) => setSaldoInicial(e.target.value)}
               placeholder="Saldo inicial (0)"
-              className="w-full rounded-md border border-slate-300 px-3 py-2 text-right text-sm focus:border-brand-500 focus:outline-none focus:ring-1 focus:ring-brand-500"
+              className="w-full rounded-md border border-slate-300 px-3 py-2 text-right text-base sm:text-sm focus:border-brand-500 focus:outline-none focus:ring-1 focus:ring-brand-500 dark:border-slate-600 dark:bg-slate-700 dark:text-slate-100"
             />
           </div>
         </div>
@@ -263,7 +263,7 @@ export default function CuentasConfig() {
           type="button"
           onClick={crear}
           disabled={!nombre.trim() || creando}
-          className="mt-3 rounded-lg bg-brand-500 px-4 py-2 text-sm font-medium text-white hover:bg-brand-600 disabled:cursor-not-allowed disabled:opacity-50"
+          className="mt-3 rounded-lg bg-brand-500 px-4 py-2 text-sm font-medium text-white hover:bg-brand-600 disabled:cursor-not-allowed disabled:opacity-50 min-h-[44px] min-w-[44px] sm:min-h-0 sm:min-w-0 inline-flex items-center justify-center"
         >
           {creando ? 'Agregando…' : 'Agregar cuenta'}
         </button>

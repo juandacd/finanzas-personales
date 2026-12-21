@@ -155,14 +155,14 @@ export default function SaldosIniciales() {
             <button
               type="button"
               onClick={() => aplicarReparto('porcentaje')}
-              className="rounded-lg border border-slate-300 px-3 py-1.5 text-sm text-slate-700 hover:bg-slate-50 dark:border-slate-600 dark:text-slate-200 dark:hover:bg-slate-700"
+              className="rounded-lg border border-slate-300 px-3 py-1.5 text-sm text-slate-700 hover:bg-slate-50 dark:border-slate-600 dark:text-slate-200 dark:hover:bg-slate-700 min-h-[44px] min-w-[44px] sm:min-h-0 sm:min-w-0 inline-flex items-center justify-center"
             >
               Repartir según mis %
             </button>
             <button
               type="button"
               onClick={() => aplicarReparto('todo')}
-              className="rounded-lg border border-slate-300 px-3 py-1.5 text-sm text-slate-700 hover:bg-slate-50 dark:border-slate-600 dark:text-slate-200 dark:hover:bg-slate-700"
+              className="rounded-lg border border-slate-300 px-3 py-1.5 text-sm text-slate-700 hover:bg-slate-50 dark:border-slate-600 dark:text-slate-200 dark:hover:bg-slate-700 min-h-[44px] min-w-[44px] sm:min-h-0 sm:min-w-0 inline-flex items-center justify-center"
             >
               Todo a «{primeroGasto.nombre}»
             </button>
@@ -212,7 +212,7 @@ export default function SaldosIniciales() {
           type="button"
           onClick={guardar}
           disabled={guardando}
-          className="rounded-lg bg-brand-500 px-4 py-2 text-sm font-medium text-white hover:bg-brand-600 disabled:cursor-not-allowed disabled:opacity-60"
+          className="rounded-lg bg-brand-500 px-4 py-2 text-sm font-medium text-white hover:bg-brand-600 disabled:cursor-not-allowed disabled:opacity-60 min-h-[44px] min-w-[44px] sm:min-h-0 sm:min-w-0 inline-flex items-center justify-center"
         >
           {guardando
             ? 'Guardando…'
@@ -260,12 +260,12 @@ function FilaSaldo({
       <div className="text-right">
         <div className="flex items-center gap-1">
           <span className="text-slate-400 dark:text-slate-500">$</span>
-          <input
+          <input aria-label={`Saldo inicial de ${nombre}`}
             type="text"
             inputMode="numeric"
             value={valor}
             onChange={(e) => onChange(e.target.value)}
-            className="w-32 rounded-md border border-slate-300 dark:border-slate-600 px-2 py-1.5 text-right text-sm dark:bg-slate-700 dark:text-slate-100 focus:border-brand-500 focus:outline-none focus:ring-1 focus:ring-brand-500"
+            className="w-32 rounded-md border border-slate-300 dark:border-slate-600 px-2 py-1.5 text-right text-base sm:text-sm dark:bg-slate-700 dark:text-slate-100 focus:border-brand-500 focus:outline-none focus:ring-1 focus:ring-brand-500"
             placeholder="0"
           />
         </div>

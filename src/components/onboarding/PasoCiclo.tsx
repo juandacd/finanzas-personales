@@ -3,7 +3,7 @@ import { useFinanzas } from '@/lib/FinanzasContext'
 import { guardarHistorialCiclo, upsertConfig } from '@/lib/sheets'
 import { agregarRegimen, type FrecuenciaPago, type Regimen } from '@/lib/ciclo'
 import { CLAVES_ONBOARDING } from '@/lib/onboarding'
-import { Campo, inputCls } from '@/components/ui'
+import { Campo, alTeclearRadios, inputCls } from '@/components/ui'
 
 const OPCIONES: { value: FrecuenciaPago; titulo: string; ayuda: string }[] = [
   { value: 'mensual', titulo: 'Cada mes', ayuda: 'Te pagan una vez al mes.' },
@@ -55,8 +55,8 @@ export default function PasoCiclo({
         Un <strong>ciclo</strong> es el tiempo entre un pago y el siguiente: la app lo usa para tus
         presupuestos y estadísticas.
       </p>
-      <div role="radiogroup" aria-label="Frecuencia de pago" className="grid gap-2">
-        {OPCIONES.map((o) => {
+      <div role="radiogroup" aria-label="Frecuencia de pago" className="grid gap-2" onKeyDown={alTeclearRadios}>
+        {OPCIONES.map((o, i) => {
           const activo = frecuencia === o.value
           return (
             <button
@@ -64,6 +64,7 @@ export default function PasoCiclo({
               type="button"
               role="radio"
               aria-checked={activo}
+              tabIndex={activo || (!frecuencia && i === 0) ? 0 : -1}
               onClick={() => {
                 setFrecuencia(o.value)
                 setDia('')

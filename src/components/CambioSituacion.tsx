@@ -10,8 +10,8 @@ import {
   type FrecuenciaPago,
   type Regimen,
 } from '@/lib/ciclo'
-import { hoyLocal } from '@/lib/format'
-import { Acciones, Alerta, Campo, Modal, inputCls } from '@/components/ui'
+import { formatFecha, hoyLocal } from '@/lib/format'
+import { Acciones, Alerta, Campo, Modal, alTeclearRadios, inputCls } from '@/components/ui'
 
 const DIAS_SEMANA = ['Domingo', 'Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes', 'Sábado']
 const NOMBRE_FRECUENCIA: Record<FrecuenciaPago, string> = {
@@ -226,8 +226,8 @@ export default function CambioSituacion() {
 
   return (
     <div className="space-y-4">
-      <div role="radiogroup" aria-label="Qué cambió" className="grid gap-2 sm:grid-cols-3">
-        {ESCENARIOS.map((o) => {
+      <div role="radiogroup" aria-label="Qué cambió" className="grid gap-2 sm:grid-cols-3" onKeyDown={alTeclearRadios}>
+        {ESCENARIOS.map((o, i) => {
           const activo = escenario === o.value
           return (
             <button
@@ -235,6 +235,7 @@ export default function CambioSituacion() {
               type="button"
               role="radio"
               aria-checked={activo}
+              tabIndex={activo || (!escenario && i === 0) ? 0 : -1}
               onClick={() => elegirEscenario(o.value)}
               className={[
                 'rounded-lg border p-3 text-left transition-colors',
@@ -289,7 +290,7 @@ export default function CambioSituacion() {
             type="button"
             onClick={guardar}
             disabled={!puedeGuardar}
-            className="rounded-lg bg-brand-500 px-5 py-2.5 text-sm font-medium text-white hover:bg-brand-600 disabled:cursor-not-allowed disabled:opacity-50"
+            className="rounded-lg bg-brand-500 px-5 py-2.5 text-sm font-medium text-white hover:bg-brand-600 disabled:cursor-not-allowed disabled:opacity-50 min-h-[44px] min-w-[44px] sm:min-h-0 sm:min-w-0 inline-flex items-center justify-center"
           >
             {guardando ? 'Guardando…' : 'Guardar cambio'}
           </button>
@@ -329,18 +330,18 @@ export default function CambioSituacion() {
                   )}
                 </span>
                 <span className="flex gap-3 text-xs">
-                  <button
+                  <button aria-label={`Editar cambio desde ${formatFecha(r.desde)}`}
                     type="button"
                     onClick={() => setAEditar(r)}
-                    className="font-medium text-brand-600 hover:underline dark:text-brand-400"
+                    className="font-medium text-brand-600 hover:underline dark:text-brand-400 min-h-[44px] min-w-[44px] sm:min-h-0 sm:min-w-0 inline-flex items-center"
                   >
                     Editar
                   </button>
                   {!unica && (
-                    <button
+                    <button aria-label={`Eliminar cambio desde ${formatFecha(r.desde)}`}
                       type="button"
                       onClick={() => setAEliminar(r)}
-                      className="font-medium text-red-600 hover:underline dark:text-red-400"
+                      className="font-medium text-red-600 hover:underline dark:text-red-400 min-h-[44px] min-w-[44px] sm:min-h-0 sm:min-w-0 inline-flex items-center"
                     >
                       Eliminar
                     </button>

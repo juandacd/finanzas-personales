@@ -174,7 +174,7 @@ function Velocimetro({
                 : 'sin historial'}
             </span>
           </div>
-          <div className="mt-1.5 h-2.5 w-full overflow-hidden rounded-full bg-slate-100 dark:bg-slate-700">
+          <div className="mt-1.5 h-2.5 w-full overflow-hidden rounded-full bg-slate-100 dark:bg-slate-700" role="progressbar" aria-valuenow={comparacion.promedio3Meses > 0 ? Math.min(100, Math.round((comparacion.mesActual / comparacion.promedio3Meses) * 100)) : 0} aria-valuemin={0} aria-valuemax={100} aria-label="Gasto de este mes frente al promedio">
             <div
               className={
                 comparacion.promedio3Meses > 0 && comparacion.mesActual > comparacion.promedio3Meses
@@ -210,7 +210,7 @@ function Velocimetro({
             <span>Gasto {etiquetas.articulo === 'la' ? 'de la' : 'del'} {etiquetas.singular} ({ciclo.etiqueta})</span>
             <span>{`${pct}%`}</span>
           </div>
-          <div className="mt-1.5 h-2.5 w-full overflow-hidden rounded-full bg-slate-100 dark:bg-slate-700">
+          <div className="mt-1.5 h-2.5 w-full overflow-hidden rounded-full bg-slate-100 dark:bg-slate-700" role="progressbar" aria-valuenow={Math.min(100, pct)} aria-valuemin={0} aria-valuemax={100} aria-label="Gasto del ciclo">
             <div
               className={excedido ? 'h-full bg-red-500' : 'h-full bg-brand-500'}
               style={{ width: `${pct}%` }}

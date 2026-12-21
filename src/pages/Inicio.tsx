@@ -122,7 +122,7 @@ export default function Inicio() {
                 </div>
                 <Link
                   to="/prestamos"
-                  className="shrink-0 text-xs font-medium text-brand-600 dark:text-brand-400 hover:underline"
+                  className="shrink-0 text-xs font-medium text-brand-600 dark:text-brand-400 hover:underline min-h-[44px] min-w-[44px] sm:min-h-0 sm:min-w-0 inline-flex items-center"
                 >
                   Ver todos
                 </Link>
@@ -174,7 +174,7 @@ export default function Inicio() {
                 </div>
                 <Link
                   to="/deudas"
-                  className="shrink-0 text-xs font-medium text-brand-600 dark:text-brand-400 hover:underline"
+                  className="shrink-0 text-xs font-medium text-brand-600 dark:text-brand-400 hover:underline min-h-[44px] min-w-[44px] sm:min-h-0 sm:min-w-0 inline-flex items-center"
                 >
                   Ver todas
                 </Link>
@@ -222,13 +222,13 @@ export default function Inicio() {
           <div className="mt-6 grid grid-cols-2 gap-3">
             <Link
               to="/ingreso"
-              className="rounded-xl bg-brand-500 px-4 py-4 text-center text-base font-semibold text-white shadow-sm hover:bg-brand-600"
+              className="rounded-xl bg-brand-500 px-4 py-4 text-center text-base font-semibold text-white shadow-sm hover:bg-brand-600 min-h-[44px] min-w-[44px] sm:min-h-0 sm:min-w-0 inline-flex items-center justify-center"
             >
               + Ingreso
             </Link>
             <Link
               to="/gasto"
-              className="rounded-xl border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-800 px-4 py-4 text-center text-base font-semibold text-slate-700 dark:text-slate-300 shadow-sm hover:bg-slate-50 dark:hover:bg-slate-700/50"
+              className="rounded-xl border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-800 px-4 py-4 text-center text-base font-semibold text-slate-700 dark:text-slate-300 shadow-sm hover:bg-slate-50 dark:hover:bg-slate-700/50 min-h-[44px] min-w-[44px] sm:min-h-0 sm:min-w-0 inline-flex items-center justify-center"
             >
               + Gasto
             </Link>
@@ -263,7 +263,7 @@ export default function Inicio() {
                 <h2 className="text-sm font-semibold uppercase tracking-wide text-slate-400 dark:text-slate-500">
                   Metas
                 </h2>
-                <Link to="/metas" className="text-xs font-medium text-brand-600 dark:text-brand-400 hover:underline">
+                <Link to="/metas" className="text-xs font-medium text-brand-600 dark:text-brand-400 hover:underline min-h-[44px] min-w-[44px] sm:min-h-0 sm:min-w-0 inline-flex items-center">
                   Ver todas
                 </Link>
               </div>
@@ -283,7 +283,7 @@ export default function Inicio() {
                           {formatCOP(mc.progreso.actual)} / {formatCOP(mc.progreso.objetivo)}
                         </span>
                       </div>
-                      <div className="mt-2 h-2 w-full overflow-hidden rounded-full bg-slate-100 dark:bg-slate-700">
+                      <div className="mt-2 h-2 w-full overflow-hidden rounded-full bg-slate-100 dark:bg-slate-700" role="progressbar" aria-valuenow={Math.round(mc.progreso.porcentaje)} aria-valuemin={0} aria-valuemax={100} aria-label={`Progreso de ${mc.meta.nombre}`}>
                         <div
                           className="h-full rounded-full"
                           style={{ width: `${mc.progreso.porcentaje}%`, backgroundColor: color }}
@@ -335,10 +335,10 @@ function FilaProximoPago({ pago }: { pago: ProximoPago }) {
           <span className="text-sm text-slate-500 dark:text-slate-400">{formatCOP(gasto.monto)}</span>
         </div>
       </div>
-      <Link
+      <Link aria-label={`Registrar pago de ${gasto.nombre}`}
         to="/fijos"
         state={{ pagarId: gasto.id, volverA: '/' }}
-        className="shrink-0 rounded-lg bg-brand-500 px-3 py-1.5 text-xs font-medium text-white hover:bg-brand-600"
+        className="shrink-0 rounded-lg bg-brand-500 px-3 py-1.5 text-xs font-medium text-white hover:bg-brand-600 min-h-[44px] min-w-[44px] sm:min-h-0 sm:min-w-0 inline-flex items-center justify-center"
       >
         Registrar pago
       </Link>

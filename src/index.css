@@ -8,6 +8,16 @@
   accent-color: #16a34a;
 }
 
+/* Selectores de fecha, barras de desplazamiento y controles nativos en oscuro. */
+.dark {
+  color-scheme: dark;
+}
+
+.dark body {
+  background-color: #0f172a;
+  color: #e2e8f0;
+}
+
 html,
 body,
 #root {

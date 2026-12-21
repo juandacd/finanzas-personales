@@ -207,9 +207,9 @@ export function DataProvider({ children }: { children: ReactNode }) {
 // ---------------------------------------------------------------------------
 
 const botonPrimario =
-  'rounded-lg bg-brand-500 px-4 py-2 text-sm font-medium text-white hover:bg-brand-600 disabled:opacity-60'
+  'min-h-[44px] sm:min-h-0 rounded-lg bg-brand-500 px-4 py-2 text-sm font-medium text-white hover:bg-brand-600 disabled:opacity-60'
 const botonSecundario =
-  'rounded-lg border border-slate-300 px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50 dark:border-slate-600 dark:text-slate-300 dark:hover:bg-slate-700/50'
+  'min-h-[44px] sm:min-h-0 rounded-lg border border-slate-300 px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50 dark:border-slate-600 dark:text-slate-300 dark:hover:bg-slate-700/50'
 
 function Pantalla({ children }: { children: ReactNode }) {
   return (
@@ -286,14 +286,14 @@ function YaUsasLaApp({
             <label className="block text-sm font-medium text-slate-700 dark:text-slate-300" htmlFor="enlace-hoja">
               Enlace de tu hoja
             </label>
-            <input
+            <input aria-label="Enlace o ID de tu hoja de Google"
               id="enlace-hoja"
               type="text"
               autoFocus
               value={enlace}
               onChange={(e) => setEnlace(e.target.value)}
               placeholder="https://docs.google.com/spreadsheets/d/…"
-              className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm dark:border-slate-600 dark:bg-slate-700 dark:text-slate-100"
+              className="w-full rounded-lg border border-slate-300 px-3 py-2 text-base sm:text-sm dark:border-slate-600 dark:bg-slate-700 dark:text-slate-100"
             />
             <p className="text-xs text-slate-500 dark:text-slate-400">
               En el otro dispositivo abre la hoja «Mis Finanzas - Datos» en Google Sheets y copia
@@ -309,7 +309,7 @@ function YaUsasLaApp({
 
       <p className="mt-5 text-xs text-slate-400 dark:text-slate-500">
         ¿Tu hoja está en otra cuenta de Google?{' '}
-        <button type="button" onClick={onOtraCuenta} className="underline">
+        <button type="button" onClick={onOtraCuenta} className="underline min-h-[44px] min-w-[44px] sm:min-h-0 sm:min-w-0 inline-flex items-center">
           Cerrar sesión y entrar con otra
         </button>
       </p>
@@ -373,7 +373,7 @@ function AvisoConexion({
           Conectamos tu hoja «{archivo.nombre}» (modificada el {fechaModificacion(archivo.modificado)}).
           Si querías empezar de cero, puedes cambiarla en Diagnóstico.
         </p>
-        <button type="button" onClick={onCerrar} className="shrink-0 font-semibold underline">
+        <button type="button" onClick={onCerrar} className="shrink-0 font-semibold underline min-h-[44px] min-w-[44px] sm:min-h-0 sm:min-w-0 inline-flex items-center">
           Entendido
         </button>
       </div>

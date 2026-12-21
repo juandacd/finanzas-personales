@@ -60,7 +60,7 @@ export default function Deudas() {
         <button
           type="button"
           onClick={() => setForm({ modo: 'nuevo' })}
-          className="rounded-lg bg-brand-500 px-3 py-2 text-sm font-medium text-white hover:bg-brand-600"
+          className="rounded-lg bg-brand-500 px-3 py-2 text-sm font-medium text-white hover:bg-brand-600 min-h-[44px] min-w-[44px] sm:min-h-0 sm:min-w-0 inline-flex items-center justify-center"
         >
           + Deuda
         </button>
@@ -206,25 +206,25 @@ function TarjetaDeuda({
 
       <div className="mt-4 flex flex-wrap gap-2">
         {estado !== 'pagada' && (
-          <button
+          <button aria-label={`Registrar abono a ${dc.deuda.acreedor}`}
             type="button"
             onClick={() => onAbonar(dc)}
-            className="rounded-lg bg-brand-500 px-3 py-1.5 text-sm font-medium text-white hover:bg-brand-600"
+            className="rounded-lg bg-brand-500 px-3 py-1.5 text-sm font-medium text-white hover:bg-brand-600 min-h-[44px] min-w-[44px] sm:min-h-0 sm:min-w-0 inline-flex items-center justify-center"
           >
             Registrar abono
           </button>
         )}
-        <button
+        <button aria-label={`Editar deuda con ${dc.deuda.acreedor}`}
           type="button"
           onClick={() => onEditar(dc)}
-          className="rounded-lg border border-slate-300 dark:border-slate-600 px-3 py-1.5 text-sm font-medium text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-700/50"
+          className="rounded-lg border border-slate-300 dark:border-slate-600 px-3 py-1.5 text-sm font-medium text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-700/50 min-h-[44px] min-w-[44px] sm:min-h-0 sm:min-w-0 inline-flex items-center justify-center"
         >
           Editar
         </button>
-        <button
+        <button aria-label={`Eliminar deuda con ${dc.deuda.acreedor}`}
           type="button"
           onClick={() => onEliminar(dc)}
-          className="rounded-lg px-3 py-1.5 text-sm font-medium text-red-600 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-900/30"
+          className="rounded-lg px-3 py-1.5 text-sm font-medium text-red-600 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-900/30 min-h-[44px] min-w-[44px] sm:min-h-0 sm:min-w-0 inline-flex items-center"
         >
           Eliminar
         </button>
@@ -400,7 +400,7 @@ function FormDeuda({
         {modo === 'nuevo' && (
           <>
             <div className="rounded-lg bg-slate-50 dark:bg-slate-700/50 p-3">
-              <label className="flex items-center gap-2 text-sm font-medium text-slate-700 dark:text-slate-300">
+              <label className="flex items-center gap-2 text-sm font-medium text-slate-700 dark:text-slate-300 min-h-[44px] sm:min-h-0">
                 <input
                   type="checkbox"
                   checked={recibido}
@@ -686,7 +686,7 @@ function RegistrarAbono({
               Este pago supera el saldo disponible (bolsillo {formatCOP(saldoBolsillo)}, cuenta{' '}
               {formatCOP(saldoCuenta)}).
             </p>
-            <label className="mt-2 flex items-center gap-2 text-sm text-amber-800 dark:text-amber-300">
+            <label className="mt-2 flex items-center gap-2 text-sm text-amber-800 dark:text-amber-300 min-h-[44px] sm:min-h-0">
               <input
                 type="checkbox"
                 checked={confirmarExceso}
@@ -771,7 +771,7 @@ function EliminarDeuda({
 
       {enlazados.length > 0 ? (
         <div className="mt-3 rounded-lg bg-slate-50 dark:bg-slate-700/50 p-3">
-          <label className="flex items-start gap-2 text-sm text-slate-700 dark:text-slate-300">
+          <label className="flex items-start gap-2 text-sm text-slate-700 dark:text-slate-300 min-h-[44px] sm:min-h-0">
             <input
               type="checkbox"
               checked={revertir}

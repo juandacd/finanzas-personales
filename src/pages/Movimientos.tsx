@@ -4,6 +4,7 @@ import { deleteRowById, deleteRowsByIds, updateRowById } from '@/lib/sheets'
 import { useFinanzas } from '@/lib/FinanzasContext'
 import { formatCOP, formatFecha } from '@/lib/format'
 import { ETIQUETA_MOVIMIENTO } from '@/lib/textos'
+import { Modal } from '@/components/ui'
 import { movimientoEnlazado, nombreDestino, planBorrarPagoFijo } from '@/lib/enlaces'
 import type { MovimientoRow, TipoMovimiento } from '@/types/sheets'
 
@@ -180,13 +181,13 @@ export default function Movimientos() {
         <div className="flex gap-2">
           <Link
             to="/ingreso"
-            className="rounded-lg bg-brand-500 px-3 py-2 text-sm font-medium text-white hover:bg-brand-600"
+            className="rounded-lg bg-brand-500 px-3 py-2 text-sm font-medium text-white hover:bg-brand-600 min-h-[44px] min-w-[44px] sm:min-h-0 sm:min-w-0 inline-flex items-center justify-center"
           >
             + Ingreso
           </Link>
           <Link
             to="/gasto"
-            className="rounded-lg border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-800 px-3 py-2 text-sm font-medium text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-700/50"
+            className="rounded-lg border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-800 px-3 py-2 text-sm font-medium text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-700/50 min-h-[44px] min-w-[44px] sm:min-h-0 sm:min-w-0 inline-flex items-center justify-center"
           >
             + Gasto
           </Link>
@@ -201,10 +202,10 @@ export default function Movimientos() {
 
       {/* Filtros */}
       <div className="mt-4 grid grid-cols-2 gap-2 sm:flex sm:flex-wrap sm:gap-3">
-        <select
+        <select aria-label="Filtrar por tipo de movimiento"
           value={filtroTipo}
           onChange={(e) => setFiltroTipo(e.target.value as '' | TipoMovimiento)}
-          className="min-w-0 rounded-md border border-slate-300 dark:border-slate-600 px-3 py-1.5 text-sm focus:border-brand-500 focus:outline-none dark:bg-slate-700 dark:text-slate-100"
+          className="min-w-0 rounded-md border border-slate-300 dark:border-slate-600 px-3 py-1.5 text-base sm:text-sm focus:border-brand-500 focus:outline-none dark:bg-slate-700 dark:text-slate-100"
         >
           <option value="">Todos los tipos</option>
           <option value="ingreso">Ingresos</option>
@@ -215,10 +216,10 @@ export default function Movimientos() {
           <option value="deuda_recibida">Deudas recibidas</option>
           <option value="deuda_pagada">Pagos de deuda</option>
         </select>
-        <select
+        <select aria-label="Filtrar por bolsillo"
           value={filtroBolsillo}
           onChange={(e) => setFiltroBolsillo(e.target.value)}
-          className="min-w-0 rounded-md border border-slate-300 dark:border-slate-600 px-3 py-1.5 text-sm focus:border-brand-500 focus:outline-none dark:bg-slate-700 dark:text-slate-100"
+          className="min-w-0 rounded-md border border-slate-300 dark:border-slate-600 px-3 py-1.5 text-base sm:text-sm focus:border-brand-500 focus:outline-none dark:bg-slate-700 dark:text-slate-100"
         >
           <option value="">Todos los bolsillos</option>
           {bolsillos.filter((b) => b.activo).map((b) => (
@@ -296,7 +297,7 @@ export default function Movimientos() {
                               Se gestiona en{' '}
                               <Link
                                 to={enl.destino}
-                                className="font-medium text-brand-600 dark:text-brand-400 hover:underline"
+                                className="font-medium text-brand-600 dark:text-brand-400 hover:underline min-h-[44px] min-w-[44px] sm:min-h-0 sm:min-w-0 inline-flex items-center"
                                 title={enl.motivo}
                               >
                                 {nombreDestino(enl.destino)} →
@@ -307,8 +308,8 @@ export default function Movimientos() {
                             {!enl.enlazado && (
                               <Link
                                 to={`/movimientos/${m.id}/editar`}
-                                className="text-brand-600 dark:text-brand-400 hover:underline"
-                                aria-label="Editar movimiento"
+                                className="text-brand-600 dark:text-brand-400 hover:underline min-h-[44px] min-w-[44px] sm:min-h-0 sm:min-w-0 inline-flex items-center"
+                                aria-label={`Editar ${m.descripcion || ESTILOS[m.tipo].etiqueta} ${formatFecha((m.fecha || '').slice(0, 10))}`}
                               >
                                 Editar
                               </Link>
@@ -320,8 +321,8 @@ export default function Movimientos() {
                                   setErrorBorrar(null)
                                   setConfirmar(m)
                                 }}
-                                className="text-red-600 dark:text-red-400 hover:underline"
-                                aria-label="Borrar movimiento"
+                                className="text-red-600 dark:text-red-400 hover:underline min-h-[44px] min-w-[44px] sm:min-h-0 sm:min-w-0 inline-flex items-center"
+                                aria-label={`Borrar ${m.descripcion || ESTILOS[m.tipo].etiqueta} ${formatFecha((m.fecha || '').slice(0, 10))}`}
                               >
                                 Borrar
                               </button>
@@ -346,11 +347,7 @@ export default function Movimientos() {
 
       {/* Modal de confirmación de borrado */}
       {confirmar && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4" role="dialog" aria-modal="true">
-          <div className="w-full max-w-sm rounded-xl bg-white dark:bg-slate-800 p-6 shadow-lg">
-            <h2 className="text-lg font-semibold text-slate-900 dark:text-slate-100">
-              Borrar movimiento
-            </h2>
+        <Modal titulo="Borrar movimiento" ancho="sm" onCerrar={() => { if (!borrando) setConfirmar(null) }}>
             <p className="mt-2 text-sm text-slate-600 dark:text-slate-400">
               {confirmar.descripcion || ESTILOS[confirmar.tipo].etiqueta} ·{' '}
               {formatCOP(confirmar.monto)}
@@ -372,7 +369,7 @@ export default function Movimientos() {
                     type="button"
                     onClick={() => borrar(false)}
                     disabled={borrando}
-                    className="w-full rounded-lg bg-red-600 px-4 py-2 text-sm font-medium text-white hover:bg-red-700 disabled:opacity-50"
+                    className="w-full rounded-lg bg-red-600 px-4 py-2 text-sm font-medium text-white hover:bg-red-700 disabled:opacity-50 min-h-[44px] min-w-[44px] sm:min-h-0 sm:min-w-0"
                   >
                     Borrar todo el grupo ({grupoDe(confirmar).length})
                   </button>
@@ -380,7 +377,7 @@ export default function Movimientos() {
                     type="button"
                     onClick={() => borrar(true)}
                     disabled={borrando}
-                    className="w-full rounded-lg border border-slate-300 dark:border-slate-600 px-4 py-2 text-sm font-medium text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-700/50 disabled:opacity-50"
+                    className="w-full rounded-lg border border-slate-300 dark:border-slate-600 px-4 py-2 text-sm font-medium text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-700/50 disabled:opacity-50 min-h-[44px] min-w-[44px] sm:min-h-0 sm:min-w-0"
                   >
                     Solo esta porción
                   </button>
@@ -388,7 +385,7 @@ export default function Movimientos() {
                     type="button"
                     onClick={() => setConfirmar(null)}
                     disabled={borrando}
-                    className="w-full px-4 py-2 text-sm font-medium text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-slate-200"
+                    className="w-full px-4 py-2 text-sm font-medium text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-slate-200 min-h-[44px] min-w-[44px] sm:min-h-0 sm:min-w-0"
                   >
                     Cancelar
                   </button>
@@ -421,7 +418,7 @@ export default function Movimientos() {
                     type="button"
                     onClick={() => setConfirmar(null)}
                     disabled={borrando}
-                    className="px-4 py-2 text-sm font-medium text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-slate-200"
+                    className="px-4 py-2 text-sm font-medium text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-slate-200 min-h-[44px] min-w-[44px] sm:min-h-0 sm:min-w-0 inline-flex items-center"
                   >
                     Cancelar
                   </button>
@@ -429,15 +426,14 @@ export default function Movimientos() {
                     type="button"
                     onClick={() => borrar(true)}
                     disabled={borrando || planPagoFijo?.accion === 'bloqueado'}
-                    className="rounded-lg bg-red-600 px-4 py-2 text-sm font-medium text-white hover:bg-red-700 disabled:opacity-50"
+                    className="rounded-lg bg-red-600 px-4 py-2 text-sm font-medium text-white hover:bg-red-700 disabled:opacity-50 min-h-[44px] min-w-[44px] sm:min-h-0 sm:min-w-0 inline-flex items-center justify-center"
                   >
                     {borrando ? 'Borrando…' : 'Borrar'}
                   </button>
                 </div>
               </>
             )}
-          </div>
-        </div>
+        </Modal>
       )}
     </section>
   )

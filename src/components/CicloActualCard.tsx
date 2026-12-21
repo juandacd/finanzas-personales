@@ -88,7 +88,7 @@ export default function CicloActualCard() {
           <Link
             to="/ingreso"
             state={{ pagoPrincipal: true }}
-            className="shrink-0 rounded-lg bg-brand-500 px-3 py-1.5 text-xs font-medium text-white hover:bg-brand-600"
+            className="shrink-0 rounded-lg bg-brand-500 px-3 py-1.5 text-xs font-medium text-white hover:bg-brand-600 min-h-[44px] min-w-[44px] sm:min-h-0 sm:min-w-0 inline-flex items-center justify-center"
           >
             Ya me pagaron
           </Link>

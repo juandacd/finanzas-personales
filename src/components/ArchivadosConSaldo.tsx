@@ -64,16 +64,16 @@ export default function ArchivadosConSaldo({ clase }: { clase: 'cuenta' | 'bolsi
                 type="button"
                 disabled={ocupado !== null}
                 onClick={() => void alReactivar(a)}
-                className="text-xs font-medium text-brand-600 hover:underline disabled:opacity-50 dark:text-brand-400"
+                className="text-xs font-medium text-brand-600 hover:underline disabled:opacity-50 dark:text-brand-400 min-h-[44px] min-w-[44px] sm:min-h-0 sm:min-w-0 inline-flex items-center"
               >
                 {ocupado === a.id ? 'Reactivando…' : 'Reactivar'}
               </button>
             )}
-            <button
+            <button aria-label={`Saldar ${a.nombre}`}
               type="button"
               disabled={ocupado !== null}
               onClick={() => setSaldar(a)}
-              className="text-xs font-medium text-brand-600 hover:underline disabled:opacity-50 dark:text-brand-400"
+              className="text-xs font-medium text-brand-600 hover:underline disabled:opacity-50 dark:text-brand-400 min-h-[44px] min-w-[44px] sm:min-h-0 sm:min-w-0 inline-flex items-center"
             >
               Saldar
             </button>

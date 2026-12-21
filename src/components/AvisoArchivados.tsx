@@ -18,7 +18,7 @@ export default function AvisoArchivados({ className = 'mt-4' }: { className?: st
       role="status"
     >
       {textoArchivados(r)}. Ese saldo cuenta en tu total.{' '}
-      <Link to={`/configuracion${ancla}`} className="font-medium underline">
+      <Link to={`/configuracion${ancla}`} className="font-medium underline min-h-[44px] min-w-[44px] sm:min-h-0 sm:min-w-0 inline-flex items-center">
         Reactivar o saldar
       </Link>
     </p>

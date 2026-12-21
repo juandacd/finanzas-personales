@@ -17,7 +17,7 @@ export default function Cuentas() {
         <h1 className="text-2xl font-semibold text-slate-900 dark:text-slate-100">Cuentas</h1>
         <Link
           to="/transferir"
-          className="rounded-lg bg-brand-500 px-4 py-2 text-sm font-medium text-white hover:bg-brand-600"
+          className="rounded-lg bg-brand-500 px-4 py-2 text-sm font-medium text-white hover:bg-brand-600 min-h-[44px] min-w-[44px] sm:min-h-0 sm:min-w-0 inline-flex items-center justify-center"
         >
           Transferir / Retiro
         </Link>

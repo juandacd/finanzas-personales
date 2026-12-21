@@ -61,7 +61,7 @@ export default function Prestamos() {
         <button
           type="button"
           onClick={() => setForm({ modo: 'nuevo' })}
-          className="rounded-lg bg-brand-500 px-3 py-2 text-sm font-medium text-white hover:bg-brand-600"
+          className="rounded-lg bg-brand-500 px-3 py-2 text-sm font-medium text-white hover:bg-brand-600 min-h-[44px] min-w-[44px] sm:min-h-0 sm:min-w-0 inline-flex items-center justify-center"
         >
           + Préstamo
         </button>
@@ -207,25 +207,25 @@ function TarjetaPrestamo({
 
       <div className="mt-4 flex flex-wrap gap-2">
         {estado !== 'pagado' && (
-          <button
+          <button aria-label={`Registrar pago de ${prestamo.persona}`}
             type="button"
             onClick={onPagar}
-            className="rounded-lg bg-brand-500 px-3 py-1.5 text-sm font-medium text-white hover:bg-brand-600"
+            className="rounded-lg bg-brand-500 px-3 py-1.5 text-sm font-medium text-white hover:bg-brand-600 min-h-[44px] min-w-[44px] sm:min-h-0 sm:min-w-0 inline-flex items-center justify-center"
           >
             Registrar pago
           </button>
         )}
-        <button
+        <button aria-label={`Editar préstamo a ${prestamo.persona}`}
           type="button"
           onClick={onEditar}
-          className="rounded-lg border border-slate-300 dark:border-slate-600 px-3 py-1.5 text-sm font-medium text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-700/50"
+          className="rounded-lg border border-slate-300 dark:border-slate-600 px-3 py-1.5 text-sm font-medium text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-700/50 min-h-[44px] min-w-[44px] sm:min-h-0 sm:min-w-0 inline-flex items-center justify-center"
         >
           Editar
         </button>
-        <button
+        <button aria-label={`Eliminar préstamo a ${prestamo.persona}`}
           type="button"
           onClick={onEliminar}
-          className="rounded-lg px-3 py-1.5 text-sm font-medium text-red-600 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-900/30"
+          className="rounded-lg px-3 py-1.5 text-sm font-medium text-red-600 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-900/30 min-h-[44px] min-w-[44px] sm:min-h-0 sm:min-w-0 inline-flex items-center"
         >
           Eliminar
         </button>
@@ -443,7 +443,7 @@ function FormPrestamo({
                 <p className="text-sm font-medium text-amber-800 dark:text-amber-300">
                   El bolsillo solo tiene {formatCOP(saldoBolsillo)}.
                 </p>
-                <label className="mt-2 flex items-center gap-2 text-sm text-amber-800 dark:text-amber-300">
+                <label className="mt-2 flex items-center gap-2 text-sm text-amber-800 dark:text-amber-300 min-h-[44px] sm:min-h-0">
                   <input
                     type="checkbox"
                     checked={confirmarExceso}
@@ -688,7 +688,7 @@ function EliminarPrestamo({
 
       {puedeRevertir ? (
         <div className="mt-3 space-y-3 rounded-lg bg-slate-50 dark:bg-slate-700/50 p-3 text-sm text-slate-700 dark:text-slate-300">
-          <label className="flex items-start gap-2">
+          <label className="flex items-start gap-2 min-h-[44px] sm:min-h-0">
             <input
               type="checkbox"
               checked={revertir}
@@ -732,7 +732,7 @@ function EliminarPrestamo({
                   <ul className="mt-2 space-y-1">
                     {candidatos.map((m) => (
                       <li key={m.id}>
-                        <label className="flex items-center gap-2">
+                        <label className="flex items-center gap-2 min-h-[44px] sm:min-h-0">
                           <input
                             type="checkbox"
                             checked={marcados.includes(m.id)}

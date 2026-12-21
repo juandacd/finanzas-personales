@@ -125,7 +125,7 @@ export default function Configuracion() {
       <div className="rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 shadow-sm">
         <Link
           to="/diagnostico"
-          className="flex items-center justify-between px-5 py-4 hover:bg-slate-50 dark:hover:bg-slate-700/50"
+          className="flex items-center justify-between px-5 py-4 hover:bg-slate-50 dark:hover:bg-slate-700/50 min-h-[44px] min-w-[44px] sm:min-h-0 sm:min-w-0"
         >
           <div>
             <p className="font-medium text-slate-900 dark:text-slate-100">Diagnóstico</p>

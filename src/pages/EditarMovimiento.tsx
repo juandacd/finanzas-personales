@@ -5,7 +5,7 @@ import { useFinanzas } from '@/lib/FinanzasContext'
 import { formatCOP, parseMontoInput } from '@/lib/format'
 import { movimientoEnlazado, nombreDestino } from '@/lib/enlaces'
 import type { MovimientoRow } from '@/types/sheets'
-import { Campo } from '@/components/ui'
+import { Campo, inputCls } from '@/components/ui'
 import { etiquetaMovimiento } from '@/lib/textos'
 
 export default function EditarMovimiento() {
@@ -50,7 +50,7 @@ export default function EditarMovimiento() {
   if (!original) {
     return (
       <section className="space-y-4">
-        <Link to="/movimientos" className="text-sm text-brand-600 dark:text-brand-400 hover:underline">
+        <Link to="/movimientos" className="text-sm text-brand-600 dark:text-brand-400 hover:underline min-h-[44px] min-w-[44px] sm:min-h-0 sm:min-w-0 inline-flex items-center">
           ← Movimientos
         </Link>
         <p className="text-sm text-slate-500 dark:text-slate-400">
@@ -70,7 +70,7 @@ export default function EditarMovimiento() {
   if (enlace.enlazado && enlace.destino) {
     return (
       <section className="space-y-4">
-        <Link to="/movimientos" className="text-sm text-brand-600 dark:text-brand-400 hover:underline">
+        <Link to="/movimientos" className="text-sm text-brand-600 dark:text-brand-400 hover:underline min-h-[44px] min-w-[44px] sm:min-h-0 sm:min-w-0 inline-flex items-center">
           ← Movimientos
         </Link>
         <h1 className="text-2xl font-semibold text-slate-900 dark:text-slate-100">
@@ -81,7 +81,7 @@ export default function EditarMovimiento() {
         </p>
         <Link
           to={enlace.destino}
-          className="inline-block rounded-lg bg-brand-500 px-4 py-2 text-sm font-medium text-white hover:bg-brand-600"
+          className="inline-block rounded-lg bg-brand-500 px-4 py-2 text-sm font-medium text-white hover:bg-brand-600 min-h-[44px] min-w-[44px] sm:min-h-0 sm:min-w-0"
         >
           Ir a {nombreDestino(enlace.destino)}
         </Link>
@@ -152,7 +152,7 @@ export default function EditarMovimiento() {
   return (
     <section className="space-y-6">
       <div>
-        <Link to="/movimientos" className="text-sm text-brand-600 dark:text-brand-400 hover:underline">
+        <Link to="/movimientos" className="text-sm text-brand-600 dark:text-brand-400 hover:underline min-h-[44px] min-w-[44px] sm:min-h-0 sm:min-w-0 inline-flex items-center">
           ← Movimientos
         </Link>
         <h1 className="mt-1 text-2xl font-semibold text-slate-900 dark:text-slate-100">
@@ -192,7 +192,7 @@ export default function EditarMovimiento() {
             type="date"
             value={fecha}
             onChange={(e) => setFecha(e.target.value)}
-            className="w-full rounded-md border border-slate-300 dark:border-slate-600 px-3 py-2 focus:border-brand-500 focus:outline-none focus:ring-1 focus:ring-brand-500 dark:bg-slate-700 dark:text-slate-100"
+            className={inputCls}
           />
         </Campo>
 
@@ -205,7 +205,7 @@ export default function EditarMovimiento() {
             <select
               value={bolsilloId}
               onChange={(e) => setBolsilloId(e.target.value)}
-              className="w-full rounded-md border border-slate-300 dark:border-slate-600 px-3 py-2 focus:border-brand-500 focus:outline-none focus:ring-1 focus:ring-brand-500 dark:bg-slate-700 dark:text-slate-100"
+              className={inputCls}
             >
               {bolsillosActivos.map((b) => (
                 <option key={b.id} value={b.id}>
@@ -221,7 +221,7 @@ export default function EditarMovimiento() {
             <select
               value={bolsilloDestinoId}
               onChange={(e) => setBolsilloDestinoId(e.target.value)}
-              className="w-full rounded-md border border-slate-300 dark:border-slate-600 px-3 py-2 focus:border-brand-500 focus:outline-none focus:ring-1 focus:ring-brand-500 dark:bg-slate-700 dark:text-slate-100"
+              className={inputCls}
             >
               {bolsillosActivos.map((b) => (
                 <option key={b.id} value={b.id}>
@@ -239,7 +239,7 @@ export default function EditarMovimiento() {
             <select
               value={cuentaId}
               onChange={(e) => setCuentaId(e.target.value)}
-              className="w-full rounded-md border border-slate-300 dark:border-slate-600 px-3 py-2 focus:border-brand-500 focus:outline-none focus:ring-1 focus:ring-brand-500 dark:bg-slate-700 dark:text-slate-100"
+              className={inputCls}
             >
               {cuentasActivas.map((c) => (
                 <option key={c.id} value={c.id}>
@@ -255,7 +255,7 @@ export default function EditarMovimiento() {
             <select
               value={cuentaDestinoId}
               onChange={(e) => setCuentaDestinoId(e.target.value)}
-              className="w-full rounded-md border border-slate-300 dark:border-slate-600 px-3 py-2 focus:border-brand-500 focus:outline-none focus:ring-1 focus:ring-brand-500 dark:bg-slate-700 dark:text-slate-100"
+              className={inputCls}
             >
               {cuentasActivas.map((c) => (
                 <option key={c.id} value={c.id}>
@@ -271,7 +271,7 @@ export default function EditarMovimiento() {
             <select
               value={categoriaId}
               onChange={(e) => setCategoriaId(e.target.value)}
-              className="w-full rounded-md border border-slate-300 dark:border-slate-600 px-3 py-2 focus:border-brand-500 focus:outline-none focus:ring-1 focus:ring-brand-500 dark:bg-slate-700 dark:text-slate-100"
+              className={inputCls}
             >
               <option value="">— Sin categoría —</option>
               {categoriasTipo.map((c) => (
@@ -288,7 +288,7 @@ export default function EditarMovimiento() {
             type="text"
             value={descripcion}
             onChange={(e) => setDescripcion(e.target.value)}
-            className="w-full rounded-md border border-slate-300 dark:border-slate-600 px-3 py-2 focus:border-brand-500 focus:outline-none focus:ring-1 focus:ring-brand-500 dark:bg-slate-700 dark:text-slate-100"
+            className={inputCls}
           />
         </Campo>
       </div>
@@ -304,13 +304,13 @@ export default function EditarMovimiento() {
           type="button"
           onClick={guardar}
           disabled={!puedeGuardar}
-          className="rounded-lg bg-brand-500 px-5 py-2.5 text-sm font-medium text-white hover:bg-brand-600 disabled:cursor-not-allowed disabled:opacity-50"
+          className="rounded-lg bg-brand-500 px-5 py-2.5 text-sm font-medium text-white hover:bg-brand-600 disabled:cursor-not-allowed disabled:opacity-50 min-h-[44px] min-w-[44px] sm:min-h-0 sm:min-w-0 inline-flex items-center justify-center"
         >
           {guardando ? 'Guardando…' : 'Guardar cambios'}
         </button>
         <Link
           to="/movimientos"
-          className="text-sm font-medium text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-slate-200"
+          className="text-sm font-medium text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-slate-200 min-h-[44px] min-w-[44px] sm:min-h-0 sm:min-w-0 inline-flex items-center"
         >
           Cancelar
         </Link>

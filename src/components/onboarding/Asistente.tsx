@@ -132,7 +132,7 @@ function Pantalla({ onIr }: { onIr: (ruta: string) => void }) {
             type="button"
             disabled={ocupado}
             onClick={() => void ejecutar(despues)}
-            className="text-slate-500 hover:underline disabled:opacity-50 dark:text-slate-400"
+            className="text-slate-500 hover:underline disabled:opacity-50 dark:text-slate-400 min-h-[44px] min-w-[44px] sm:min-h-0 sm:min-w-0 inline-flex items-center"
           >
             Hacer esto después
           </button>
@@ -169,7 +169,7 @@ function Pantalla({ onIr }: { onIr: (ruta: string) => void }) {
                 type="button"
                 disabled={ocupado || paso === 1}
                 onClick={() => setPaso((p) => Math.max(1, p - 1))}
-                className="rounded-md px-3 py-2 text-sm text-slate-600 hover:bg-slate-100 disabled:opacity-40 dark:text-slate-300 dark:hover:bg-slate-800"
+                className="rounded-md px-3 py-2 text-sm text-slate-600 hover:bg-slate-100 disabled:opacity-40 dark:text-slate-300 dark:hover:bg-slate-800 min-h-[44px] min-w-[44px] sm:min-h-0 sm:min-w-0 inline-flex items-center"
               >
                 Atrás
               </button>
@@ -177,7 +177,7 @@ function Pantalla({ onIr }: { onIr: (ruta: string) => void }) {
                 type="button"
                 disabled={ocupado}
                 onClick={() => void ejecutar(avanzar)}
-                className="rounded-md px-3 py-2 text-sm text-slate-600 hover:bg-slate-100 disabled:opacity-40 dark:text-slate-300 dark:hover:bg-slate-800"
+                className="rounded-md px-3 py-2 text-sm text-slate-600 hover:bg-slate-100 disabled:opacity-40 dark:text-slate-300 dark:hover:bg-slate-800 min-h-[44px] min-w-[44px] sm:min-h-0 sm:min-w-0 inline-flex items-center"
               >
                 Saltar
               </button>
@@ -185,7 +185,7 @@ function Pantalla({ onIr }: { onIr: (ruta: string) => void }) {
                 type="button"
                 disabled={ocupado || !acciones.current.puede}
                 onClick={() => void ejecutar(() => acciones.current.continuar())}
-                className="ml-auto rounded-md bg-brand-600 px-4 py-2 text-sm font-medium text-white hover:bg-brand-700 disabled:opacity-50"
+                className="ml-auto rounded-md bg-brand-600 px-4 py-2 text-sm font-medium text-white hover:bg-brand-700 disabled:opacity-50 min-h-[44px] min-w-[44px] sm:min-h-0 sm:min-w-0 inline-flex items-center justify-center"
               >
                 {ocupado ? 'Guardando…' : 'Continuar'}
               </button>
@@ -197,7 +197,7 @@ function Pantalla({ onIr }: { onIr: (ruta: string) => void }) {
                 type="button"
                 disabled={ocupado}
                 onClick={() => setPaso(3)}
-                className="rounded-md px-3 py-2 text-sm text-slate-600 hover:bg-slate-100 disabled:opacity-40 dark:text-slate-300 dark:hover:bg-slate-800"
+                className="rounded-md px-3 py-2 text-sm text-slate-600 hover:bg-slate-100 disabled:opacity-40 dark:text-slate-300 dark:hover:bg-slate-800 min-h-[44px] min-w-[44px] sm:min-h-0 sm:min-w-0 inline-flex items-center"
               >
                 Atrás
               </button>
@@ -205,7 +205,7 @@ function Pantalla({ onIr }: { onIr: (ruta: string) => void }) {
                 type="button"
                 disabled={ocupado}
                 onClick={() => void ejecutar(() => terminar('/'))}
-                className="rounded-md border border-slate-300 px-3 py-2 text-sm text-slate-700 hover:bg-slate-100 disabled:opacity-50 dark:border-slate-600 dark:text-slate-200 dark:hover:bg-slate-800"
+                className="rounded-md border border-slate-300 px-3 py-2 text-sm text-slate-700 hover:bg-slate-100 disabled:opacity-50 dark:border-slate-600 dark:text-slate-200 dark:hover:bg-slate-800 min-h-[44px] min-w-[44px] sm:min-h-0 sm:min-w-0 inline-flex items-center justify-center"
               >
                 Ir al inicio
               </button>
@@ -213,7 +213,7 @@ function Pantalla({ onIr }: { onIr: (ruta: string) => void }) {
                 type="button"
                 disabled={ocupado}
                 onClick={() => void ejecutar(() => terminar('/gasto'))}
-                className="ml-auto rounded-md bg-brand-600 px-4 py-2 text-sm font-medium text-white hover:bg-brand-700 disabled:opacity-50"
+                className="ml-auto rounded-md bg-brand-600 px-4 py-2 text-sm font-medium text-white hover:bg-brand-700 disabled:opacity-50 min-h-[44px] min-w-[44px] sm:min-h-0 sm:min-w-0 inline-flex items-center justify-center"
               >
                 Registrar mi primer gasto
               </button>

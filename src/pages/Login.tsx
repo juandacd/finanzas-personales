@@ -56,7 +56,7 @@ export default function Login() {
           type="button"
           onClick={login}
           disabled={cargando}
-          className="mt-6 flex w-full items-center justify-center gap-3 rounded-lg border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-800 px-4 py-3 text-sm font-medium text-slate-700 dark:text-slate-300 transition-colors hover:bg-slate-50 dark:hover:bg-slate-700/50 active:bg-slate-100 disabled:cursor-not-allowed disabled:opacity-60"
+          className="mt-6 flex w-full items-center justify-center gap-3 rounded-lg border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-800 px-4 py-3 text-sm font-medium text-slate-700 dark:text-slate-300 transition-colors hover:bg-slate-50 dark:hover:bg-slate-700/50 active:bg-slate-100 disabled:cursor-not-allowed disabled:opacity-60 min-h-[44px] min-w-[44px] sm:min-h-0 sm:min-w-0"
         >
           <GoogleLogo />
           {cargando ? 'Conectando…' : 'Continuar con Google'}

@@ -35,7 +35,7 @@ export default function SesionVencidaBanner() {
           type="button"
           onClick={alTocar}
           disabled={conectando}
-          className="flex w-full items-center justify-between gap-3 text-left font-medium disabled:opacity-70"
+          className="flex w-full items-center justify-between gap-3 text-left font-medium disabled:opacity-70 min-h-[44px] min-w-[44px] sm:min-h-0 sm:min-w-0"
         >
           <span>
             {conectando ? 'Reconectando…' : 'Tu sesión de Google venció. Toca para reconectar'}

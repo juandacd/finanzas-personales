@@ -61,22 +61,22 @@ export default function DeudasIniciales() {
       </p>
 
       <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
-        <input
+        <input aria-label="Acreedor"
           type="text"
           value={acreedor}
           onChange={(e) => setAcreedor(e.target.value)}
           placeholder="Acreedor (a quién le debes)"
-          className={`${inputCls} text-sm`}
+          className={`${inputCls} sm:text-sm`}
         />
         <div className="flex items-center gap-1">
           <span className="text-slate-400 dark:text-slate-500">$</span>
-          <input
+          <input aria-label="Monto que debes"
             type="text"
             inputMode="numeric"
             value={monto}
             onChange={(e) => setMonto(e.target.value)}
             placeholder="Monto que debes"
-            className={`${inputCls} text-right text-sm`}
+            className={`${inputCls} text-right sm:text-sm`}
           />
         </div>
         <label className="text-sm">
@@ -85,7 +85,7 @@ export default function DeudasIniciales() {
             type="date"
             value={fechaDeuda}
             onChange={(e) => setFechaDeuda(e.target.value)}
-            className={`${inputCls} text-sm`}
+            className={`${inputCls} sm:text-sm`}
           />
         </label>
         <label className="text-sm">
@@ -94,15 +94,15 @@ export default function DeudasIniciales() {
             type="date"
             value={fechaVence}
             onChange={(e) => setFechaVence(e.target.value)}
-            className={`${inputCls} text-sm`}
+            className={`${inputCls} sm:text-sm`}
           />
         </label>
-        <input
+        <input aria-label="Notas de la deuda"
           type="text"
           value={notas}
           onChange={(e) => setNotas(e.target.value)}
           placeholder="Notas (opcional)"
-          className={`${inputCls} text-sm sm:col-span-2`}
+          className={`${inputCls} sm:text-sm sm:col-span-2`}
         />
       </div>
 
@@ -115,7 +115,7 @@ export default function DeudasIniciales() {
           type="button"
           onClick={crear}
           disabled={!puede}
-          className="rounded-lg bg-brand-500 px-4 py-2 text-sm font-medium text-white hover:bg-brand-600 disabled:cursor-not-allowed disabled:opacity-50"
+          className="rounded-lg bg-brand-500 px-4 py-2 text-sm font-medium text-white hover:bg-brand-600 disabled:cursor-not-allowed disabled:opacity-50 min-h-[44px] min-w-[44px] sm:min-h-0 sm:min-w-0 inline-flex items-center justify-center"
         >
           {guardando ? 'Agregando…' : 'Agregar deuda inicial'}
         </button>

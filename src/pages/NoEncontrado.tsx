@@ -13,7 +13,7 @@ export default function NoEncontrado() {
       </p>
       <Link
         to="/"
-        className="mt-6 inline-block rounded-lg bg-brand-500 px-4 py-2.5 text-sm font-medium text-white hover:bg-brand-600"
+        className="mt-6 inline-block rounded-lg bg-brand-500 px-4 py-2.5 text-sm font-medium text-white hover:bg-brand-600 min-h-[44px] min-w-[44px] sm:min-h-0 sm:min-w-0"
       >
         Volver al inicio
       </Link>

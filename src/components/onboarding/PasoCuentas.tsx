@@ -52,7 +52,7 @@ export default function PasoCuentas({
         <p className="rounded-lg bg-slate-100 p-4 text-sm text-slate-700 dark:bg-slate-700/40 dark:text-slate-200">
           <strong>Ya configuraste esto.</strong> No tocamos tus cuentas para no cambiar lo que ya hiciste.
         </p>
-        <button type="button" onClick={() => void irA('/configuracion#cuentas')} className="text-sm font-medium text-brand-600 hover:underline dark:text-brand-400">
+        <button type="button" onClick={() => void irA('/configuracion#cuentas')} className="text-sm font-medium text-brand-600 hover:underline dark:text-brand-400 min-h-[44px] min-w-[44px] sm:min-h-0 sm:min-w-0 inline-flex items-center">
           Ver mis cuentas en Configuración
         </button>
       </div>
@@ -93,11 +93,11 @@ export default function PasoCuentas({
               <div className="flex-1">
                 <InputMonto etiqueta={`Saldo de ${f.nombre || 'la cuenta'}`} valor={f.saldo} onChange={(n) => cambiar(i, { saldo: n })} />
               </div>
-              <button
+              <button aria-label={`Quitar ${f.nombre || 'la cuenta'}`}
                 type="button"
                 disabled={filas.length <= 1}
                 onClick={() => setFilas((fs) => fs.filter((_, j) => j !== i))}
-                className="rounded-md px-2 py-2 text-sm text-red-600 hover:bg-red-50 disabled:opacity-40 dark:text-red-400 dark:hover:bg-red-900/20"
+                className="rounded-md px-2 py-2 text-sm text-red-600 hover:bg-red-50 disabled:opacity-40 dark:text-red-400 dark:hover:bg-red-900/20 min-h-[44px] min-w-[44px] sm:min-h-0 sm:min-w-0 inline-flex items-center"
               >
                 Quitar
               </button>
@@ -108,7 +108,7 @@ export default function PasoCuentas({
       <button
         type="button"
         onClick={() => setFilas((fs) => [...fs, { id: null, nombre: '', tipo: 'banco', saldo: 0 }])}
-        className="text-sm font-medium text-brand-600 hover:underline dark:text-brand-400"
+        className="text-sm font-medium text-brand-600 hover:underline dark:text-brand-400 min-h-[44px] min-w-[44px] sm:min-h-0 sm:min-w-0 inline-flex items-center"
       >
         + Agregar otra cuenta
       </button>

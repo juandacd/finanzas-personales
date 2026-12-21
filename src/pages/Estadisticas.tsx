@@ -37,6 +37,7 @@ import {
 } from '@/lib/ciclo'
 import { formatCOP, formatFecha } from '@/lib/format'
 import { useChartTheme } from '@/lib/useChartTheme'
+import { agruparOtros } from '@/lib/graficos'
 
 type PeriodoTipo =
   | 'cicloActual'
@@ -204,6 +205,7 @@ export default function Estadisticas() {
   // Forma común para el gráfico (evita el tipo unión mes/día).
   const datosBar = serieIngEg.map((x) => ({
     etiqueta: x.etiqueta,
+    titulo: 'dia' in x ? formatFecha(x.dia) : x.etiqueta,
     ingresos: x.ingresos,
     egresos: x.egresos,
   }))
@@ -285,9 +287,10 @@ export default function Estadisticas() {
             <button
               key={o.value}
               type="button"
+              aria-pressed={tipo === o.value}
               onClick={() => setTipo(o.value)}
               className={[
-                'rounded-full px-3 py-1.5 text-sm font-medium transition-colors',
+                'min-h-[44px] rounded-full px-3 py-1.5 text-sm font-medium transition-colors sm:min-h-0',
                 tipo === o.value
                   ? 'bg-brand-500 text-white'
                   : 'bg-white dark:bg-slate-800 text-slate-600 dark:text-slate-400 ring-1 ring-slate-200 dark:ring-slate-600 hover:bg-slate-50 dark:hover:bg-slate-700/50',
@@ -333,8 +336,8 @@ export default function Estadisticas() {
         <>
           {/* KPIs */}
           <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-            <Kpi titulo="Ingresos" valor={totales.ingresos} color="text-green-600" />
-            <Kpi titulo="Gastos" valor={totales.egresos} color="text-red-600" />
+            <Kpi titulo="↑ Ingresos" valor={totales.ingresos} color="text-green-600" />
+            <Kpi titulo="↓ Gastos" valor={totales.egresos} color="text-red-600" />
             <Kpi
               titulo="Balance neto"
               valor={totales.neto}
@@ -383,6 +386,13 @@ export default function Estadisticas() {
               <div className="h-64 w-full sm:h-72">
                 <ResponsiveContainer width="100%" height="100%">
                   <BarChart data={datosBar} margin={{ top: 8, right: 8, left: 8, bottom: 4 }}>
+                    <defs>
+                      {/* Los gastos llevan rayas: no se distinguen de los ingresos solo por el color. */}
+                      <pattern id="patron-gastos" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
+                        <rect width="6" height="6" fill="#ef4444" />
+                        <rect width="2.5" height="6" fill="#fecaca" />
+                      </pattern>
+                    </defs>
                     <CartesianGrid strokeDasharray="3 3" stroke={ct.gridStroke} />
                     <XAxis
                       dataKey="etiqueta"
@@ -396,6 +406,7 @@ export default function Estadisticas() {
                     />
                     <Tooltip
                       contentStyle={ct.tooltipStyle}
+                      labelFormatter={(l, payload) => payload?.[0]?.payload?.titulo ?? l}
                       formatter={(v, name) => [
                         formatCOP(Number(v)),
                         name === 'ingresos' ? 'Ingresos' : 'Gastos',
@@ -406,7 +417,7 @@ export default function Estadisticas() {
                       formatter={(v) => (v === 'ingresos' ? 'Ingresos' : 'Gastos')}
                     />
                     <Bar dataKey="ingresos" fill="#16a34a" radius={[4, 4, 0, 0]} />
-                    <Bar dataKey="egresos" fill="#ef4444" radius={[4, 4, 0, 0]} />
+                    <Bar dataKey="egresos" fill="url(#patron-gastos)" stroke="#ef4444" radius={[4, 4, 0, 0]} />
                   </BarChart>
                 </ResponsiveContainer>
               </div>
@@ -438,9 +449,10 @@ export default function Estadisticas() {
               <div className="flex rounded-lg bg-slate-100 dark:bg-slate-700 p-0.5 text-xs">
                 <button
                   type="button"
+                  aria-pressed={patrimonioModo === 'periodo'}
                   onClick={() => setPatrimonioModo('periodo')}
                   className={[
-                    'rounded-md px-2.5 py-1 font-medium',
+                    'min-h-[44px] rounded-md px-2.5 py-1 font-medium sm:min-h-0',
                     patrimonioModo === 'periodo' ? 'bg-white dark:bg-slate-800 shadow-sm text-brand-700 dark:text-brand-300' : 'text-slate-500 dark:text-slate-400',
                   ].join(' ')}
                 >
@@ -448,9 +460,10 @@ export default function Estadisticas() {
                 </button>
                 <button
                   type="button"
+                  aria-pressed={patrimonioModo === 'todo'}
                   onClick={() => setPatrimonioModo('todo')}
                   className={[
-                    'rounded-md px-2.5 py-1 font-medium',
+                    'min-h-[44px] rounded-md px-2.5 py-1 font-medium sm:min-h-0',
                     patrimonioModo === 'todo' ? 'bg-white dark:bg-slate-800 shadow-sm text-brand-700 dark:text-brand-300' : 'text-slate-500 dark:text-slate-400',
                   ].join(' ')}
                 >
@@ -536,10 +549,10 @@ export default function Estadisticas() {
                 <h3 className="text-sm font-semibold text-slate-700 dark:text-slate-300">
                   Evolución del saldo de un bolsillo
                 </h3>
-                <select
+                <select aria-label="Bolsillo para la evolución del saldo"
                   value={serieBolsilloId}
                   onChange={(e) => setBolsilloSerieId(e.target.value)}
-                  className="rounded-md border border-slate-300 dark:border-slate-600 px-3 py-1.5 text-sm dark:bg-slate-700 dark:text-slate-100 focus:border-brand-500 focus:outline-none"
+                  className="rounded-md border border-slate-300 dark:border-slate-600 px-3 py-1.5 text-base sm:text-sm dark:bg-slate-700 dark:text-slate-100 focus:border-brand-500 focus:outline-none"
                 >
                   {bolsillosActivos.map((b) => (
                     <option key={b.id} value={b.id}>
@@ -678,11 +691,14 @@ function TarjetaCategorias({
 }) {
   const ct = useChartTheme()
   const total = datos.reduce((a, c) => a + c.total, 0)
-  const datosPie = datos.map((c, i) => ({
-    name: c.nombre,
-    value: c.total,
-    color: PALETA[i % PALETA.length],
-  }))
+  const datosPie = agruparOtros(
+    datos.map((c, i) => ({
+      name: c.nombre,
+      value: c.total,
+      color: PALETA[i % PALETA.length],
+    })),
+    (value) => ({ name: 'Otros', value, color: '#94a3b8' }),
+  )
   return (
           <div className="rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 p-4 shadow-sm">
             <h2 className="mb-3 text-sm font-semibold text-slate-700 dark:text-slate-300">

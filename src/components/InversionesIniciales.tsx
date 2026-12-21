@@ -74,17 +74,17 @@ export default function InversionesIniciales() {
       </p>
 
       <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
-        <input
+        <input aria-label="Nombre de la inversión"
           type="text"
           value={nombre}
           onChange={(e) => setNombre(e.target.value)}
           placeholder="Nombre"
-          className={`${inputCls} text-sm`}
+          className={`${inputCls} sm:text-sm`}
         />
-        <select
+        <select aria-label="Tipo de inversión"
           value={tipo}
           onChange={(e) => setTipo(e.target.value as TipoInversion)}
-          className={`${inputCls} text-sm`}
+          className={`${inputCls} sm:text-sm`}
         >
           {TIPO_OPTIONS.map((opt) => (
             <option key={opt.key} value={opt.key}>
@@ -94,13 +94,13 @@ export default function InversionesIniciales() {
         </select>
         <div className="flex items-center gap-1">
           <span className="text-slate-400 dark:text-slate-500">$</span>
-          <input
+          <input aria-label="Monto invertido"
             type="text"
             inputMode="numeric"
             value={monto}
             onChange={(e) => setMonto(e.target.value)}
             placeholder="Monto invertido"
-            className={`${inputCls} text-right text-sm`}
+            className={`${inputCls} text-right sm:text-sm`}
           />
         </div>
         <label className="text-sm">
@@ -109,15 +109,15 @@ export default function InversionesIniciales() {
             type="date"
             value={fecha}
             onChange={(e) => setFecha(e.target.value)}
-            className={`${inputCls} text-sm`}
+            className={`${inputCls} sm:text-sm`}
           />
         </label>
-        <input
+        <input aria-label="Notas de la inversión"
           type="text"
           value={notas}
           onChange={(e) => setNotas(e.target.value)}
           placeholder="Notas (opcional)"
-          className={`${inputCls} text-sm sm:col-span-2`}
+          className={`${inputCls} sm:text-sm sm:col-span-2`}
         />
       </div>
 
@@ -130,7 +130,7 @@ export default function InversionesIniciales() {
           type="button"
           onClick={crear}
           disabled={!puede}
-          className="rounded-lg bg-brand-500 px-4 py-2 text-sm font-medium text-white hover:bg-brand-600 disabled:cursor-not-allowed disabled:opacity-50"
+          className="rounded-lg bg-brand-500 px-4 py-2 text-sm font-medium text-white hover:bg-brand-600 disabled:cursor-not-allowed disabled:opacity-50 min-h-[44px] min-w-[44px] sm:min-h-0 sm:min-w-0 inline-flex items-center justify-center"
         >
           {guardando ? 'Agregando…' : 'Agregar inversión inicial'}
         </button>

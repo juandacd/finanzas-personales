@@ -161,7 +161,7 @@ export default function Diagnostico() {
         </p>
         <Link
           to="/configuracion"
-          className="mt-2 inline-block text-sm text-brand-600 dark:text-brand-400 hover:underline"
+          className="mt-2 inline-block text-sm text-brand-600 dark:text-brand-400 hover:underline min-h-[44px] min-w-[44px] sm:min-h-0 sm:min-w-0"
         >
           ← Volver a Configuración
         </Link>
@@ -233,18 +233,18 @@ export default function Diagnostico() {
           actual no se borra ni se modifica.
         </p>
         <div className="mt-3 flex flex-col gap-2 sm:flex-row">
-          <input
+          <input aria-label="Enlace o ID de la hoja"
             type="text"
             value={idManual}
             onChange={(e) => setIdManual(e.target.value)}
             placeholder="Enlace o ID de la hoja"
-            className="min-w-0 flex-1 rounded-md border border-slate-300 dark:border-slate-600 px-3 py-2 text-sm focus:border-brand-500 focus:outline-none focus:ring-1 focus:ring-brand-500 dark:bg-slate-700 dark:text-slate-100"
+            className="min-w-0 flex-1 rounded-md border border-slate-300 dark:border-slate-600 px-3 py-2 text-base sm:text-sm focus:border-brand-500 focus:outline-none focus:ring-1 focus:ring-brand-500 dark:bg-slate-700 dark:text-slate-100"
           />
           <button
             type="button"
             onClick={conectar}
             disabled={!idManual.trim() || conectando}
-            className="rounded-lg bg-brand-500 px-4 py-2 text-sm font-medium text-white hover:bg-brand-600 disabled:cursor-not-allowed disabled:opacity-50"
+            className="rounded-lg bg-brand-500 px-4 py-2 text-sm font-medium text-white hover:bg-brand-600 disabled:cursor-not-allowed disabled:opacity-50 min-h-[44px] min-w-[44px] sm:min-h-0 sm:min-w-0 inline-flex items-center justify-center"
           >
             {conectando ? 'Conectando…' : 'Conectar'}
           </button>
@@ -325,7 +325,7 @@ export default function Diagnostico() {
           type="button"
           onClick={probarEscritura}
           disabled={corriendo}
-          className="mt-4 rounded-lg bg-brand-500 px-4 py-2 text-sm font-medium text-white hover:bg-brand-600 disabled:cursor-not-allowed disabled:opacity-60"
+          className="mt-4 rounded-lg bg-brand-500 px-4 py-2 text-sm font-medium text-white hover:bg-brand-600 disabled:cursor-not-allowed disabled:opacity-60 min-h-[44px] min-w-[44px] sm:min-h-0 sm:min-w-0 inline-flex items-center justify-center"
         >
           {corriendo ? 'Probando…' : 'Probar escritura'}
         </button>

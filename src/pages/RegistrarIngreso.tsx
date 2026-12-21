@@ -5,7 +5,7 @@ import { calcularReparto } from '@/lib/calculos'
 import { useFinanzas } from '@/lib/FinanzasContext'
 import { formatCOP, hoyLocal, interpretarMonto, parseMontoInput } from '@/lib/format'
 import type { MovimientoRow } from '@/types/sheets'
-import { AvisoMonto, Campo } from '@/components/ui'
+import { AvisoMonto, Campo, alTeclearRadios, inputCls } from '@/components/ui'
 
 type Modo = 'reparto' | 'completo'
 /** principal = inicia ciclo; complemento = otra parte del mismo sueldo; extra = ingreso adicional. */
@@ -297,7 +297,7 @@ export default function RegistrarIngreso() {
   return (
     <form onSubmit={confirmar} className="space-y-6">
       <div>
-        <Link to="/movimientos" className="text-sm text-brand-600 dark:text-brand-400 hover:underline">
+        <Link to="/movimientos" className="text-sm text-brand-600 dark:text-brand-400 hover:underline min-h-[44px] min-w-[44px] sm:min-h-0 sm:min-w-0 inline-flex items-center">
           ← Movimientos
         </Link>
         <h1 className="mt-1 text-2xl font-semibold text-slate-900 dark:text-slate-100">
@@ -307,7 +307,7 @@ export default function RegistrarIngreso() {
 
       <div className="space-y-4 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 p-5 shadow-sm">
         {cuentas.length >= 2 && (
-          <label className="flex cursor-pointer items-center gap-3 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-700/50 p-3">
+          <label className="flex cursor-pointer items-center gap-3 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-700/50 p-3 min-h-[44px] sm:min-h-0">
             <input
               type="checkbox"
               checked={multi}
@@ -345,7 +345,7 @@ export default function RegistrarIngreso() {
               setModoElegido(null)
               setBolsilloCompletoId(null)
             }}
-            className="w-full rounded-md border border-slate-300 dark:border-slate-600 px-3 py-2 focus:border-brand-500 focus:outline-none focus:ring-1 focus:ring-brand-500 dark:bg-slate-700 dark:text-slate-100"
+            className={inputCls}
           >
             {cuentas.map((c) => (
               <option key={c.id} value={c.id}>
@@ -362,7 +362,7 @@ export default function RegistrarIngreso() {
               type="date"
               value={fecha}
               onChange={(e) => setFecha(e.target.value)}
-              className="w-full rounded-md border border-slate-300 dark:border-slate-600 px-3 py-2 focus:border-brand-500 focus:outline-none focus:ring-1 focus:ring-brand-500 dark:bg-slate-700 dark:text-slate-100"
+              className={inputCls}
             />
           </Campo>
 
@@ -370,7 +370,7 @@ export default function RegistrarIngreso() {
             <select
               value={categoriaId}
               onChange={(e) => cambiarCategoria(e.target.value)}
-              className="w-full rounded-md border border-slate-300 dark:border-slate-600 px-3 py-2 focus:border-brand-500 focus:outline-none focus:ring-1 focus:ring-brand-500 dark:bg-slate-700 dark:text-slate-100"
+              className={inputCls}
             >
               <option value="">— Sin categoría —</option>
               {categorias.map((c) => (
@@ -388,13 +388,13 @@ export default function RegistrarIngreso() {
             value={descripcion}
             onChange={(e) => setDescripcion(e.target.value)}
             placeholder="Ej: Pago de diciembre"
-            className="w-full rounded-md border border-slate-300 dark:border-slate-600 px-3 py-2 focus:border-brand-500 focus:outline-none focus:ring-1 focus:ring-brand-500 dark:bg-slate-700 dark:text-slate-100"
+            className={inputCls}
           />
         </Campo>
 
         {!esLibre && (
-          <div role="radiogroup" aria-label="Tipo de ingreso" className="grid gap-2">
-            {TIPOS_PAGO.map((o) => {
+          <div role="radiogroup" aria-label="Tipo de ingreso" className="grid gap-2" onKeyDown={alTeclearRadios}>
+            {TIPOS_PAGO.map((o, i) => {
               const activo = tipoPagoSel === o.value
               return (
                 <button
@@ -402,6 +402,7 @@ export default function RegistrarIngreso() {
                   type="button"
                   role="radio"
                   aria-checked={activo}
+                  tabIndex={activo || (!tipoPagoSel && i === 0) ? 0 : -1}
                   onClick={() => setTipoPagoSel(o.value)}
                   className={[
                     'rounded-lg border p-3 text-left transition-colors',
@@ -436,10 +437,10 @@ export default function RegistrarIngreso() {
                 className="rounded-lg border border-slate-200 dark:border-slate-700 p-3"
               >
                 <div className="flex flex-wrap items-center gap-2">
-                  <select
+                  <select aria-label="Cuenta que recibe esta parte"
                     value={p.linea.cuentaId}
                     onChange={(e) => cambiarLinea(p.linea.key, 'cuentaId', e.target.value)}
-                    className="min-w-0 flex-1 rounded-md border border-slate-300 dark:border-slate-600 px-3 py-2 text-sm focus:border-brand-500 focus:outline-none focus:ring-1 focus:ring-brand-500 dark:bg-slate-700 dark:text-slate-100"
+                    className="min-w-0 flex-1 rounded-md border border-slate-300 dark:border-slate-600 px-3 py-2 text-base sm:text-sm focus:border-brand-500 focus:outline-none focus:ring-1 focus:ring-brand-500 dark:bg-slate-700 dark:text-slate-100"
                   >
                     {cuentas.map((c) => (
                       <option key={c.id} value={c.id}>
@@ -449,13 +450,13 @@ export default function RegistrarIngreso() {
                   </select>
                   <div className="flex items-center gap-1">
                     <span className="text-slate-400 dark:text-slate-500">$</span>
-                    <input
+                    <input aria-label={`Monto de esta parte del ingreso`}
                       type="text"
                       inputMode="numeric"
                       value={p.linea.monto}
                       onChange={(e) => cambiarLinea(p.linea.key, 'monto', e.target.value)}
                       placeholder="0"
-                      className="w-32 rounded-md border border-slate-300 dark:border-slate-600 px-2 py-2 text-right text-sm focus:border-brand-500 focus:outline-none focus:ring-1 focus:ring-brand-500 dark:bg-slate-700 dark:text-slate-100"
+                      className="w-32 rounded-md border border-slate-300 dark:border-slate-600 px-2 py-2 text-right text-base sm:text-sm focus:border-brand-500 focus:outline-none focus:ring-1 focus:ring-brand-500 dark:bg-slate-700 dark:text-slate-100"
                     />
                   </div>
                   {interpretarMonto(p.linea.monto).estado === 'invalido' && (
@@ -464,10 +465,10 @@ export default function RegistrarIngreso() {
                     </p>
                   )}
                   {lineas.length > 2 && (
-                    <button
+                    <button aria-label={`Quitar la parte en ${nombreCuenta || 'esta cuenta'}`}
                       type="button"
                       onClick={() => quitarLinea(p.linea.key)}
-                      className="text-xs font-medium text-red-600 dark:text-red-400 hover:underline"
+                      className="text-xs font-medium text-red-600 dark:text-red-400 hover:underline min-h-[44px] min-w-[44px] sm:min-h-0 sm:min-w-0 inline-flex items-center"
                     >
                       Quitar
                     </button>
@@ -502,7 +503,7 @@ export default function RegistrarIngreso() {
             <button
               type="button"
               onClick={agregarLinea}
-              className="text-sm font-medium text-brand-600 dark:text-brand-400 hover:underline"
+              className="text-sm font-medium text-brand-600 dark:text-brand-400 hover:underline min-h-[44px] min-w-[44px] sm:min-h-0 sm:min-w-0 inline-flex items-center"
             >
               + Agregar otra cuenta
             </button>
@@ -541,7 +542,7 @@ export default function RegistrarIngreso() {
               <button
                 type="button"
                 onClick={restablecerReparto}
-                className="text-xs text-brand-600 dark:text-brand-400 hover:underline"
+                className="text-xs text-brand-600 dark:text-brand-400 hover:underline min-h-[44px] min-w-[44px] sm:min-h-0 sm:min-w-0 inline-flex items-center"
               >
                 Recalcular por %
               </button>
@@ -564,12 +565,12 @@ export default function RegistrarIngreso() {
                   <div className="text-right">
                     <div className="flex items-center gap-1">
                       <span className="text-slate-400 dark:text-slate-500">$</span>
-                      <input
+                      <input aria-label={`Monto para ${b.nombre}`}
                         type="text"
                         inputMode="numeric"
                         value={reparto[b.id] ?? ''}
                         onChange={(e) => cambiarReparto(b.id, e.target.value)}
-                        className="w-28 rounded-md border border-slate-300 dark:border-slate-600 px-2 py-1.5 text-right text-sm focus:border-brand-500 focus:outline-none focus:ring-1 focus:ring-brand-500 dark:bg-slate-700 dark:text-slate-100"
+                        className="w-28 rounded-md border border-slate-300 dark:border-slate-600 px-2 py-1.5 text-right text-base sm:text-sm focus:border-brand-500 focus:outline-none focus:ring-1 focus:ring-brand-500 dark:bg-slate-700 dark:text-slate-100"
                       />
                     </div>
                     {interpretarMonto(reparto[b.id] ?? '').estado === 'invalido' ? (
@@ -607,7 +608,7 @@ export default function RegistrarIngreso() {
             <select
               value={bolsilloCompletoId}
               onChange={(e) => setBolsilloCompletoId(e.target.value)}
-              className="w-full rounded-md border border-slate-300 dark:border-slate-600 px-3 py-2 focus:border-brand-500 focus:outline-none focus:ring-1 focus:ring-brand-500 dark:bg-slate-700 dark:text-slate-100"
+              className={inputCls}
             >
               {bolsillos.map((b) => (
                 <option key={b.id} value={b.id}>
@@ -639,13 +640,13 @@ export default function RegistrarIngreso() {
         <button
           type="submit"
           disabled={!puedeGuardar}
-          className="rounded-lg bg-brand-500 px-5 py-2.5 text-sm font-medium text-white hover:bg-brand-600 disabled:cursor-not-allowed disabled:opacity-50"
+          className="rounded-lg bg-brand-500 px-5 py-2.5 text-sm font-medium text-white hover:bg-brand-600 disabled:cursor-not-allowed disabled:opacity-50 min-h-[44px] min-w-[44px] sm:min-h-0 sm:min-w-0 inline-flex items-center justify-center"
         >
           {guardando ? 'Guardando…' : 'Confirmar ingreso'}
         </button>
         <Link
           to="/movimientos"
-          className="text-sm font-medium text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-slate-200"
+          className="text-sm font-medium text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-slate-200 min-h-[44px] min-w-[44px] sm:min-h-0 sm:min-w-0 inline-flex items-center"
         >
           Cancelar
         </Link>
@@ -671,7 +672,7 @@ function BotonToggle({
       type="button"
       onClick={onClick}
       className={[
-        'rounded-md px-3 py-2 text-xs font-medium transition-colors',
+        'min-h-[44px] rounded-md px-3 py-2 text-xs font-medium transition-colors sm:min-h-0',
         activo
           ? 'bg-white dark:bg-slate-800 text-brand-700 dark:text-brand-300 shadow-sm'
           : 'text-slate-500 dark:text-slate-400 hover:text-slate-700 dark:hover:text-slate-300',

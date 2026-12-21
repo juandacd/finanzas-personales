@@ -14,7 +14,7 @@ import {
 } from '@/lib/onboarding'
 import { aplicarPlantilla, totalSaldos } from '@/lib/onboardingEscritura'
 import { formatCOP } from '@/lib/format'
-import { inputCls } from '@/components/ui'
+import { alTeclearRadios, inputCls } from '@/components/ui'
 import { useDatosHoja } from './useDatosHoja'
 
 /** Pantalla 3: ¿Cómo quieres organizarlo? */
@@ -65,7 +65,7 @@ export default function PasoBolsillos({
         <p className="rounded-lg bg-slate-100 p-4 text-sm text-slate-700 dark:bg-slate-700/40 dark:text-slate-200">
           <strong>Ya configuraste esto.</strong> No tocamos tus bolsillos para no cambiar lo que ya hiciste.
         </p>
-        <button type="button" onClick={() => void irA('/configuracion#bolsillos')} className="text-sm font-medium text-brand-600 hover:underline dark:text-brand-400">
+        <button type="button" onClick={() => void irA('/configuracion#bolsillos')} className="text-sm font-medium text-brand-600 hover:underline dark:text-brand-400 min-h-[44px] min-w-[44px] sm:min-h-0 sm:min-w-0 inline-flex items-center">
           Ver mis bolsillos en Configuración
         </button>
       </div>
@@ -78,7 +78,7 @@ export default function PasoBolsillos({
     <div className="space-y-4">
       <div className="text-sm text-slate-500 dark:text-slate-400">
         Cada ingreso se reparte en <strong>bolsillos</strong>.{' '}
-        <button type="button" onClick={() => setAyuda((v) => !v)} className="font-medium text-brand-600 hover:underline dark:text-brand-400">
+        <button type="button" onClick={() => setAyuda((v) => !v)} className="font-medium text-brand-600 hover:underline dark:text-brand-400 min-h-[44px] min-w-[44px] sm:min-h-0 sm:min-w-0 inline-flex items-center">
           ¿Qué es un bolsillo?
         </button>
         {ayuda && (
@@ -88,8 +88,8 @@ export default function PasoBolsillos({
         )}
       </div>
 
-      <div role="radiogroup" aria-label="Plantilla de bolsillos" className="grid gap-2">
-        {PLANTILLAS.map((p) => {
+      <div role="radiogroup" aria-label="Plantilla de bolsillos" className="grid gap-2" onKeyDown={alTeclearRadios}>
+        {PLANTILLAS.map((p, i) => {
           const activo = id === p.id
           return (
             <button
@@ -97,6 +97,7 @@ export default function PasoBolsillos({
               type="button"
               role="radio"
               aria-checked={activo}
+              tabIndex={activo || (!id && i === 0) ? 0 : -1}
               onClick={() => setId(p.id)}
               className={[
                 'rounded-lg border p-3 text-left transition-colors',

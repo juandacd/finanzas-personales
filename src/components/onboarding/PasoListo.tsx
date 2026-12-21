@@ -56,7 +56,7 @@ export default function PasoListo({ irA }: { irA: (ruta: string) => Promise<void
       {!cuadra && (
         <p className="rounded-lg bg-amber-50 p-3 text-amber-800 dark:bg-amber-900/30 dark:text-amber-300" role="status">
           Tus cuentas ({formatCOP(totalCuentas)}) y tus bolsillos ({formatCOP(totalBolsillos)}) no suman lo mismo.{' '}
-          <button type="button" onClick={() => void irA('/configuracion#saldos')} className="font-medium underline">Ajústalo en Configuración → Saldos iniciales</button>.
+          <button type="button" onClick={() => void irA('/configuracion#saldos')} className="font-medium underline min-h-[44px] min-w-[44px] sm:min-h-0 sm:min-w-0 inline-flex items-center">Ajústalo en Configuración → Saldos iniciales</button>.
         </p>
       )}
     </div>
