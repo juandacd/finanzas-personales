@@ -399,3 +399,29 @@ Read AUDITORIA.md (sections 2, 4 and 5) and implement ONLY "Fase 3": findings C-
 
 Finish with `npm run build` and `npm run test` (restore tsconfig.app.tsbuildinfo with git checkout if the build changes it). Report: results, files changed, the call counts per action before/after (open app, save expense, edit movement) measured with the fake server, bundle sizes, and anything you decided differently or could not verify without a live session (list those explicitly so I can test them with the test Google account).
 ```
+
+## PROMPT 14 — Phase 4a: bootstrap for new users (neutral seed, find existing sheet, login copy) — USE OPUS (/model)
+
+```
+Read AUDITORIA.md (sections 2, 3, 4 and 5) and implement ONLY this part of "Fase 4": A-01, A-02, A-06 and A-07. The guided setup wizard, the checklist and the Configuración reordering (A-04, A-05, A-08) come in the next prompt: do not start them. Existing users' spreadsheets must NEVER be modified by anything in this prompt (see section 5 of the audit). Verify with unit tests on the fake Google server (src/lib/pruebas/googleFalso.ts; extend it to support Drive files.list and files.patch if needed). Never run against a real spreadsheet.
+
+1. A-01 — neutral seed for NEW spreadsheets only (src/lib/sheets.ts datosIniciales and friends; it must not be applied by sincronizarEncabezados to a sheet that already has data, which Phase 2 already guarantees: keep that test green):
+   - Pockets: ONE pocket "Gastos del día a día", 100 %, tipo 'gasto', no religious pockets.
+   - Accounts: "Cuenta principal" (tipo banco) and "Efectivo".
+   - Categories: keep the 7 expense categories; income categories "Salario" and "Ingreso extra" (as today).
+   - Config: moneda COP, ciclo 'mensual'. Do NOT implement currency selection in this phase.
+   - Tests: the seed reconciles (balances 0, percentages sum to 100), contains exactly one 'gasto' pocket, and does not contain Diezmo/Ofrenda/Bancolombia.
+
+2. A-02 — never create a duplicate spreadsheet silently. In inicializarDatos, when there is no valid id in localStorage (new device, other browser, incognito, or the stored file is gone/trashed), BEFORE creating a file search Drive for the user's existing app files:
+   - First check the official Google Drive documentation (use your web tools) about what `drive.files.list` returns under the `drive.file` scope; the current code comment claims listing is impossible and the audit says it must be verified. Implement what the documentation supports: list with q = "name = 'Mis Finanzas - Datos' and mimeType = 'application/vnd.google-apps.spreadsheet' and trashed = false", fields id,name,modifiedTime, orderBy modifiedTime desc. Also, for FUTURE files, after creating a spreadsheet make a best-effort `files.patch` adding appProperties { app: 'mis-finanzas' } (never fail the bootstrap if this patch fails) and prefer files that carry it when discovering.
+   - If listing is not possible with this scope, or fails, or returns nothing: fall back to the current behavior (create) BUT first show the "¿Ya usas Mis Finanzas en otro dispositivo?" screen described in section 3.2 step 1 of AUDITORIA.md, with the option to paste a spreadsheet URL or id (accept full https://docs.google.com/spreadsheets/d/<id>/... URLs and bare ids; validate with verificarArchivo; also fix Diagnóstico so it accepts full URLs, audit A-02), and an explicit "No, es mi primera vez" button. Say honestly in the UI that a file must have been created by this app to be reachable.
+   - If exactly ONE matching file is found: connect to it automatically, store its id, and show a one-time notice on the first screen: "Conectamos tu hoja «Mis Finanzas - Datos» (modificada el <fecha>). Si querías empezar de cero, puedes cambiarla en Diagnóstico." If TWO OR MORE are found: show a chooser with name, last-modified date and a "Usar esta" button for each, plus "Empezar con una hoja nueva". NEVER delete or modify any existing file automatically.
+   - Put this flow in DataProvider as explicit states (buscando / eleccion / creando / listo / error) with clear Spanish copy and loading states; keep the Phase 2 guarantees (id saved immediately after creation, resumable seeding).
+   - Unit tests: no id + 0 files → creates one; no id + 1 file → connects without creating; no id + 2 files → asks; list fails → shows the fallback screen and does not create until the user chooses; stored id valid → no listing at all (zero extra calls for existing users on the same device); stored id trashed → discovery runs.
+
+3. A-06 — Login screen copy and OAuth behavior (src/pages/Login.tsx, src/lib/googleAuth.ts): explain in plain Spanish what the app does and where the data lives ("Tus datos se guardan en una hoja de cálculo en tu propio Google Drive. La app solo puede ver los archivos que ella misma crea."), replace the scary "acceso a Google Sheets y Drive" line, use prompt '' (or 'select_account') instead of forcing 'consent' on every manual login, and translate OAuth error codes (popup_closed, access_denied, popup_failed_to_open, etc.) into friendly Spanish messages with what to do next. Keep the existing sign-in logic otherwise.
+
+4. A-07 — inside the onboarding frequency modal (src/components/FrecuenciaPagoConfig.tsx, OnboardingFrecuencia.tsx): hide the text that refers to «Cambió mi situación laboral», «arriba», and format the ISO dates shown in the preview as "21 dic" (create one shared helper formatFecha in src/lib/format.ts if none exists; do not change other screens yet).
+
+Finish with `npm run build` and `npm run test` (restore tsconfig.app.tsbuildinfo with git checkout if the build changes it). Report: results, files changed, what the Google documentation says about listing under drive.file and what you implemented accordingly, and an explicit list of what I must verify live with the test Google account (first login on a clean browser profile; second browser with the same account; incognito window).
+```
