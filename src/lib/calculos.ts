@@ -11,6 +11,9 @@
  *   (no toca cuentas).
  * - "ajuste": suma o resta según el signo del monto; afecta al bolsillo y/o la
  *   cuenta indicados.
+ * - préstamos, inversiones y deudas: ver la tabla única en efectos.ts.
+ *
+ * La regla por tipo vive en UNA sola tabla (`efectoMovimiento`, efectos.ts).
  */
 
 import type {
@@ -34,6 +37,7 @@ import {
   leerConfigPeriodo,
   soloFecha,
 } from './ciclo'
+import { efectoMovimiento } from './efectos'
 
 export {
   cicloActual,
@@ -73,66 +77,18 @@ function aplicar(mapa: MapaSaldos, id: string, delta: number): void {
   }
 }
 
-/** Aplica el efecto de un movimiento sobre los mapas de saldos. */
+/** Aplica el efecto de un movimiento sobre los mapas de saldos (ids desconocidos se ignoran). */
 function aplicarMovimiento(
   m: MovimientoRow,
   bolsillos: MapaSaldos,
   cuentas: MapaSaldos,
 ): void {
   const monto = Number(m.monto) || 0
-  switch (m.tipo) {
-    case 'ingreso':
-      aplicar(bolsillos, m.bolsillo_id, monto)
-      aplicar(cuentas, m.cuenta_id, monto)
-      break
-    case 'egreso':
-      aplicar(bolsillos, m.bolsillo_id, -monto)
-      aplicar(cuentas, m.cuenta_id, -monto)
-      break
-    case 'transferencia_cuenta':
-      aplicar(cuentas, m.cuenta_id, -monto)
-      aplicar(cuentas, m.cuenta_destino_id, monto)
-      break
-    case 'transferencia_bolsillo':
-      aplicar(bolsillos, m.bolsillo_id, -monto)
-      aplicar(bolsillos, m.bolsillo_destino_id, monto)
-      break
-    case 'ajuste':
-      // El signo del monto define si suma o resta.
-      aplicar(bolsillos, m.bolsillo_id, monto)
-      aplicar(cuentas, m.cuenta_id, monto)
-      break
-    case 'prestamo_otorgado':
-      // Sale plata (queda como préstamo por cobrar): resta bolsillo y cuenta.
-      aplicar(bolsillos, m.bolsillo_id, -monto)
-      aplicar(cuentas, m.cuenta_id, -monto)
-      break
-    case 'prestamo_devuelto':
-      // Regresa la plata prestada: suma bolsillo y cuenta.
-      aplicar(bolsillos, m.bolsillo_id, monto)
-      aplicar(cuentas, m.cuenta_id, monto)
-      break
-    case 'inversion_realizada':
-      // Sale plata (se invierte): resta bolsillo y cuenta.
-      aplicar(bolsillos, m.bolsillo_id, -monto)
-      aplicar(cuentas, m.cuenta_id, -monto)
-      break
-    case 'inversion_retorno':
-      // Regresa plata de una inversión: suma bolsillo y cuenta.
-      aplicar(bolsillos, m.bolsillo_id, monto)
-      aplicar(cuentas, m.cuenta_id, monto)
-      break
-    case 'deuda_recibida':
-      // Me prestaron plata: suma bolsillo y cuenta (no es ingreso).
-      aplicar(bolsillos, m.bolsillo_id, monto)
-      aplicar(cuentas, m.cuenta_id, monto)
-      break
-    case 'deuda_pagada':
-      // Pago (capital de) una deuda: resta bolsillo y cuenta (no es gasto).
-      aplicar(bolsillos, m.bolsillo_id, -monto)
-      aplicar(cuentas, m.cuenta_id, -monto)
-      break
-  }
+  const ef = efectoMovimiento(m.tipo)
+  if (ef.bolsillo) aplicar(bolsillos, m.bolsillo_id, ef.bolsillo * monto)
+  if (ef.cuenta) aplicar(cuentas, m.cuenta_id, ef.cuenta * monto)
+  if (ef.bolsilloDestino) aplicar(bolsillos, m.bolsillo_destino_id, ef.bolsilloDestino * monto)
+  if (ef.cuentaDestino) aplicar(cuentas, m.cuenta_destino_id, ef.cuentaDestino * monto)
 }
 
 /**
@@ -270,13 +226,26 @@ function fechaAcotada(anio: number, mesIndice0: number, dia: number): Date {
 }
 
 /**
+ * Los dos días del mes de un gasto fijo quincenal (E-07):
+ * - día <= 15: (día, día + 15), p. ej. 5 → 5 y 20; 15 → 15 y 30.
+ * - día > 15: (día − 15, día), p. ej. 20 → 5 y 20; 31 → 16 y 31.
+ * El segundo puede no existir en el mes (30/31 en febrero): al calcular la
+ * fecha se acota al último día del mes.
+ */
+export function diasQuincenales(dia: number): [number, number] {
+  const d = Math.min(31, Math.max(1, Math.trunc(Number(dia) || 1)))
+  return d > 15 ? [d - 15, d] : [d, d + 15]
+}
+
+/**
  * Calcula la próxima fecha de pago (ISO yyyy-mm-dd) a partir de una fecha base.
  * "Próxima" incluye la propia fecha base (si cae justo hoy, devuelve hoy).
  *
  * - "mensual": el día `dia` del mes; si ya pasó este mes, el del mes siguiente.
  *   Si el mes no tiene ese día, usa el último día del mes.
- * - "quincenal": dos fechas al mes (día `dia` y `dia`+15, acotadas al fin de
- *   mes); devuelve la próxima.
+ * - "quincenal": dos fechas al mes (ver `diasQuincenales`): con día <= 15, el
+ *   día y día+15; con día > 15, día−15 y el día. Acotadas al fin de mes;
+ *   devuelve la próxima.
  * - "semanal": `dia` es el día de la semana (0 = domingo … 6 = sábado); la
  *   próxima ocurrencia.
  * - "anual": el mismo día cada año. Como GastosFijos no tiene columna de mes,
@@ -291,11 +260,12 @@ export function calcularProximoPago(
 
   switch (frecuencia) {
     case 'quincenal': {
+      const [primero, segundo] = diasQuincenales(dia)
       const candidatos = [
-        fechaAcotada(base.getFullYear(), base.getMonth(), dia),
-        fechaAcotada(base.getFullYear(), base.getMonth(), dia + 15),
+        fechaAcotada(base.getFullYear(), base.getMonth(), primero),
+        fechaAcotada(base.getFullYear(), base.getMonth(), segundo),
         // Respaldo: primera fecha del mes siguiente.
-        fechaAcotada(base.getFullYear(), base.getMonth() + 1, dia),
+        fechaAcotada(base.getFullYear(), base.getMonth() + 1, primero),
       ].sort((a, b) => a.getTime() - b.getTime())
       const prox = candidatos.find((c) => c >= base) ?? candidatos[candidatos.length - 1]
       return aISO(prox)
@@ -642,32 +612,26 @@ export interface PuntoSaldo {
   saldo: number
 }
 
-/** Efecto de un movimiento sobre el total de cuentas (patrimonio líquido). */
-function deltaTotalCuentas(m: MovimientoRow): number {
+/**
+ * Efecto de un movimiento sobre el total de cuentas (patrimonio líquido).
+ *
+ * - Con `conocidas` (ids de cuentas existentes): igual que el motor de saldos,
+ *   solo cuentan las cuentas que existen; así el último punto de la serie
+ *   coincide con el total de Inicio.
+ * - Sin `conocidas` (firma antigua): cualquier `cuenta_id` no vacío cuenta y las
+ *   transferencias entre cuentas son neutras.
+ */
+function deltaTotalCuentas(m: MovimientoRow, conocidas?: ReadonlySet<string>): number {
   const monto = Number(m.monto) || 0
-  switch (m.tipo) {
-    case 'ingreso':
-      return m.cuenta_id ? monto : 0
-    case 'egreso':
-      return m.cuenta_id ? -monto : 0
-    case 'ajuste':
-      return m.cuenta_id ? monto : 0
-    case 'prestamo_otorgado':
-      return m.cuenta_id ? -monto : 0
-    case 'prestamo_devuelto':
-      return m.cuenta_id ? monto : 0
-    case 'inversion_realizada':
-      return m.cuenta_id ? -monto : 0
-    case 'inversion_retorno':
-      return m.cuenta_id ? monto : 0
-    case 'deuda_recibida':
-      return m.cuenta_id ? monto : 0
-    case 'deuda_pagada':
-      return m.cuenta_id ? -monto : 0
-    // Las transferencias entre cuentas no cambian el total; las de bolsillo tampoco.
-    default:
-      return 0
+  const ef = efectoMovimiento(m.tipo)
+  if (conocidas) {
+    let delta = 0
+    if (ef.cuenta && conocidas.has(m.cuenta_id)) delta += ef.cuenta * monto
+    if (ef.cuentaDestino && conocidas.has(m.cuenta_destino_id)) delta += ef.cuentaDestino * monto
+    return delta
   }
+  if (ef.cuentaDestino) return 0
+  return ef.cuenta && m.cuenta_id ? ef.cuenta * monto : 0
 }
 
 function ordenarPorFecha(movimientos: MovimientoRow[]): MovimientoRow[] {
@@ -686,45 +650,34 @@ function ordenarPorFecha(movimientos: MovimientoRow[]): MovimientoRow[] {
 export function seriedPatrimonio(
   movimientos: MovimientoRow[],
   saldoInicialTotal: number,
+  /**
+   * Ids de las cuentas existentes. Si se pasa, los movimientos de cuentas que
+   * no existen se ignoran, igual que en los saldos de Inicio (recomendado).
+   * Sin él se conserva el cálculo antiguo.
+   */
+  cuentasConocidas?: Iterable<string>,
 ): PuntoSaldo[] {
+  const conocidas = cuentasConocidas ? new Set(cuentasConocidas) : undefined
   let saldo = saldoInicialTotal
   const porFecha = new Map<string, number>()
   for (const m of ordenarPorFecha(movimientos)) {
-    saldo += deltaTotalCuentas(m)
+    saldo += deltaTotalCuentas(m, conocidas)
     porFecha.set(fecha10(m), saldo)
   }
   return [...porFecha.entries()].map(([fecha, s]) => ({ fecha, saldo: s }))
 }
 
-/** Efecto de un movimiento sobre el saldo de un bolsillo concreto. */
+/**
+ * Efecto de un movimiento sobre el saldo de un bolsillo concreto. Si el bolsillo
+ * aparece como origen manda el origen (una transferencia de un bolsillo a sí
+ * mismo cuenta como salida, como siempre).
+ */
 function deltaBolsillo(m: MovimientoRow, id: string): number {
   const monto = Number(m.monto) || 0
-  switch (m.tipo) {
-    case 'ingreso':
-      return m.bolsillo_id === id ? monto : 0
-    case 'egreso':
-      return m.bolsillo_id === id ? -monto : 0
-    case 'transferencia_bolsillo':
-      if (m.bolsillo_id === id) return -monto
-      if (m.bolsillo_destino_id === id) return monto
-      return 0
-    case 'ajuste':
-      return m.bolsillo_id === id ? monto : 0
-    case 'prestamo_otorgado':
-      return m.bolsillo_id === id ? -monto : 0
-    case 'prestamo_devuelto':
-      return m.bolsillo_id === id ? monto : 0
-    case 'inversion_realizada':
-      return m.bolsillo_id === id ? -monto : 0
-    case 'inversion_retorno':
-      return m.bolsillo_id === id ? monto : 0
-    case 'deuda_recibida':
-      return m.bolsillo_id === id ? monto : 0
-    case 'deuda_pagada':
-      return m.bolsillo_id === id ? -monto : 0
-    default:
-      return 0
-  }
+  const ef = efectoMovimiento(m.tipo)
+  if (m.bolsillo_id === id) return ef.bolsillo * monto
+  if (m.bolsillo_destino_id === id) return ef.bolsilloDestino * monto
+  return 0
 }
 
 /** Serie temporal del saldo de un bolsillo específico. */

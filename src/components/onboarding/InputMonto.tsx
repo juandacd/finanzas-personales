@@ -1,4 +1,4 @@
-import { parseMontoInput } from '@/lib/format'
+import { parseDigitos } from '@/lib/format'
 import { inputCls } from '@/components/ui'
 
 const miles = new Intl.NumberFormat('es-CO', { maximumFractionDigits: 0 })
@@ -24,7 +24,7 @@ export default function InputMonto({
         aria-label={etiqueta}
         placeholder={placeholder}
         value={valor === 0 ? '' : miles.format(valor)}
-        onChange={(e) => onChange(parseMontoInput(e.target.value))}
+        onChange={(e) => onChange(parseDigitos(e.target.value))}
         className={inputCls + ' pl-7 text-right tabular-nums'}
       />
     </div>

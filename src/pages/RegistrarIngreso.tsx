@@ -3,9 +3,9 @@ import { Link, useLocation, useNavigate } from 'react-router-dom'
 import { appendRows, generarId } from '@/lib/sheets'
 import { calcularReparto } from '@/lib/calculos'
 import { useFinanzas } from '@/lib/FinanzasContext'
-import { formatCOP, hoyLocal, parseMontoInput } from '@/lib/format'
+import { formatCOP, hoyLocal, interpretarMonto, parseMontoInput } from '@/lib/format'
 import type { MovimientoRow } from '@/types/sheets'
-import { Campo } from '@/components/ui'
+import { AvisoMonto, Campo } from '@/components/ui'
 
 type Modo = 'reparto' | 'completo'
 /** principal = inicia ciclo; complemento = otra parte del mismo sueldo; extra = ingreso adicional. */
@@ -207,12 +207,22 @@ export default function RegistrarIngreso() {
     if (new Set(lineas.map((l) => l.cuentaId)).size !== lineas.length) {
       errores.push('Cada línea debe tener una cuenta distinta.')
     }
+    if (lineas.some((l) => interpretarMonto(l.monto).estado === 'invalido')) {
+      errores.push('Revisa los montos: alguno no se entiende.')
+    }
     if (lineas.some((l) => parseMontoInput(l.monto) <= 0)) {
       errores.push('Cada línea debe tener un monto mayor a 0.')
     }
   } else {
+    if (interpretarMonto(monto).estado === 'invalido') errores.push('Revisa el monto: no se entiende.')
     if (montoNum <= 0) errores.push('Ingresa un monto mayor a 0.')
     if (!cuentaId) errores.push('Selecciona la cuenta destino.')
+    if (
+      modo === 'reparto' &&
+      bolsillosReparto.some((b) => interpretarMonto(reparto[b.id] ?? '').estado === 'invalido')
+    ) {
+      errores.push('Revisa el reparto: algún monto no se entiende.')
+    }
     if (modo === 'reparto' && montoNum > 0 && diferenciaReparto !== 0) {
       errores.push('La suma del reparto debe ser igual al monto total.')
     }
@@ -323,11 +333,7 @@ export default function RegistrarIngreso() {
               className="w-full rounded-md border border-slate-300 dark:border-slate-600 px-3 py-2 text-right text-lg font-medium focus:border-brand-500 focus:outline-none focus:ring-1 focus:ring-brand-500 dark:bg-slate-700 dark:text-slate-100"
             />
           </div>
-          {montoNum > 0 && (
-            <p className="mt-1 text-right text-xs text-slate-400 dark:text-slate-500">
-              {formatCOP(montoNum)}
-            </p>
-          )}
+          <AvisoMonto texto={monto} />
         </Campo>
 
         <Campo label="Cuenta destino">
@@ -452,6 +458,11 @@ export default function RegistrarIngreso() {
                       className="w-32 rounded-md border border-slate-300 dark:border-slate-600 px-2 py-2 text-right text-sm focus:border-brand-500 focus:outline-none focus:ring-1 focus:ring-brand-500 dark:bg-slate-700 dark:text-slate-100"
                     />
                   </div>
+                  {interpretarMonto(p.linea.monto).estado === 'invalido' && (
+                    <p className="w-full text-xs font-medium text-red-600 dark:text-red-400" role="alert">
+                      {interpretarMonto(p.linea.monto).mensaje}
+                    </p>
+                  )}
                   {lineas.length > 2 && (
                     <button
                       type="button"
@@ -561,9 +572,15 @@ export default function RegistrarIngreso() {
                         className="w-28 rounded-md border border-slate-300 dark:border-slate-600 px-2 py-1.5 text-right text-sm focus:border-brand-500 focus:outline-none focus:ring-1 focus:ring-brand-500 dark:bg-slate-700 dark:text-slate-100"
                       />
                     </div>
-                    <p className="mt-0.5 text-xs text-slate-400 dark:text-slate-500">
-                      {formatCOP(parseMontoInput(reparto[b.id] ?? ''))}
-                    </p>
+                    {interpretarMonto(reparto[b.id] ?? '').estado === 'invalido' ? (
+                      <p className="mt-0.5 text-xs font-medium text-red-600 dark:text-red-400" role="alert">
+                        No se entiende
+                      </p>
+                    ) : (
+                      <p className="mt-0.5 text-xs text-slate-400 dark:text-slate-500">
+                        {formatCOP(parseMontoInput(reparto[b.id] ?? ''))}
+                      </p>
+                    )}
                   </div>
                 </div>
               ))}

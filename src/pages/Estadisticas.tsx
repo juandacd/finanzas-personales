@@ -223,8 +223,10 @@ export default function Estadisticas() {
     [cuentas],
   )
   const seriePatrimonioCompleta = useMemo(
-    () => seriedPatrimonio(movimientos, saldoInicialTotal),
-    [movimientos, saldoInicialTotal],
+    // Con los ids de las cuentas: igual que los saldos de Inicio, los movimientos
+    // de cuentas que ya no existen no cuentan (el último punto = total de Inicio).
+    () => seriedPatrimonio(movimientos, saldoInicialTotal, cuentas.map((c) => c.id)),
+    [movimientos, saldoInicialTotal, cuentas],
   )
   const seriePatrimonio =
     patrimonioModo === 'todo'

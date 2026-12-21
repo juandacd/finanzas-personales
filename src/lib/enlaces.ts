@@ -26,7 +26,8 @@ type CamposEnlace = Pick<MovimientoRow, 'tipo' | 'gasto_fijo_id' | 'origen'>
  *
  * Enlazados: tipos `deuda_*`, `prestamo_*` e `inversion_*`, cualquier movimiento
  * con `gasto_fijo_id` (pago de un gasto fijo) y los de origen `abono_deuda:…`
- * (p. ej. los intereses de un abono, que son un egreso normal enlazado a la deuda).
+ * (p. ej. los intereses de un abono, que son un egreso normal enlazado a la deuda)
+ * o `abono_prestamo:…` (abonos de un préstamo, E-03).
  *
  * No se enlazan los aportes a metas: no guardan ningún total propio (el avance
  * sale del saldo del bolsillo) y no llevan una marca fiable para reconocerlos.
@@ -41,7 +42,7 @@ export function movimientoEnlazado(m: CamposEnlace): EnlaceMovimiento {
         'Este movimiento está enlazado a una deuda (monto pagado y estado). Se gestiona desde Deudas.',
     }
   }
-  if (tipo.startsWith('prestamo_')) {
+  if (tipo.startsWith('prestamo_') || (m.origen ?? '').startsWith('abono_prestamo:')) {
     return {
       enlazado: true,
       destino: '/prestamos',

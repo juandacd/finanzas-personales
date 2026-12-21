@@ -8,6 +8,7 @@ import {
 } from '@/lib/sheets'
 import { ejecutarConCompensacion } from '@/lib/transacciones'
 import {
+  diasQuincenales,
   calcularProximoPago,
   estadoGastoFijo,
   type EstadoPago,
@@ -510,7 +511,7 @@ function FormularioGastoFijo({
           {esSemanal
             ? 'Se pagará cada semana ese día.'
             : frecuencia === 'quincenal'
-              ? 'Día del mes; también se paga 15 días después (acotado a fin de mes).'
+              ? `Se paga dos veces al mes: los días ${diasQuincenales(dia)[0]} y ${diasQuincenales(dia)[1]} (si el mes no tiene ese día, el último).`
               : frecuencia === 'anual'
                 ? 'Día del mes; una vez al año.'
                 : 'Día del mes (1–31). Si el mes no lo tiene, se usa el último día.'}

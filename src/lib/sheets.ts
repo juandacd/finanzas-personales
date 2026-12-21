@@ -1658,6 +1658,11 @@ export async function obtenerResumenHojas(): Promise<ResumenSpreadsheet> {
  * ningún código de la app los llama.
  */
 export const __pruebas = {
+  /** Serialización de filas, expuesta solo para pruebas (sin efectos). */
+  objetoDesdeFila: (hoja: HojaNombre, fila: unknown[], ilegible?: (columna: string, valor: string) => void) =>
+    objetoDesdeFila(HOJAS[hoja], fila, ilegible),
+  filaDesdeObjeto: (hoja: HojaNombre, obj: Record<string, unknown>) => filaDesdeObjeto(HOJAS[hoja], obj),
+  columnas: (hoja: HojaNombre) => HOJAS[hoja].columnas.map((c) => ({ ...c })),
   fijarSpreadsheet(id: string | null, userId: string | null = null): void {
     spreadsheetId = id
     usuarioActualId = userId

@@ -3,13 +3,20 @@ import {
   appendRow,
   deleteRowById,
   generarId,
-  reinsertarSiFaltan,
   updateRowById,
 } from '@/lib/sheets'
-import { ejecutarConCompensacion, type Paso } from '@/lib/transacciones'
+import { ejecutarConCompensacion } from '@/lib/transacciones'
+import {
+  candidatosAbonoAntiguo,
+  efectoEnSaldoAlBorrar,
+  eliminarPrestamo,
+  movimientosAlRevertirPrestamo,
+  movimientosDeAbonoPrestamo,
+  origenAbonoPrestamo,
+} from '@/lib/prestamos'
 import { useFinanzas, type PrestamoCalculado } from '@/lib/FinanzasContext'
 import type { EstadoPrestamoCalc } from '@/lib/calculos'
-import { formatCOP, hoyLocal, parseMontoInput } from '@/lib/format'
+import { formatCOP, formatFecha, hoyLocal, parseMontoInput } from '@/lib/format'
 import type { BolsilloRow, CuentaRow, EstadoPrestamo } from '@/types/sheets'
 import { Modal, Campo, Alerta, Acciones, inputCls } from '@/components/ui'
 
@@ -532,7 +539,8 @@ function RegistrarPago({
               categoria_id: '',
               descripcion: `Abono de ${prestamo.persona}`,
               gasto_fijo_id: '',
-              origen: 'manual',
+              // Enlazado al préstamo (E-03): al eliminarlo con "revertir" se borra también.
+              origen: origenAbonoPrestamo(prestamo.id),
               conciliado: false,
               grupo_id: '',
               es_quincena: false,
@@ -641,35 +649,30 @@ function EliminarPrestamo({
 }) {
   const { prestamo } = pc
   const { movimientos } = useFinanzas()
-  const puedeRevertir =
-    prestamo.tipo_registro === 'en_app' && !!prestamo.movimiento_id
+  const otorgamiento = prestamo.movimiento_id
+    ? movimientos.find((m) => m.id === prestamo.movimiento_id)
+    : undefined
+  const enlazados = movimientosDeAbonoPrestamo(prestamo, movimientos)
+  const candidatos = candidatosAbonoAntiguo(prestamo, movimientos)
+  const puedeRevertir = !!otorgamiento || enlazados.length > 0 || candidatos.length > 0
   const [revertir, setRevertir] = useState(false)
+  /** Abonos antiguos marcados para borrar (ninguno por defecto). */
+  const [marcados, setMarcados] = useState<string[]>([])
   const [guardando, setGuardando] = useState(false)
   const [error, setError] = useState<string | null>(null)
+
+  const aBorrar = revertir ? movimientosAlRevertirPrestamo(prestamo, movimientos, marcados) : []
+  const efecto = efectoEnSaldoAlBorrar(aBorrar)
+
+  function alternar(id: string) {
+    setMarcados((xs) => (xs.includes(id) ? xs.filter((x) => x !== id) : [...xs, id]))
+  }
 
   async function confirmar() {
     setGuardando(true)
     setError(null)
     try {
-      const pasos: Paso[] = []
-      // Opción: revertir el movimiento de otorgamiento (la plata vuelve al saldo).
-      if (puedeRevertir && revertir) {
-        // Copia del movimiento para poder restaurarlo si falla lo siguiente.
-        const mov = movimientos.find((m) => m.id === prestamo.movimiento_id)
-        pasos.push({
-          nombre: 'revertir la salida del dinero',
-          hacer: () => deleteRowById('Movimientos', prestamo.movimiento_id),
-          deshacer: mov ? () => reinsertarSiFaltan('Movimientos', [mov]) : undefined,
-          pendiente: `Se borró el movimiento "Préstamo a ${prestamo.persona}" pero el préstamo sigue; vuelve a registrarlo o borra también el préstamo.`,
-        })
-      }
-      pasos.push({
-        nombre: 'eliminar el préstamo',
-        hacer: () => deleteRowById('Prestamos', prestamo.id),
-        deshacer: () => reinsertarSiFaltan('Prestamos', [prestamo]),
-        pendiente: `Revisa en Préstamos si el préstamo a ${prestamo.persona} sigue o no.`,
-      })
-      await ejecutarConCompensacion(pasos)
+      await eliminarPrestamo(prestamo, movimientos, { revertir, candidatosMarcados: marcados })
       await onGuardado()
     } catch (e) {
       setError(e instanceof Error ? e.message : 'No se pudo eliminar el préstamo.')
@@ -684,8 +687,8 @@ function EliminarPrestamo({
       </p>
 
       {puedeRevertir ? (
-        <div className="mt-3 rounded-lg bg-slate-50 dark:bg-slate-700/50 p-3">
-          <label className="flex items-start gap-2 text-sm text-slate-700 dark:text-slate-300">
+        <div className="mt-3 space-y-3 rounded-lg bg-slate-50 dark:bg-slate-700/50 p-3 text-sm text-slate-700 dark:text-slate-300">
+          <label className="flex items-start gap-2">
             <input
               type="checkbox"
               checked={revertir}
@@ -693,16 +696,71 @@ function EliminarPrestamo({
               className="mt-0.5 h-4 w-4 rounded border-slate-400"
             />
             <span>
-              Revertir también el movimiento de otorgamiento, para que{' '}
-              {formatCOP(prestamo.monto)} <strong>vuelvan a tu saldo</strong>. Si no
-              lo marcas, solo se borra el registro y la plata queda como gastada.
+              Revertir también sus movimientos, como si el préstamo nunca hubiera existido.
+              Si no lo marcas, solo se borra la ficha y tus saldos no cambian.
             </span>
           </label>
+
+          {revertir && (
+            <div className="space-y-2 border-t border-slate-200 pt-3 dark:border-slate-600">
+              <ul className="space-y-1">
+                {otorgamiento && (
+                  <li>
+                    Se borra la salida de {formatCOP(Number(otorgamiento.monto) || 0)}:{' '}
+                    <strong>vuelve a tu saldo</strong>.
+                  </li>
+                )}
+                {enlazados.length > 0 && (
+                  <li>
+                    Se borran {enlazados.length === 1 ? 'el abono registrado' : `los ${enlazados.length} abonos registrados`}{' '}
+                    ({formatCOP(enlazados.reduce((a, m) => a + (Number(m.monto) || 0), 0))}):{' '}
+                    <strong>esa plata deja de sumar</strong> a tu saldo.
+                  </li>
+                )}
+              </ul>
+
+              {candidatos.length > 0 && (
+                <div>
+                  <p className="font-medium">
+                    ¿Alguno de estos abonos antiguos es de este préstamo?
+                  </p>
+                  <p className="text-xs text-slate-500 dark:text-slate-400">
+                    Se registraron antes de que la app enlazara los abonos. Marca solo los que sean
+                    de este préstamo: cada uno que marques se borra y su monto deja de sumar a tu
+                    saldo (bolsillo y cuenta). Los que no marques se quedan como están.
+                  </p>
+                  <ul className="mt-2 space-y-1">
+                    {candidatos.map((m) => (
+                      <li key={m.id}>
+                        <label className="flex items-center gap-2">
+                          <input
+                            type="checkbox"
+                            checked={marcados.includes(m.id)}
+                            onChange={() => alternar(m.id)}
+                            className="h-4 w-4 rounded border-slate-400"
+                          />
+                          <span>
+                            {formatFecha(m.fecha.slice(0, 10))} · {m.descripcion || 'Abono'} ·{' '}
+                            {formatCOP(Number(m.monto) || 0)}
+                          </span>
+                        </label>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              )}
+
+              <p className="font-medium">
+                Efecto en tu saldo:{' '}
+                {efecto === 0 ? 'ninguno' : `${efecto > 0 ? '+' : '−'}${formatCOP(Math.abs(efecto))}`}
+              </p>
+            </div>
+          )}
         </div>
       ) : (
         <p className="mt-3 text-sm text-slate-500 dark:text-slate-400">
-          Este préstamo es un registro inicial (no descontó saldo). Solo se borrará
-          la ficha.
+          Este préstamo es un registro inicial (no descontó saldo) y no tiene abonos registrados.
+          Solo se borrará la ficha.
         </p>
       )}
 

@@ -2,9 +2,9 @@ import { useEffect, useMemo, useState, type FormEvent } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { appendRow, generarId } from '@/lib/sheets'
 import { useFinanzas } from '@/lib/FinanzasContext'
-import { formatCOP, hoyLocal, parseMontoInput } from '@/lib/format'
+import { formatCOP, hoyLocal, interpretarMonto, parseMontoInput } from '@/lib/format'
 import type { MovimientoRow } from '@/types/sheets'
-import { Campo } from '@/components/ui'
+import { AvisoMonto, Campo } from '@/components/ui'
 
 export default function RegistrarEgreso() {
   const navigate = useNavigate()
@@ -77,6 +77,7 @@ export default function RegistrarEgreso() {
   }, [seExcede, confirmarExceso])
 
   const errores: string[] = []
+  if (interpretarMonto(monto).estado === 'invalido') errores.push('Revisa el monto: no se entiende.')
   if (montoNum <= 0) errores.push('Ingresa un monto mayor a 0.')
   if (!bolsilloId) errores.push('Selecciona el bolsillo de origen.')
   if (!cuentaId) errores.push('Selecciona la cuenta de origen.')
@@ -152,11 +153,7 @@ export default function RegistrarEgreso() {
               className="w-full rounded-md border border-slate-300 dark:border-slate-600 px-3 py-2 text-right text-lg font-medium focus:border-brand-500 focus:outline-none focus:ring-1 focus:ring-brand-500 dark:bg-slate-700 dark:text-slate-100"
             />
           </div>
-          {montoNum > 0 && (
-            <p className="mt-1 text-right text-xs text-slate-400 dark:text-slate-500">
-              {formatCOP(montoNum)}
-            </p>
-          )}
+          <AvisoMonto texto={monto} />
         </Campo>
 
         <Campo label="Bolsillo de origen">

@@ -5,6 +5,7 @@
 import { useEffect, useRef } from 'react'
 import { createPortal } from 'react-dom'
 import { Link } from 'react-router-dom'
+import { formatCOP, interpretarMonto } from '@/lib/format'
 
 export const inputCls =
   'w-full rounded-md border border-slate-300 bg-white px-3 py-2 text-slate-900 focus:border-brand-500 focus:outline-none focus:ring-1 focus:ring-brand-500 dark:border-slate-600 dark:bg-slate-700 dark:text-slate-100'
@@ -124,4 +125,24 @@ export function EstadoVacio({
       </div>
     </div>
   )
+}
+
+/**
+ * Debajo de un campo de dinero: si el texto no se entiende sin ambigüedad
+ * (B-03), un error visible; si se entiende, el monto ya formateado.
+ */
+export function AvisoMonto({ texto, alineado = 'derecha' }: { texto: string; alineado?: 'derecha' | 'izquierda' }) {
+  const r = interpretarMonto(texto)
+  const lado = alineado === 'derecha' ? 'text-right' : 'text-left'
+  if (r.estado === 'invalido') {
+    return (
+      <p className={`mt-1 ${lado} text-xs font-medium text-red-600 dark:text-red-400`} role="alert">
+        {r.mensaje}
+      </p>
+    )
+  }
+  if (r.valor > 0) {
+    return <p className={`mt-1 ${lado} text-xs text-slate-400 dark:text-slate-500`}>{formatCOP(r.valor)}</p>
+  }
+  return null
 }
