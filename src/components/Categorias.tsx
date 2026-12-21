@@ -8,6 +8,7 @@ import {
   type Progreso,
 } from '@/lib/borrados'
 import { Acciones, Alerta, Modal, inputCls } from '@/components/ui'
+import { etiquetaCategoria } from '@/lib/textos'
 import { useFinanzas } from '@/lib/FinanzasContext'
 import type { CategoriaRow, GastoFijoRow, MovimientoRow, TipoCategoria } from '@/types/sheets'
 
@@ -95,8 +96,8 @@ export default function Categorias() {
             onChange={(e) => setTipo(e.target.value as TipoCategoria)}
             className="rounded-md border border-slate-300 dark:border-slate-600 px-3 py-2 text-sm dark:bg-slate-700 dark:text-slate-100 focus:border-brand-500 focus:outline-none focus:ring-1 focus:ring-brand-500"
           >
-            <option value="egreso">Egreso</option>
-            <option value="ingreso">Ingreso</option>
+            <option value="egreso">{etiquetaCategoria('egreso')}</option>
+            <option value="ingreso">{etiquetaCategoria('ingreso')}</option>
           </select>
           <select
             value={bolsilloDef}
@@ -128,7 +129,7 @@ export default function Categorias() {
       )}
 
       <Grupo
-        titulo="Egreso"
+        titulo="Gasto"
         items={egreso}
         nombreDeBolsillo={nombreDeBolsillo}
         colorDeBolsillo={colorDeBolsillo}
@@ -371,7 +372,7 @@ function ModalBorrar({
           </label>
           {destinos.length === 0 && (
             <p className="mt-2 text-xs text-slate-500 dark:text-slate-400">
-              No hay otra categoría de {categoria.tipo === 'egreso' ? 'egreso' : 'ingreso'}; quedarán sin categoría.
+              No hay otra categoría de {categoria.tipo === 'egreso' ? 'gasto' : 'ingreso'}; quedarán sin categoría.
             </p>
           )}
           {muchas && !borrando && (

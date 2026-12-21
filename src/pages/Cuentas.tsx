@@ -3,6 +3,7 @@ import { useFinanzas } from '@/lib/FinanzasContext'
 import { formatCOP } from '@/lib/format'
 import { useOkMsg } from '@/lib/useOkMsg'
 import { EstadoVacio } from '@/components/ui'
+import { etiquetaCuenta } from '@/lib/textos'
 import AvisoArchivados from '@/components/AvisoArchivados'
 
 export default function Cuentas() {
@@ -56,7 +57,7 @@ export default function Cuentas() {
             >
               <div>
                 <p className="font-medium text-slate-900 dark:text-slate-100">{c.nombre}</p>
-                <p className="text-xs text-slate-400 dark:text-slate-500">{c.tipo}</p>
+                <p className="text-xs text-slate-400 dark:text-slate-500">{etiquetaCuenta(c.tipo)}</p>
               </div>
               <p className="text-xl font-semibold text-slate-900 dark:text-slate-100">
                 {formatCOP(saldos.cuentas[c.id] ?? 0)}

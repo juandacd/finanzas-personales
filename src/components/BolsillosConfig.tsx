@@ -3,6 +3,7 @@ import { appendRow, generarId, updateRowById } from '@/lib/sheets'
 import { cerrarBolsillo, esUltimoGasto, reasignarPorcentaje, trasladoParaCerrar } from '@/lib/borrados'
 import { Acciones, Alerta, Modal, inputCls } from '@/components/ui'
 import ArchivadosConSaldo from '@/components/ArchivadosConSaldo'
+import { etiquetaBolsillo } from '@/lib/textos'
 import { useFinanzas } from '@/lib/FinanzasContext'
 import { formatCOP } from '@/lib/format'
 import { PALETA } from '@/lib/paleta'
@@ -182,8 +183,8 @@ export default function BolsillosConfig() {
                 onChange={(e) => cambiar(f.key, 'tipo', e.target.value)}
                 className="rounded-md border border-slate-300 dark:border-slate-600 px-2 py-2 text-sm dark:bg-slate-700 dark:text-slate-100 focus:border-brand-500 focus:outline-none focus:ring-1 focus:ring-brand-500"
               >
-                <option value="acumula">acumula</option>
-                <option value="gasto">gasto</option>
+                <option value="acumula">{etiquetaBolsillo('acumula')}</option>
+                <option value="gasto">{etiquetaBolsillo('gasto')}</option>
               </select>
             </div>
 

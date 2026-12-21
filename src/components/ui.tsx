@@ -2,7 +2,7 @@
  * Componentes y constantes de UI compartidos entre páginas.
  */
 
-import { useEffect, useRef } from 'react'
+import { useEffect, useId, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { Link } from 'react-router-dom'
 import { formatCOP, interpretarMonto } from '@/lib/format'
@@ -145,4 +145,39 @@ export function AvisoMonto({ texto, alineado = 'derecha' }: { texto: string; ali
     return <p className={`mt-1 ${lado} text-xs text-slate-400 dark:text-slate-500`}>{formatCOP(r.valor)}</p>
   }
   return null
+}
+
+/**
+ * Ayuda en una o dos frases: un botón ⓘ que muestra/oculta la explicación.
+ * Funciona con toque y teclado (Enter/Espacio; Escape la cierra).
+ */
+export function Ayuda({ texto, etiqueta = 'Más información' }: { texto: string; etiqueta?: string }) {
+  const [abierta, setAbierta] = useState(false)
+  const id = useId()
+  return (
+    <span className="relative inline-flex align-middle">
+      <button
+        type="button"
+        aria-label={etiqueta}
+        aria-expanded={abierta}
+        aria-controls={id}
+        onClick={() => setAbierta((v) => !v)}
+        onKeyDown={(e) => {
+          if (e.key === 'Escape') setAbierta(false)
+        }}
+        className="ml-1 inline-flex h-6 w-6 items-center justify-center rounded-full text-xs font-semibold text-slate-500 hover:bg-slate-100 hover:text-slate-800 focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-500 dark:text-slate-400 dark:hover:bg-slate-700 dark:hover:text-slate-200"
+      >
+        ⓘ
+      </button>
+      {abierta && (
+        <span
+          id={id}
+          role="note"
+          className="absolute left-0 top-full z-30 mt-1 w-64 max-w-[80vw] rounded-lg border border-slate-200 bg-white p-3 text-left text-xs font-normal leading-snug text-slate-700 shadow-lg dark:border-slate-600 dark:bg-slate-800 dark:text-slate-200"
+        >
+          {texto}
+        </span>
+      )}
+    </span>
+  )
 }

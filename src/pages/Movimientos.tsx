@@ -2,7 +2,8 @@ import { useMemo, useState } from 'react'
 import { Link, useLocation } from 'react-router-dom'
 import { deleteRowById, deleteRowsByIds, updateRowById } from '@/lib/sheets'
 import { useFinanzas } from '@/lib/FinanzasContext'
-import { formatCOP } from '@/lib/format'
+import { formatCOP, formatFecha } from '@/lib/format'
+import { ETIQUETA_MOVIMIENTO } from '@/lib/textos'
 import { movimientoEnlazado, nombreDestino, planBorrarPagoFijo } from '@/lib/enlaces'
 import type { MovimientoRow, TipoMovimiento } from '@/types/sheets'
 
@@ -15,53 +16,53 @@ interface EstiloTipo {
 }
 
 const ESTILOS: Record<TipoMovimiento, EstiloTipo> = {
-  ingreso: { etiqueta: 'Ingreso', icono: '↑', color: 'text-green-600 dark:text-green-400', signo: 1 },
-  egreso: { etiqueta: 'Egreso', icono: '↓', color: 'text-red-600 dark:text-red-400', signo: -1 },
+  ingreso: { etiqueta: ETIQUETA_MOVIMIENTO.ingreso, icono: '↑', color: 'text-green-600 dark:text-green-400', signo: 1 },
+  egreso: { etiqueta: ETIQUETA_MOVIMIENTO.egreso, icono: '↓', color: 'text-red-600 dark:text-red-400', signo: -1 },
   transferencia_cuenta: {
-    etiqueta: 'Transf. cuenta',
+    etiqueta: ETIQUETA_MOVIMIENTO.transferencia_cuenta,
     icono: '↔',
     color: 'text-blue-600 dark:text-blue-400',
     signo: 0,
   },
   transferencia_bolsillo: {
-    etiqueta: 'Transf. bolsillo',
+    etiqueta: ETIQUETA_MOVIMIENTO.transferencia_bolsillo,
     icono: '⇄',
     color: 'text-purple-600 dark:text-purple-400',
     signo: 0,
   },
-  ajuste: { etiqueta: 'Ajuste', icono: '⚙', color: 'text-slate-500 dark:text-slate-400', signo: 0 },
+  ajuste: { etiqueta: ETIQUETA_MOVIMIENTO.ajuste, icono: '⚙', color: 'text-slate-500 dark:text-slate-400', signo: 0 },
   prestamo_otorgado: {
-    etiqueta: 'Préstamo otorgado',
+    etiqueta: ETIQUETA_MOVIMIENTO.prestamo_otorgado,
     icono: '↗',
     color: 'text-orange-600 dark:text-orange-400',
     signo: -1,
   },
   prestamo_devuelto: {
-    etiqueta: 'Préstamo devuelto',
+    etiqueta: ETIQUETA_MOVIMIENTO.prestamo_devuelto,
     icono: '↙',
     color: 'text-teal-600 dark:text-teal-400',
     signo: 1,
   },
   inversion_realizada: {
-    etiqueta: 'Inversión realizada',
+    etiqueta: ETIQUETA_MOVIMIENTO.inversion_realizada,
     icono: '↗',
     color: 'text-orange-600 dark:text-orange-400',
     signo: -1,
   },
   inversion_retorno: {
-    etiqueta: 'Retorno de inversión',
+    etiqueta: ETIQUETA_MOVIMIENTO.inversion_retorno,
     icono: '↙',
     color: 'text-teal-600 dark:text-teal-400',
     signo: 1,
   },
   deuda_recibida: {
-    etiqueta: 'Deuda recibida',
+    etiqueta: ETIQUETA_MOVIMIENTO.deuda_recibida,
     icono: '↙',
     color: 'text-indigo-600 dark:text-indigo-400',
     signo: 1,
   },
   deuda_pagada: {
-    etiqueta: 'Pago de deuda',
+    etiqueta: ETIQUETA_MOVIMIENTO.deuda_pagada,
     icono: '↗',
     color: 'text-rose-600 dark:text-rose-400',
     signo: -1,
@@ -207,7 +208,7 @@ export default function Movimientos() {
         >
           <option value="">Todos los tipos</option>
           <option value="ingreso">Ingresos</option>
-          <option value="egreso">Egresos</option>
+          <option value="egreso">Gastos</option>
           <option value="transferencia_cuenta">Transf. cuenta</option>
           <option value="transferencia_bolsillo">Transf. bolsillo</option>
           <option value="ajuste">Ajustes</option>
@@ -272,7 +273,7 @@ export default function Movimientos() {
                       )}
                     </div>
                     <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">
-                      {(m.fecha || '').slice(0, 10)} · {est.etiqueta}
+                      {formatFecha((m.fecha || '').slice(0, 10))} · {est.etiqueta}
                     </p>
                     <p className="text-xs text-slate-400 dark:text-slate-500">
                       {descripcionMov(m, nombreDe)}
@@ -399,7 +400,7 @@ export default function Movimientos() {
                   <p className="mt-4 rounded-lg bg-amber-50 dark:bg-amber-900/30 px-3 py-2 text-sm text-amber-800 dark:text-amber-300">
                     Es el pago de un gasto fijo. Al borrarlo, el gasto fijo vuelve a
                     quedar pendiente de pago desde el{' '}
-                    <strong>{planPagoFijo.proximo_pago}</strong>.
+                    <strong>{formatFecha(planPagoFijo.proximo_pago)}</strong>.
                   </p>
                 )}
                 {planPagoFijo?.accion === 'bloqueado' && (

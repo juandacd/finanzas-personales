@@ -3,7 +3,15 @@ import { cicloActual, resumenCicloBolsillo } from '@/lib/calculos'
 import { gastoMesVsPromedio } from '@/lib/autonomia'
 import { etiquetasPeriodo } from '@/lib/ciclo'
 import { formatCOP } from '@/lib/format'
-import { EstadoVacio } from '@/components/ui'
+import {
+  AYUDA_BOLSILLO,
+  AYUDA_COINCIDEN,
+  AYUDA_RESERVADO,
+  TEXTO_COINCIDEN,
+  etiquetaBolsillo,
+  textoNoCoinciden,
+} from '@/lib/textos'
+import { Ayuda, EstadoVacio } from '@/components/ui'
 import type { BolsilloRow } from '@/types/sheets'
 
 export default function Bolsillos() {
@@ -27,7 +35,10 @@ export default function Bolsillos() {
 
   return (
     <section>
-      <h1 className="text-2xl font-semibold text-slate-900 dark:text-slate-100">Bolsillos</h1>
+      <h1 className="text-2xl font-semibold text-slate-900 dark:text-slate-100">
+        Bolsillos
+        <Ayuda texto={AYUDA_BOLSILLO} etiqueta="¿Qué es un bolsillo?" />
+      </h1>
 
       {/* Resumen: total + cuadre */}
       <div className="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 p-4 shadow-sm">
@@ -39,11 +50,12 @@ export default function Bolsillos() {
         </div>
         {cuadre.cuadrado ? (
           <span className="rounded-lg bg-green-50 dark:bg-green-900/30 px-3 py-1.5 text-sm font-medium text-green-700 dark:text-green-400">
-            ✓ Cuadrado
+            {TEXTO_COINCIDEN}
           </span>
         ) : (
           <span className="rounded-lg bg-red-50 dark:bg-red-900/30 px-3 py-1.5 text-sm font-medium text-red-700 dark:text-red-400">
-            Descuadre: {formatCOP(Math.abs(cuadre.diferencia))}
+            {textoNoCoinciden(formatCOP(Math.abs(cuadre.diferencia)))}
+            <Ayuda texto={AYUDA_COINCIDEN} etiqueta="¿Qué significa que no coincidan?" />
           </span>
         )}
       </div>
@@ -88,7 +100,7 @@ export default function Bolsillos() {
                       {b.porcentaje}%
                     </span>
                   </div>
-                  <p className="text-xs text-slate-400 dark:text-slate-500">{b.tipo}</p>
+                  <p className="text-xs text-slate-400 dark:text-slate-500">{etiquetaBolsillo(b.tipo)}</p>
                 </div>
                 <div className="shrink-0 text-right">
                   <p className="text-lg font-semibold text-slate-900 dark:text-slate-100">
@@ -96,7 +108,7 @@ export default function Bolsillos() {
                   </p>
                   {(reservas[b.id] ?? 0) > 0 && (
                     <p className="text-xs font-medium text-amber-600 dark:text-amber-400">
-                      Disp. real {formatCOP(disponibleReal[b.id] ?? 0)}
+                      Disponible {formatCOP(disponibleReal[b.id] ?? 0)}
                     </p>
                   )}
                 </div>
@@ -105,6 +117,7 @@ export default function Bolsillos() {
               {(reservas[b.id] ?? 0) > 0 && (
                 <p className="mt-2 rounded-md bg-amber-50 dark:bg-amber-900/30 px-3 py-1.5 text-xs text-amber-700 dark:text-amber-400">
                   Reservado para pagos fijos: {formatCOP(reservas[b.id] ?? 0)}
+                  <Ayuda texto={AYUDA_RESERVADO} etiqueta="¿Qué es lo reservado para pagos fijos?" />
                 </p>
               )}
 

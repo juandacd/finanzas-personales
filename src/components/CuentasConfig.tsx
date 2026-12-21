@@ -3,6 +3,7 @@ import { appendRow, generarId, updateRowById } from '@/lib/sheets'
 import { cerrarCuenta, trasladoParaCerrar } from '@/lib/borrados'
 import { Acciones, Alerta, Modal, inputCls } from '@/components/ui'
 import ArchivadosConSaldo from '@/components/ArchivadosConSaldo'
+import { etiquetaCuenta } from '@/lib/textos'
 import { useFinanzas } from '@/lib/FinanzasContext'
 import { formatCOP, parseMontoInput } from '@/lib/format'
 import type { CuentaRow } from '@/types/sheets'
@@ -153,11 +154,11 @@ export default function CuentasConfig() {
             >
               {TIPOS.map((t) => (
                 <option key={t} value={t}>
-                  {t}
+                  {etiquetaCuenta(t)}
                 </option>
               ))}
               {/* Conserva tipos ya guardados fuera de la lista estándar. */}
-              {!TIPOS.includes(f.tipo) && <option value={f.tipo}>{f.tipo}</option>}
+              {!TIPOS.includes(f.tipo) && <option value={f.tipo}>{etiquetaCuenta(f.tipo)}</option>}
             </select>
             <div className="flex items-center justify-between gap-3 sm:justify-end">
               <span className="text-sm text-slate-500 dark:text-slate-400">
@@ -236,7 +237,7 @@ export default function CuentasConfig() {
           >
             {TIPOS.map((t) => (
               <option key={t} value={t}>
-                {t}
+                {etiquetaCuenta(t)}
               </option>
             ))}
           </select>

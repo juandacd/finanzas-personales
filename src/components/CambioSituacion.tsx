@@ -356,7 +356,7 @@ export default function CambioSituacion() {
         <Modal titulo="Eliminar cambio">
           <p className="text-sm text-slate-600 dark:text-slate-300">
             ¿Eliminar «{lineaHistorial(aEliminar, false)}»? Los ciclos de ese tramo se
-            calcularán con el régimen anterior. No se borra ningún movimiento.
+            calcularán con la forma de pago anterior. No se borra ningún movimiento.
           </p>
           <Acciones
             onCancelar={() => setAEliminar(null)}

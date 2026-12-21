@@ -8,7 +8,7 @@ import {
 } from '@/lib/sheets'
 import { ejecutarConCompensacion, type Paso } from '@/lib/transacciones'
 import { useFinanzas, type MetaCalculada } from '@/lib/FinanzasContext'
-import { formatCOP, hoyLocal, parseMontoInput } from '@/lib/format'
+import { formatCOP, formatFecha, hoyLocal, parseMontoInput } from '@/lib/format'
 import type { BolsilloRow, CuentaRow, EstadoMeta, MetaRow, MovimientoRow } from '@/types/sheets'
 import { Modal, Campo, Alerta, Acciones, inputCls } from '@/components/ui'
 
@@ -178,7 +178,7 @@ function MetaCard({
           </div>
           <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">
             Objetivo {formatCOP(progreso.objetivo)}
-            {meta.fecha_objetivo && <> · para {meta.fecha_objetivo.slice(0, 10)}</>}
+            {meta.fecha_objetivo && <> · para {formatFecha(meta.fecha_objetivo.slice(0, 10))}</>}
           </p>
         </div>
         <span className={`shrink-0 rounded-full px-2.5 py-0.5 text-xs font-medium ${badge.clase}`}>

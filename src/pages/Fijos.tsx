@@ -14,7 +14,7 @@ import {
   type EstadoPago,
 } from '@/lib/calculos'
 import { useFinanzas } from '@/lib/FinanzasContext'
-import { formatCOP, hoyLocal, parseMontoInput } from '@/lib/format'
+import { formatCOP, formatFecha, hoyLocal, parseMontoInput } from '@/lib/format'
 import type { GastoFijoRow, MovimientoRow } from '@/types/sheets'
 import { Modal, Campo, Alerta, Acciones, inputCls } from '@/components/ui'
 import { useOkMsg } from '@/lib/useOkMsg'
@@ -66,7 +66,7 @@ function Badge({ estado, dias, fecha }: { estado: EstadoPago; dias: number; fech
         ? 'Vence hoy'
         : estado === 'proximo'
           ? `En ${dias} ${dias === 1 ? 'día' : 'días'}`
-          : fecha
+          : formatFecha(fecha)
   return (
     <span className={`rounded-full px-2 py-0.5 text-xs font-medium ${estilos[estado]}`}>
       {texto}
@@ -186,7 +186,7 @@ export default function Fijos() {
                     )}
                   </div>
                   <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">
-                    {frecuenciaLegible(gf)} · próximo {est.proximoPago}
+                    {frecuenciaLegible(gf)} · próximo {formatFecha(est.proximoPago)}
                   </p>
                   <div className="mt-1 flex items-center gap-2 text-xs text-slate-400 dark:text-slate-500">
                     {bolsillo && (
@@ -515,7 +515,7 @@ function FormularioGastoFijo({
               : frecuencia === 'anual'
                 ? 'Día del mes; una vez al año.'
                 : 'Día del mes (1–31). Si el mes no lo tiene, se usa el último día.'}
-          {' '}Próximo pago: <strong>{proximoPreview}</strong>
+          {' '}Próximo pago: <strong>{formatFecha(proximoPreview)}</strong>
         </p>
 
         <Campo label="Bolsillo de origen">

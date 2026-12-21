@@ -1,7 +1,9 @@
 import { Link } from 'react-router-dom'
 import { useFinanzas, type ProximoPago } from '@/lib/FinanzasContext'
 import type { EstadoPago } from '@/lib/calculos'
-import { formatCOP } from '@/lib/format'
+import { formatCOP, formatFecha } from '@/lib/format'
+import { Ayuda } from '@/components/ui'
+import { AYUDA_COINCIDEN, TEXTO_COINCIDEN, textoNoCoinciden } from '@/lib/textos'
 import { patrimonioNeto } from '@/lib/deudas'
 import AutonomiaCard from '@/components/AutonomiaCard'
 import CicloActualCard from '@/components/CicloActualCard'
@@ -80,8 +82,11 @@ export default function Inicio() {
             <p className="mt-1 text-3xl font-bold">{formatCOP(total)}</p>
             <p className="mt-2 text-xs text-brand-50">
               {cuadre.cuadrado
-                ? '✓ Cuadrado'
-                : `Descuadre: ${formatCOP(Math.abs(cuadre.diferencia))}`}
+                ? TEXTO_COINCIDEN
+                : textoNoCoinciden(formatCOP(Math.abs(cuadre.diferencia)))}
+              {!cuadre.cuadrado && (
+                <Ayuda texto={AYUDA_COINCIDEN} etiqueta="¿Qué significa que no coincidan?" />
+              )}
             </p>
             {(totalPorCobrar > 0 || totalPorPagar > 0) && (
               <p className="mt-2 border-t border-white/20 pt-2 text-xs text-brand-50">
@@ -363,7 +368,7 @@ function BadgePago({
         ? 'Vence hoy'
         : estado === 'proximo'
           ? `En ${dias} ${dias === 1 ? 'día' : 'días'}`
-          : fecha
+          : formatFecha(fecha)
   return (
     <span className={`rounded-full px-2 py-0.5 text-xs font-medium ${estilos[estado]}`}>
       {texto}

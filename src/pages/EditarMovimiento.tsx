@@ -6,6 +6,7 @@ import { formatCOP, parseMontoInput } from '@/lib/format'
 import { movimientoEnlazado, nombreDestino } from '@/lib/enlaces'
 import type { MovimientoRow } from '@/types/sheets'
 import { Campo } from '@/components/ui'
+import { etiquetaMovimiento } from '@/lib/textos'
 
 export default function EditarMovimiento() {
   const { id } = useParams<{ id: string }>()
@@ -157,7 +158,7 @@ export default function EditarMovimiento() {
         <h1 className="mt-1 text-2xl font-semibold text-slate-900 dark:text-slate-100">
           Editar movimiento
         </h1>
-        <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">Tipo: {tipo}</p>
+        <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">Tipo: {etiquetaMovimiento(tipo)}</p>
       </div>
 
       {hermanos > 1 && (

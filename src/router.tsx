@@ -21,6 +21,7 @@ const Prestamos = lazy(() => import('./pages/Prestamos'))
 const Deudas = lazy(() => import('./pages/Deudas'))
 const Inversiones = lazy(() => import('./pages/Inversiones'))
 const Configuracion = lazy(() => import('./pages/Configuracion'))
+const Mas = lazy(() => import('./pages/Mas'))
 const Diagnostico = lazy(() => import('./pages/Diagnostico'))
 const NoEncontrado = lazy(() => import('./pages/NoEncontrado'))
 
@@ -63,6 +64,7 @@ export const router = createBrowserRouter([
       { path: 'deudas', element: pagina(Deudas) },
       { path: 'inversiones', element: pagina(Inversiones) },
       { path: 'configuracion', element: pagina(Configuracion) },
+      { path: 'mas', element: pagina(Mas) },
       { path: 'diagnostico', element: pagina(Diagnostico) },
       { path: '*', element: pagina(NoEncontrado) },
     ],

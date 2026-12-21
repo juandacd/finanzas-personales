@@ -1,6 +1,14 @@
-import { Link, NavLink, Outlet } from 'react-router-dom'
-import { navItems } from './navItems'
-import { IconConfiguracion } from './icons'
+import { useCallback, useEffect, useRef, useState } from 'react'
+import { Link, NavLink, Outlet, ScrollRestoration, useLocation } from 'react-router-dom'
+import {
+  gruposNav,
+  pestanasDerecha,
+  pestanasIzquierda,
+  rutaDeMas,
+  type NavItem,
+} from './navItems'
+import { IconConfiguracion, IconMas } from './icons'
+import HojaAcciones from './HojaAcciones'
 import { useAuth } from '@/lib/AuthContext'
 import { useTema } from '@/lib/useTema'
 
@@ -61,7 +69,7 @@ function MobileHeader() {
         <Link
           to="/configuracion"
           aria-label="Ajustes"
-          className="flex items-center rounded-lg px-2.5 py-2 text-slate-600 transition-colors hover:bg-slate-100 hover:text-slate-900 dark:text-slate-400 dark:hover:bg-slate-700 dark:hover:text-slate-200"
+          className="flex min-h-[44px] min-w-[44px] items-center justify-center rounded-lg px-2.5 py-2 text-slate-600 transition-colors hover:bg-slate-100 hover:text-slate-900 dark:text-slate-400 dark:hover:bg-slate-700 dark:hover:text-slate-200"
         >
           <IconConfiguracion className="h-5 w-5" />
         </Link>
@@ -116,16 +124,111 @@ function UsuarioBox() {
   )
 }
 
+/** Botón "+ Gasto" / "+ Ingreso" de la barra lateral. */
+function BotonRapido({ to, children }: { to: string; children: React.ReactNode }) {
+  return (
+    <Link
+      to={to}
+      className="flex-1 rounded-lg bg-brand-500 px-3 py-2 text-center text-sm font-semibold text-white shadow-xs hover:bg-brand-600 focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-500 focus-visible:ring-offset-2"
+    >
+      {children}
+    </Link>
+  )
+}
+
+/** Pestaña de la barra inferior (móvil): objetivo táctil ≥ 44 px y etiqueta de 12 px. */
+function Pestana({
+  to,
+  label,
+  icon: Icon,
+  activa,
+}: {
+  to: string
+  label: string
+  icon: NavItem['icon']
+  activa?: boolean
+}) {
+  return (
+    <NavLink
+      to={to}
+      end={to === '/'}
+      aria-current={activa ? 'page' : undefined}
+      className={({ isActive }) =>
+        [
+          'flex min-h-[56px] min-w-0 flex-1 flex-col items-center justify-center gap-0.5 px-1 py-1.5 text-xs font-medium transition-colors',
+          (activa ?? isActive)
+            ? 'text-brand-600 dark:text-brand-400'
+            : 'text-slate-500 hover:text-slate-700 dark:text-slate-400 dark:hover:text-slate-300',
+        ].join(' ')
+      }
+    >
+      <Icon className="h-6 w-6 shrink-0" />
+      <span className="truncate">{label}</span>
+    </NavLink>
+  )
+}
+
+/** Al cambiar de página: foco en el título (y arriba del todo). No se mueve al cargar ni con solo el #ancla. */
+function useFocoAlNavegar() {
+  const { pathname } = useLocation()
+  const primera = useRef(true)
+  useEffect(() => {
+    if (primera.current) {
+      primera.current = false
+      return
+    }
+    let intentos = 0
+    let timer: number
+    function enfocar() {
+      // Las páginas se cargan en diferido: se reintenta hasta que aparezca su título.
+      const h = document.querySelector<HTMLElement>('main h1')
+      if (h) {
+        h.setAttribute('tabindex', '-1')
+        h.focus({ preventScroll: true })
+        window.scrollTo(0, 0)
+        return
+      }
+      if (++intentos < 20) timer = window.setTimeout(enfocar, 50)
+    }
+    timer = window.setTimeout(enfocar, 0)
+    return () => window.clearTimeout(timer)
+  }, [pathname])
+}
+
 /**
  * Layout base de la aplicación.
- * - En escritorio (md+): barra de navegación lateral fija a la izquierda.
- * - En móvil: barra de navegación inferior fija.
+ * - En escritorio (md+): barra lateral agrupada, con atajos "+ Gasto" y "+ Ingreso".
+ * - En móvil: barra inferior de 4 pestañas (Inicio, Movimientos, Bolsillos, Más)
+ *   con un botón "+" central que abre las acciones diarias.
  */
 export default function Layout() {
+  const { pathname } = useLocation()
+  const [hojaAbierta, setHojaAbierta] = useState(false)
+  const cerrarHoja = useCallback(() => setHojaAbierta(false), [])
+  useFocoAlNavegar()
+
+  // Cambiar de página cierra la hoja de acciones.
+  useEffect(() => {
+    setHojaAbierta(false)
+  }, [pathname])
+
   return (
     <div className="min-h-full overflow-x-hidden bg-canvas text-slate-800 dark:bg-slate-900 dark:text-slate-200">
+      <a
+        href="#contenido"
+        onClick={(e) => {
+          e.preventDefault()
+          const main = document.getElementById('contenido')
+          main?.focus()
+          main?.scrollIntoView()
+        }}
+        className="sr-only z-[60] rounded-lg bg-white px-4 py-2 text-sm font-semibold text-brand-700 shadow-lg focus:not-sr-only focus:fixed focus:left-3 focus:top-3"
+      >
+        Saltar al contenido
+      </a>
+
       {/* Navegación lateral (escritorio) — material translúcido con desenfoque */}
-      <aside className="hidden md:fixed md:inset-y-0 md:left-0 md:flex md:w-60 md:flex-col md:border-r md:border-slate-200/70 md:bg-white/80 md:backdrop-blur-xl dark:md:border-slate-700/70 dark:md:bg-slate-900/80">
+      <aside className="hidden md:fixed md:inset-y-0 md:left-0 md:flex md:w-60 md:flex-col md:overflow-y-auto md:border-r md:border-slate-200/70 md:bg-white/80 md:backdrop-blur-xl dark:md:border-slate-700/70 dark:md:bg-slate-900/80">
         <div className="flex items-center gap-2.5 px-6 py-5">
           <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-brand-500 text-lg font-bold text-white shadow-xs">
             $
@@ -134,24 +237,37 @@ export default function Layout() {
             Mis Finanzas
           </span>
         </div>
-        <nav className="flex-1 space-y-0.5 px-3 py-2">
-          {navItems.map(({ to, label, icon: Icon }) => (
-            <NavLink
-              key={to}
-              to={to}
-              end={to === '/'}
-              className={({ isActive }) =>
-                [
-                  'flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm transition-colors',
-                  isActive
-                    ? 'bg-brand-50 font-semibold text-brand-700 dark:bg-brand-900/30 dark:text-brand-300'
-                    : 'font-medium text-slate-600 hover:bg-slate-100 hover:text-slate-900 dark:text-slate-400 dark:hover:bg-slate-700/50 dark:hover:text-slate-200',
-                ].join(' ')
-              }
-            >
-              <Icon className="h-5 w-5 shrink-0" />
-              <span>{label}</span>
-            </NavLink>
+        <div className="flex gap-2 px-3 pb-2">
+          <BotonRapido to="/gasto">+ Gasto</BotonRapido>
+          <BotonRapido to="/ingreso">+ Ingreso</BotonRapido>
+        </div>
+        <nav aria-label="Navegación principal" className="flex-1 px-3 py-2">
+          {gruposNav.map((g) => (
+            <div key={g.titulo} className="mb-3">
+              <p className="px-3 pb-1 text-[11px] font-semibold uppercase tracking-wide text-slate-400 dark:text-slate-500">
+                {g.titulo}
+              </p>
+              <div className="space-y-0.5">
+                {g.items.map(({ to, label, icon: Icon }) => (
+                  <NavLink
+                    key={to}
+                    to={to}
+                    end={to === '/'}
+                    className={({ isActive }) =>
+                      [
+                        'flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm transition-colors',
+                        isActive
+                          ? 'bg-brand-50 font-semibold text-brand-700 dark:bg-brand-900/30 dark:text-brand-300'
+                          : 'font-medium text-slate-600 hover:bg-slate-100 hover:text-slate-900 dark:text-slate-400 dark:hover:bg-slate-700/50 dark:hover:text-slate-200',
+                      ].join(' ')
+                    }
+                  >
+                    <Icon className="h-5 w-5 shrink-0" />
+                    <span>{label}</span>
+                  </NavLink>
+                ))}
+              </div>
+            </div>
           ))}
         </nav>
         <div className="px-3 py-2">
@@ -165,31 +281,43 @@ export default function Layout() {
         {/* Encabezado (móvil): muestra el usuario, ya que la barra inferior
             está ocupada por la navegación. */}
         <MobileHeader />
-        <main className="mx-auto w-full max-w-3xl px-4 pb-28 pt-6 md:px-8 md:pb-12 md:pt-10">
+        <main
+          id="contenido"
+          tabIndex={-1}
+          className="mx-auto w-full max-w-3xl px-4 pb-28 pt-6 focus:outline-none md:px-8 md:pb-12 md:pt-10"
+        >
           <Outlet />
         </main>
       </div>
 
-      {/* Navegación inferior (móvil): material translúcido + área segura.
-          Scroll horizontal para que quepan todos los destinos. */}
-      <nav className="fixed inset-x-0 bottom-0 z-20 flex overflow-x-auto border-t border-slate-200/70 bg-white/85 pb-[env(safe-area-inset-bottom)] backdrop-blur-xl dark:border-slate-700/70 dark:bg-slate-900/85 md:hidden">
-        {navItems.map(({ to, corto, icon: Icon }) => (
-          <NavLink
-            key={to}
-            to={to}
-            end={to === '/'}
-            className={({ isActive }) =>
-              [
-                'flex shrink-0 basis-[19%] flex-col items-center gap-1 px-1 pb-2 pt-2.5 font-medium transition-colors',
-                isActive ? 'text-brand-600 dark:text-brand-400' : 'text-slate-500 hover:text-slate-700 dark:text-slate-400 dark:hover:text-slate-300',
-              ].join(' ')
-            }
-          >
-            <Icon className="h-[22px] w-[22px] shrink-0" />
-            <span className="text-center text-[10px] leading-none">{corto}</span>
-          </NavLink>
+      {/* Navegación inferior (móvil): 4 pestañas y el "+" central. */}
+      <nav
+        aria-label="Navegación inferior"
+        className="fixed inset-x-0 bottom-0 z-20 flex items-end border-t border-slate-200/70 bg-white/90 pb-[env(safe-area-inset-bottom)] backdrop-blur-xl dark:border-slate-700/70 dark:bg-slate-900/90 md:hidden"
+      >
+        {pestanasIzquierda.map((p) => (
+          <Pestana key={p.to} {...p} />
         ))}
+        <div className="flex flex-1 justify-center">
+          <button
+            type="button"
+            aria-label="Registrar algo nuevo"
+            aria-haspopup="dialog"
+            aria-expanded={hojaAbierta}
+            onClick={() => setHojaAbierta(true)}
+            className="-mt-5 mb-1.5 flex h-14 w-14 items-center justify-center rounded-full bg-brand-500 text-3xl font-light leading-none text-white shadow-lg ring-4 ring-white hover:bg-brand-600 active:bg-brand-700 focus:outline-none focus-visible:ring-brand-300 dark:ring-slate-900"
+          >
+            <span aria-hidden="true">+</span>
+          </button>
+        </div>
+        {pestanasDerecha.map((p) => (
+          <Pestana key={p.to} {...p} />
+        ))}
+        <Pestana to="/mas" label="Más" icon={IconMas} activa={rutaDeMas(pathname)} />
       </nav>
+
+      {hojaAbierta && <HojaAcciones onCerrar={cerrarHoja} />}
+      <ScrollRestoration />
     </div>
   )
 }

@@ -131,3 +131,13 @@ export function IconConfiguracion(props: IconProps) {
     </svg>
   )
 }
+
+export function IconMas(props: IconProps) {
+  return (
+    <svg {...base} {...props} aria-hidden="true">
+      <circle cx="5" cy="12" r="1.2" />
+      <circle cx="12" cy="12" r="1.2" />
+      <circle cx="19" cy="12" r="1.2" />
+    </svg>
+  )
+}

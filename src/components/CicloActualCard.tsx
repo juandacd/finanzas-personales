@@ -4,6 +4,8 @@ import { useFinanzas } from '@/lib/FinanzasContext'
 import { filtrarPorPeriodo, ritmoGastoCiclo, totalesPeriodo } from '@/lib/calculos'
 import { aISO, diffDias, estadoPagoEsperado, etiquetasPeriodo, soloFecha, sumarDias } from '@/lib/ciclo'
 import { formatCOP } from '@/lib/format'
+import { Ayuda } from '@/components/ui'
+import { AYUDA_CICLO } from '@/lib/textos'
 
 /** Tarjeta "Ciclo actual" del dashboard. */
 export default function CicloActualCard() {
@@ -47,7 +49,7 @@ export default function CicloActualCard() {
       <div className="flex items-start justify-between gap-2">
         <div>
           <p className="text-xs uppercase tracking-wide text-slate-400 dark:text-slate-500">
-            Ciclo actual
+            Ciclo actual <Ayuda texto={AYUDA_CICLO} etiqueta="¿Qué es un ciclo?" />
           </p>
           <p className="mt-0.5 text-lg font-semibold text-slate-900 dark:text-slate-100">
             {titulo} · {ciclo.etiqueta}

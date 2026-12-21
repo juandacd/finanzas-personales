@@ -17,7 +17,7 @@ import {
   planAbono,
   type EstadoDeudaCalc,
 } from '@/lib/deudas'
-import { formatCOP, hoyLocal, parseMontoInput } from '@/lib/format'
+import { formatCOP, formatFecha, hoyLocal, parseMontoInput } from '@/lib/format'
 import type { BolsilloRow, CuentaRow, MovimientoRow } from '@/types/sheets'
 import { Modal, Campo, Alerta, Acciones, inputCls } from '@/components/ui'
 
@@ -176,7 +176,7 @@ function TarjetaDeuda({
           <p className="truncate font-semibold text-slate-900 dark:text-slate-100">{deuda.acreedor}</p>
           <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">
             Total {formatCOP(monto)}
-            {deuda.fecha_vencimiento && <> · vence {deuda.fecha_vencimiento.slice(0, 10)}</>}
+            {deuda.fecha_vencimiento && <> · vence {formatFecha(deuda.fecha_vencimiento.slice(0, 10))}</>}
           </p>
         </div>
         <span className={`shrink-0 rounded-full px-2.5 py-0.5 text-xs font-medium ${b.clase}`}>

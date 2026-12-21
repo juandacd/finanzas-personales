@@ -35,7 +35,7 @@ import {
   leerConfigPeriodo,
   sumarDias,
 } from '@/lib/ciclo'
-import { formatCOP } from '@/lib/format'
+import { formatCOP, formatFecha } from '@/lib/format'
 import { useChartTheme } from '@/lib/useChartTheme'
 
 type PeriodoTipo =
@@ -334,7 +334,7 @@ export default function Estadisticas() {
           {/* KPIs */}
           <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
             <Kpi titulo="Ingresos" valor={totales.ingresos} color="text-green-600" />
-            <Kpi titulo="Egresos" valor={totales.egresos} color="text-red-600" />
+            <Kpi titulo="Gastos" valor={totales.egresos} color="text-red-600" />
             <Kpi
               titulo="Balance neto"
               valor={totales.neto}
@@ -370,14 +370,14 @@ export default function Estadisticas() {
               </p>
             </div>
             <p className="text-xs text-slate-400 dark:text-slate-500">
-              Capital de deudas pagado en el periodo. No suma a tus egresos (los intereses sí).
+              Capital de deudas pagado en el periodo. No suma a tus gastos (los intereses sí).
             </p>
           </div>
 
           {/* Ingresos vs egresos (granularidad según periodo) */}
           <div className="rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 p-4 shadow-sm">
             <h2 className="mb-3 text-sm font-semibold text-slate-700 dark:text-slate-300">
-              Ingresos vs egresos ({porDia ? 'por día' : 'por mes'})
+              Ingresos vs gastos ({porDia ? 'por día' : 'por mes'})
             </h2>
             {hayIngEg ? (
               <div className="h-64 w-full sm:h-72">
@@ -398,12 +398,12 @@ export default function Estadisticas() {
                       contentStyle={ct.tooltipStyle}
                       formatter={(v, name) => [
                         formatCOP(Number(v)),
-                        name === 'ingresos' ? 'Ingresos' : 'Egresos',
+                        name === 'ingresos' ? 'Ingresos' : 'Gastos',
                       ]}
                     />
                     <Legend
                       wrapperStyle={{ color: ct.tickFill }}
-                      formatter={(v) => (v === 'ingresos' ? 'Ingresos' : 'Egresos')}
+                      formatter={(v) => (v === 'ingresos' ? 'Ingresos' : 'Gastos')}
                     />
                     <Bar dataKey="ingresos" fill="#16a34a" radius={[4, 4, 0, 0]} />
                     <Bar dataKey="egresos" fill="#ef4444" radius={[4, 4, 0, 0]} />
@@ -411,7 +411,7 @@ export default function Estadisticas() {
                 </ResponsiveContainer>
               </div>
             ) : (
-              <SinDatos texto="No hay ingresos ni egresos en el periodo seleccionado." />
+              <SinDatos texto="No hay ingresos ni gastos en el periodo seleccionado." />
             )}
           </div>
 
@@ -466,14 +466,18 @@ export default function Estadisticas() {
                     <XAxis
                       dataKey="fecha"
                       tick={{ fill: ct.tickFill, fontSize: 11 }}
-                      tickFormatter={(f: string) => f.slice(5)}
+                      tickFormatter={(f: string) => formatFecha(f)}
                     />
                     <YAxis
                       tick={{ fill: ct.tickFill, fontSize: 11 }}
                       width={48}
                       tickFormatter={(v: number) => abreviar(v)}
                     />
-                    <Tooltip contentStyle={ct.tooltipStyle} formatter={(v) => formatCOP(Number(v))} />
+                    <Tooltip
+                      contentStyle={ct.tooltipStyle}
+                      labelFormatter={(f) => formatFecha(String(f))}
+                      formatter={(v) => formatCOP(Number(v))}
+                    />
                     <Line
                       type="monotone"
                       dataKey="saldo"
@@ -552,14 +556,18 @@ export default function Estadisticas() {
                       <XAxis
                         dataKey="fecha"
                         tick={{ fill: ct.tickFill, fontSize: 11 }}
-                        tickFormatter={(f: string) => f.slice(5)}
+                        tickFormatter={(f: string) => formatFecha(f)}
                       />
                       <YAxis
                         tick={{ fill: ct.tickFill, fontSize: 11 }}
                         width={48}
                         tickFormatter={(v: number) => abreviar(v)}
                       />
-                      <Tooltip contentStyle={ct.tooltipStyle} formatter={(v) => formatCOP(Number(v))} />
+                      <Tooltip
+                        contentStyle={ct.tooltipStyle}
+                        labelFormatter={(f) => formatFecha(String(f))}
+                        formatter={(v) => formatCOP(Number(v))}
+                      />
                       <Line
                         type="monotone"
                         dataKey="saldo"

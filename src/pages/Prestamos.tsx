@@ -185,7 +185,7 @@ function TarjetaPrestamo({
           <p className="truncate font-semibold text-slate-900 dark:text-slate-100">{prestamo.persona}</p>
           <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">
             Prestado {formatCOP(prestamo.monto)}
-            {prestamo.fecha_esperada && <> · vence {prestamo.fecha_esperada.slice(0, 10)}</>}
+            {prestamo.fecha_esperada && <> · vence {formatFecha(prestamo.fecha_esperada.slice(0, 10))}</>}
           </p>
         </div>
         <span className={`shrink-0 rounded-full px-2.5 py-0.5 text-xs font-medium ${b.clase}`}>

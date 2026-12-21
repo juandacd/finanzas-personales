@@ -3,6 +3,8 @@ import { actualizarCamposPorId, detalleError } from '@/lib/sheets'
 import { useFinanzas } from '@/lib/FinanzasContext'
 import { formatCOP, parseMontoInput } from '@/lib/format'
 import { repartirSaldo } from '@/lib/onboarding'
+import { Ayuda } from '@/components/ui'
+import { AYUDA_COINCIDEN, TEXTO_COINCIDEN, etiquetaCuenta, textoNoCoinciden } from '@/lib/textos'
 
 /**
  * Edición de los saldos iniciales de cuentas y bolsillos.
@@ -124,7 +126,7 @@ export default function SaldosIniciales() {
             <FilaSaldo
               key={c.id}
               nombre={c.nombre}
-              etiqueta={c.tipo}
+              etiqueta={etiquetaCuenta(c.tipo)}
               valor={texto(c.id, c.saldo_inicial)}
               onChange={(t) => cambiarValor(c.id, t)}
             />
@@ -171,13 +173,14 @@ export default function SaldosIniciales() {
       {/* Indicador de cuadre */}
       {cuadrado ? (
         <div className="rounded-lg bg-green-50 dark:bg-green-900/30 px-4 py-3 text-sm font-medium text-green-700 dark:text-green-400">
-          ✓ Cuadrado — cuentas y bolsillos suman lo mismo ({formatCOP(totalCuentas)}).
+          {TEXTO_COINCIDEN} ({formatCOP(totalCuentas)}).
         </div>
       ) : (
         <div className="rounded-lg bg-red-50 dark:bg-red-900/30 px-4 py-3 text-sm text-red-700 dark:text-red-400">
           <p className="font-medium">
-            Diferencia: {formatCOP(Math.abs(diferencia))}{' '}
+            {textoNoCoinciden(formatCOP(Math.abs(diferencia)))}{' '}
             {diferencia > 0 ? '(sobra en cuentas)' : '(sobra en bolsillos)'}
+            <Ayuda texto={AYUDA_COINCIDEN} etiqueta="¿Qué significa que no coincidan?" />
           </p>
           <p className="mt-1">
             El total de cuentas debe ser igual al total de bolsillos.

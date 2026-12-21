@@ -12,7 +12,8 @@ import {
   type Regimen,
 } from '@/lib/ciclo'
 import { formatFecha, hoyLocal } from '@/lib/format'
-import { Alerta, Campo, inputCls } from '@/components/ui'
+import { Alerta, Ayuda, Campo, inputCls } from '@/components/ui'
+import { AYUDA_CICLO, AYUDA_DIAS_MARGEN } from '@/lib/textos'
 import type { ConfigRow } from '@/types/sheets'
 
 const OPCIONES: { value: FrecuenciaPago; titulo: string; ayuda: string }[] = [
@@ -291,7 +292,7 @@ export default function FrecuenciaPagoConfig({
                 </span>
               </span>
             </label>
-            <Campo label="Días de tolerancia para pagos divididos o atrasados">
+            <Campo label="Días de margen para pagos divididos o atrasados">
               <input
                 type="number"
                 min={0}
@@ -304,8 +305,10 @@ export default function FrecuenciaPagoConfig({
               <span className="mt-1 block text-xs text-slate-400 dark:text-slate-500">
                 Vacío = automático (quincenal 5, mensual 7, semanal 2). Los pagos
                 principales registrados dentro de este margen cuentan como un solo
-                pago, y un pago que tarda menos que esto se considera "en
-                tolerancia" y no atrasado.
+                pago, y un pago que tarda menos que esto se considera "dentro
+                del margen" y no atrasado.{' '}
+                <Ayuda texto={AYUDA_DIAS_MARGEN} etiqueta="¿Qué son los días de margen?" />
+                <Ayuda texto={AYUDA_CICLO} etiqueta="¿Qué es un ciclo?" />
               </span>
               {!ventanaValida && (
                 <span className="mt-1 block text-xs text-red-600 dark:text-red-400">

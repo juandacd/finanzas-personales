@@ -1,3 +1,4 @@
+import { TEXTO_COINCIDEN, textoNoCoinciden } from '@/lib/textos'
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { useAuth } from '@/lib/AuthContext'
@@ -303,11 +304,11 @@ export default function Diagnostico() {
             </div>
             {cuadre.cuadrado ? (
               <p className="rounded-lg bg-green-50 dark:bg-green-900/30 px-3 py-2 font-medium text-green-700 dark:text-green-400">
-                ✓ Cuadrado
+                {TEXTO_COINCIDEN}
               </p>
             ) : (
               <p className="rounded-lg bg-red-50 dark:bg-red-900/30 px-3 py-2 text-red-700 dark:text-red-400">
-                Diferencia: {formatCOP(Math.abs(cuadre.diferencia))}
+                {textoNoCoinciden(formatCOP(Math.abs(cuadre.diferencia)))}
               </p>
             )}
           </div>
