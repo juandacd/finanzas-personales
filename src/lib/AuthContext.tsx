@@ -14,7 +14,13 @@ import {
   revocarToken,
   solicitarToken,
 } from './googleAuth'
-import { registrarRefrescador, resetDatos, setAccessToken } from './sheets'
+import {
+  marcarSesionVencida,
+  registrarAlVencerSesion,
+  registrarRefrescador,
+  resetDatos,
+  setAccessToken,
+} from './sheets'
 
 interface AuthContextValor {
   /** Usuario autenticado, o `null` si no hay sesión. */
@@ -29,6 +35,17 @@ interface AuthContextValor {
   cargando: boolean
   /** Último mensaje de error de autenticación, si lo hubo. */
   error: string | null
+  /**
+   * `true` si el token venció y el refresco silencioso falló. La sesión NO se
+   * cierra (se conservan usuario, datos y formularios): se muestra un aviso
+   * para reconectar con un toque.
+   */
+  sesionExpirada: boolean
+  /**
+   * Pide un token nuevo. Llamar DENTRO de un clic (el gesto permite el popup de
+   * Google). Devuelve true si se reconectó con la misma cuenta.
+   */
+  reconectar: () => Promise<boolean>
   /** Inicia sesión con Google (muestra el selector de cuenta/consentimiento). */
   login: () => Promise<void>
   /** Cierra la sesión y revoca el token. */
@@ -112,8 +129,15 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   })
   const [cargando, setCargando] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  const [sesionExpirada, setSesionExpirada] = useState(false)
 
   const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
+  /** Refresco silencioso en curso, compartido por el temporizador, el 401 y visibilitychange. */
+  const refrescoEnCurso = useRef<Promise<string | null> | null>(null)
+  const expiresAtRef = useRef(expiresAt)
+  expiresAtRef.current = expiresAt
+  const usuarioRef = useRef(usuario)
+  usuarioRef.current = usuario
 
   const limpiarTimer = useCallback(() => {
     if (timerRef.current) {
@@ -128,9 +152,23 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setAccessToken(null)
     // Olvida el archivo de la cuenta anterior para que otra no lo herede.
     resetDatos()
+    marcarSesionVencida(false)
+    setSesionExpirada(false)
     setToken(null)
     setUsuario(null)
     setExpiresAt(0)
+  }, [limpiarTimer])
+
+  /**
+   * La sesión venció y no se pudo renovar sin interfaz. NO se cierra sesión
+   * (antes se llamaba a cerrarLocal y se perdía todo lo que el usuario tenía
+   * abierto): se marca vencida para que las escrituras fallen al instante con
+   * el error de sesión y la UI muestre "Toca para reconectar".
+   */
+  const marcarVencida = useCallback(() => {
+    limpiarTimer()
+    marcarSesionVencida(true)
+    setSesionExpirada(true)
   }, [limpiarTimer])
 
   /** Aplica una sesión: fija el token (sync en la capa de datos) y el estado. */
@@ -144,27 +182,74 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     [],
   )
 
+  // Referencia estable a programarRefresco (se definen mutuamente).
+  const programarRef = useRef<(expira: number) => void>(() => undefined)
+
   /**
-   * Programa un refresco silencioso del token 60s antes de expirar.
-   * Si el refresco silencioso falla, cierra la sesión (pedirá login de nuevo).
+   * Refresco silencioso single-flight: si ya hay uno en curso, devuelve esa
+   * misma promesa. Si falla, marca la sesión vencida (sin cerrarla).
    */
+  const refrescarSesion = useCallback((): Promise<string | null> => {
+    if (refrescoEnCurso.current) return refrescoEnCurso.current
+    const p = (async () => {
+      try {
+        const res = await solicitarToken({ silencioso: true })
+        aplicarSesion(res.accessToken, res.expiraEn)
+        programarRef.current(res.expiraEn)
+        return res.accessToken
+      } catch {
+        if (usuarioRef.current) marcarVencida()
+        return null
+      } finally {
+        refrescoEnCurso.current = null
+      }
+    })()
+    refrescoEnCurso.current = p
+    return p
+  }, [aplicarSesion, marcarVencida])
+
+  /** Programa un refresco silencioso del token 60s antes de expirar. */
   const programarRefresco = useCallback(
     (expira: number) => {
       limpiarTimer()
       const espera = Math.max(0, expira - Date.now() - MARGEN_REFRESCO_MS)
-      timerRef.current = setTimeout(async () => {
-        try {
-          const res = await solicitarToken({ silencioso: true })
-          aplicarSesion(res.accessToken, res.expiraEn)
-          programarRefresco(res.expiraEn)
-        } catch {
-          setError('Tu sesión expiró. Por favor inicia sesión de nuevo.')
-          cerrarLocal()
-        }
+      timerRef.current = setTimeout(() => {
+        void refrescarSesion()
       }, espera)
     },
-    [limpiarTimer, cerrarLocal, aplicarSesion],
+    [limpiarTimer, refrescarSesion],
   )
+  programarRef.current = programarRefresco
+
+  /** Reconectar tras un vencimiento: DEBE llamarse dentro del clic del usuario. */
+  const reconectar = useCallback(async (): Promise<boolean> => {
+    setError(null)
+    try {
+      const res = await solicitarToken({ consentimiento: false })
+      // Comprueba que sea la misma cuenta: con otra, la hoja no sería accesible
+      // (scope drive.file) y se mezclarían sesiones.
+      const perfil = await obtenerPerfil(res.accessToken)
+      const anterior = usuarioRef.current
+      if (anterior && perfil.id !== anterior.id) {
+        void revocarToken(res.accessToken)
+        setError(
+          `Entraste con otra cuenta (${perfil.email}). Toca de nuevo y elige ${anterior.email}, o cierra sesión.`,
+        )
+        return false
+      }
+      aplicarSesion(res.accessToken, res.expiraEn, perfil)
+      setSesionExpirada(false)
+      programarRefresco(res.expiraEn)
+      return true
+    } catch (e) {
+      setError(
+        e instanceof Error && e.message === 'popup_closed'
+          ? 'Se cerró la ventana de Google antes de terminar. Toca de nuevo para reconectar.'
+          : 'No se pudo reconectar con Google. Toca de nuevo para intentarlo.',
+      )
+      return false
+    }
+  }, [aplicarSesion, programarRefresco])
 
   const login = useCallback(async () => {
     setCargando(true)
@@ -242,22 +327,30 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setAccessToken(token)
   }, [token])
 
-  // Registra el refresco silencioso que usará la capa de datos ante un 401.
+  // La capa de datos usa el MISMO refresco compartido ante un 401, y avisa si
+  // la sesión quedó vencida.
   useEffect(() => {
-    registrarRefrescador(async () => {
-      try {
-        const res = await solicitarToken({ silencioso: true })
-        aplicarSesion(res.accessToken, res.expiraEn)
-        programarRefresco(res.expiraEn)
-        return res.accessToken
-      } catch {
-        setError('Tu sesión expiró. Por favor inicia sesión de nuevo.')
-        cerrarLocal()
-        return null
-      }
+    registrarRefrescador(refrescarSesion)
+    registrarAlVencerSesion(() => {
+      if (usuarioRef.current) marcarVencida()
     })
-    return () => registrarRefrescador(null)
-  }, [aplicarSesion, programarRefresco, cerrarLocal])
+    return () => {
+      registrarRefrescador(null)
+      registrarAlVencerSesion(null)
+    }
+  }, [refrescarSesion, marcarVencida])
+
+  // Al volver a la pestaña (el móvil congela los temporizadores en segundo
+  // plano): si el token venció o está por vencer, refresca ya.
+  useEffect(() => {
+    const alVolver = () => {
+      if (document.visibilityState !== 'visible') return
+      if (!usuarioRef.current || sesionExpirada) return
+      if (expiresAtRef.current - Date.now() <= MARGEN_REFRESCO_MS) void refrescarSesion()
+    }
+    document.addEventListener('visibilitychange', alVolver)
+    return () => document.removeEventListener('visibilitychange', alVolver)
+  }, [refrescarSesion, sesionExpirada])
 
   // Limpia el temporizador al desmontar.
   useEffect(() => limpiarTimer, [limpiarTimer])
@@ -269,6 +362,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     inicializando,
     cargando,
     error,
+    sesionExpirada,
+    reconectar,
     login,
     logout,
   }

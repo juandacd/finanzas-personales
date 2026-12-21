@@ -8,7 +8,9 @@ import {
   useState,
   type ReactNode,
 } from 'react'
-import { getRows } from './sheets'
+import { HOJAS_DEL_STORE, leerHojas } from './sheets'
+import { aISO } from './ciclo'
+import { leerSinCambiosLocales, unaALaVez } from './refresco'
 import {
   estadoDeuda,
   montoPendienteDeuda,
@@ -145,8 +147,20 @@ interface FinanzasCtx {
   bolsilloDeMeta: (meta: MetaRow) => BolsilloRow | undefined
   cargando: boolean
   error: string | null
-  /** Vuelve a leer todas las hojas (refresca el caché). */
-  refrescar: () => Promise<void>
+  /** Fecha de hoy (local); cambia a medianoche y al volver a la pestaña. */
+  hoy: Date
+  /**
+   * Vuelve a leer todas las hojas (UNA petición). Con `enSegundoPlano` no
+   * muestra la carga a pantalla completa ni reemplaza la pantalla con un error.
+   */
+  refrescar: (opciones?: { enSegundoPlano?: boolean }) => Promise<void>
+  /**
+   * Parches locales del store, SOLO después de que la escritura en la hoja
+   * terminó bien. Luego conviene `refrescar({ enSegundoPlano: true })`.
+   */
+  agregarMovimientosLocal: (filas: MovimientoRow[]) => void
+  quitarMovimientosLocal: (ids: string[]) => void
+  reemplazarMovimientoLocal: (fila: MovimientoRow) => void
   /** Nombre de un bolsillo/cuenta/categoría por su id (o '' si no existe). */
   nombreDe: (id: string) => string
   /** Valor de una clave de Config (o '' si no existe). */
@@ -170,46 +184,114 @@ export function FinanzasProvider({ children }: { children: ReactNode }) {
   const [error, setError] = useState<string | null>(null)
   const primeraCarga = useRef(true)
 
-  const refrescar = useCallback(async () => {
-    // Solo mostramos "cargando" a pantalla completa en la primera carga.
-    if (primeraCarga.current) setCargando(true)
-    setError(null)
+  // --- Refresco: una sola petición, de a uno a la vez ------------------------
+  //
+  // Si se pide un refresco mientras otro está en curso, se encadena UNO más al
+  // terminar (los pedidos intermedios se unen a ese). Si mientras tanto hubo un
+  // parche local, el resultado viejo se descarta y se relee: podría no incluir
+  // la escritura recién hecha y "deshacer" en pantalla lo que el usuario guardó.
+  const versionLocal = useRef(0)
+  const montado = useRef(true)
+  useEffect(() => {
+    montado.current = true
+    return () => {
+      montado.current = false
+    }
+  }, [])
+
+  const leerYAplicar = useCallback(async (enSegundoPlano: boolean) => {
+    if (primeraCarga.current && !enSegundoPlano) setCargando(true)
+    if (!enSegundoPlano) setError(null)
     try {
-      const [bs, cs, cats, movs, gfs, mts, prs, invs, cfg, deus] = await Promise.all([
-        getRows('Bolsillos'),
-        getRows('Cuentas'),
-        getRows('Categorias'),
-        getRows('Movimientos'),
-        getRows('GastosFijos'),
-        getRows('Metas'),
-        getRows('Prestamos'),
-        getRows('Inversiones'),
-        getRows('Config'),
-        getRows('Deudas'),
-      ])
-      setBolsillos(bs)
-      setCuentas(cs)
-      setCategorias(cats)
-      setMovimientos(movs)
-      setGastosFijos(gfs)
-      setMetasRows(mts)
-      setPrestamosRows(prs)
-      setDeudasRows(deus)
-      setInversionesRows(invs)
-      setConfig(cfg)
-    } catch (e) {
-      setError(
-        e instanceof Error ? e.message : 'No se pudieron cargar los datos.',
+      const d = await leerSinCambiosLocales(
+        () => leerHojas(HOJAS_DEL_STORE),
+        () => versionLocal.current,
       )
+      if (!d || !montado.current) return
+      setBolsillos(d.Bolsillos)
+      setCuentas(d.Cuentas)
+      setCategorias(d.Categorias)
+      setMovimientos(d.Movimientos)
+      setGastosFijos(d.GastosFijos)
+      setMetasRows(d.Metas)
+      setPrestamosRows(d.Prestamos)
+      setDeudasRows(d.Deudas)
+      setInversionesRows(d.Inversiones)
+      setConfig(d.Config)
+      setError(null)
+    } catch (e) {
+      const mensaje = e instanceof Error ? e.message : 'No se pudieron cargar los datos.'
+      // En segundo plano no se tapa la pantalla: los datos locales ya incluyen
+      // la escritura que se hizo; solo se avisa en consola.
+      if (enSegundoPlano && !primeraCarga.current) {
+        console.warn('[Mis Finanzas] Refresco en segundo plano:', mensaje)
+      } else if (montado.current) {
+        setError(mensaje)
+      }
     } finally {
-      setCargando(false)
+      if (montado.current) setCargando(false)
       primeraCarga.current = false
     }
   }, [])
 
+  const lanzarRefresco = useMemo(() => unaALaVez(leerYAplicar), [leerYAplicar])
+  const refrescar = useCallback(
+    (opciones: { enSegundoPlano?: boolean } = {}) =>
+      lanzarRefresco(Boolean(opciones.enSegundoPlano)),
+    [lanzarRefresco],
+  )
+
   useEffect(() => {
     void refrescar()
   }, [refrescar])
+
+  // --- Parches locales (después de una escritura exitosa) ---------------------
+  const agregarMovimientosLocal = useCallback((filas: MovimientoRow[]) => {
+    versionLocal.current++
+    setMovimientos((prev) => [...prev, ...filas])
+  }, [])
+  const quitarMovimientosLocal = useCallback((ids: string[]) => {
+    versionLocal.current++
+    const fuera = new Set(ids)
+    setMovimientos((prev) => prev.filter((m) => !fuera.has(m.id)))
+  }, [])
+  const reemplazarMovimientoLocal = useCallback((fila: MovimientoRow) => {
+    versionLocal.current++
+    setMovimientos((prev) => prev.map((m) => (m.id === fila.id ? fila : m)))
+  }, [])
+
+  // --- "Hoy" vivo: cambia a medianoche y al volver a la pestaña ---------------
+  const [hoyISO, setHoyISO] = useState(() => aISO(new Date()))
+  useEffect(() => {
+    let timer: ReturnType<typeof setTimeout> | undefined
+    const actualizar = () => setHoyISO(aISO(new Date()))
+    const programar = () => {
+      clearTimeout(timer)
+      const ahora = new Date()
+      const manana = new Date(ahora.getFullYear(), ahora.getMonth(), ahora.getDate() + 1)
+      // +1 s de margen; los temporizadores se congelan en segundo plano, de ahí
+      // también el visibilitychange.
+      timer = setTimeout(() => {
+        actualizar()
+        programar()
+      }, manana.getTime() - ahora.getTime() + 1000)
+    }
+    const alVolver = () => {
+      if (document.visibilityState === 'visible') {
+        actualizar()
+        programar()
+      }
+    }
+    programar()
+    document.addEventListener('visibilitychange', alVolver)
+    return () => {
+      clearTimeout(timer)
+      document.removeEventListener('visibilitychange', alVolver)
+    }
+  }, [])
+  // Un Date nuevo solo cuando cambia el día (los useMemo dependen de él).
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  const hoy = useMemo(() => new Date(), [hoyISO])
 
   const saldos = useMemo(
     () => calcularSaldosDesde(bolsillos, cuentas, movimientos),
@@ -220,20 +302,19 @@ export function FinanzasProvider({ children }: { children: ReactNode }) {
 
   const reservas = useMemo(
     () =>
-      reservasPorBolsillo(gastosFijos, new Date(), movimientos, categorias, config),
-    [gastosFijos, movimientos, categorias, config],
+      reservasPorBolsillo(gastosFijos, hoy, movimientos, categorias, config),
+    [gastosFijos, hoy, movimientos, categorias, config],
   )
   const disponibleReal = useMemo(
     () => disponibleRealPorBolsillo(saldos.bolsillos, reservas),
     [saldos, reservas],
   )
   const proximosPagos = useMemo<ProximoPago[]>(() => {
-    const hoy = new Date()
     return gastosFijos
       .filter((g) => g.activo)
       .map((gasto) => ({ gasto, ...estadoGastoFijo(gasto, hoy) }))
       .sort((a, b) => (a.proximoPago < b.proximoPago ? -1 : 1))
-  }, [gastosFijos])
+  }, [gastosFijos, hoy])
 
   const bolsilloPorId = useMemo(() => {
     const mapa = new Map<string, BolsilloRow>()
@@ -242,7 +323,6 @@ export function FinanzasProvider({ children }: { children: ReactNode }) {
   }, [bolsillos])
 
   const metas = useMemo<MetaCalculada[]>(() => {
-    const hoy = new Date()
     return metasRows.map((meta) => ({
       meta,
       bolsillo: bolsilloPorId.get(meta.bolsillo_id),
@@ -250,16 +330,15 @@ export function FinanzasProvider({ children }: { children: ReactNode }) {
       aporte: aporteSugerido(meta, saldos, hoy, config),
       estado: estadoMeta(meta, saldos, hoy),
     }))
-  }, [metasRows, saldos, bolsilloPorId, config])
+  }, [metasRows, saldos, bolsilloPorId, config, hoy])
 
   const prestamos = useMemo<PrestamoCalculado[]>(() => {
-    const hoy = new Date()
     return prestamosRows.map((prestamo) => ({
       prestamo,
       pendiente: montoPendiente(prestamo),
       estado: estadoPrestamo(prestamo, hoy),
     }))
-  }, [prestamosRows])
+  }, [prestamosRows, hoy])
 
   const totalCobrar = useMemo(
     () => totalPorCobrar(prestamosRows),
@@ -267,13 +346,12 @@ export function FinanzasProvider({ children }: { children: ReactNode }) {
   )
 
   const deudas = useMemo<DeudaCalculada[]>(() => {
-    const hoy = new Date()
     return deudasRows.map((deuda) => ({
       deuda,
       pendiente: montoPendienteDeuda(deuda),
       estado: estadoDeuda(deuda, hoy),
     }))
-  }, [deudasRows])
+  }, [deudasRows, hoy])
 
   const totalDeudas = useMemo(() => totalPorPagar(deudasRows), [deudasRows])
 
@@ -314,48 +392,71 @@ export function FinanzasProvider({ children }: { children: ReactNode }) {
   const historialCiclo = useMemo(() => leerHistorial(config), [config])
   // Régimen vigente HOY (con historial, el de la fecha actual).
   const frecuenciaPago = useMemo(
+    // hoyISO como dependencia: el régimen vigente puede cambiar al cambiar el día.
     () => leerConfigPeriodo(config).frecuencia,
-    [config],
+    [config, hoyISO],
   )
   const etiquetas = useMemo(() => etiquetasPeriodo(frecuenciaPago), [frecuenciaPago])
   const ciclo = useMemo(
-    () => cicloActual(movimientos, new Date(), categorias, config),
-    [movimientos, categorias, config],
+    () => cicloActual(movimientos, hoy, categorias, config),
+    [movimientos, hoy, categorias, config],
   )
 
-  const valor: FinanzasCtx = {
-    bolsillos,
-    cuentas,
-    categorias,
-    movimientos,
-    gastosFijos,
-    metas,
-    prestamos,
-    deudas,
-    totalPorPagar: totalDeudas,
-    totalPorCobrar: totalCobrar,
-    inversiones,
-    totalInvertido: invTotalInvertido,
-    totalRetornado: invTotalRetornado,
-    resultadoNeto: invResultadoNeto,
-    config,
-    historialCiclo,
-    frecuenciaPago,
-    etiquetas,
-    ciclo,
-    saldos,
-    cuadre,
-    total,
-    reservas,
-    disponibleReal,
-    proximosPagos,
-    bolsilloDeMeta: (meta: MetaRow) => bolsilloPorId.get(meta.bolsillo_id),
-    cargando,
-    error,
-    refrescar,
-    nombreDe: (id) => nombrePorId[id] ?? '',
-    configValor: (clave) => configMapa[clave] ?? '',
-  }
+  const bolsilloDeMeta = useCallback(
+    (meta: MetaRow) => bolsilloPorId.get(meta.bolsillo_id),
+    [bolsilloPorId],
+  )
+  const nombreDe = useCallback((id: string) => nombrePorId[id] ?? '', [nombrePorId])
+  const configValor = useCallback((clave: string) => configMapa[clave] ?? '', [configMapa])
+
+  // Valor memoizado: los consumidores solo se re-renderizan cuando algo cambia.
+  const valor = useMemo<FinanzasCtx>(
+    () => ({
+      bolsillos,
+      cuentas,
+      categorias,
+      movimientos,
+      gastosFijos,
+      metas,
+      prestamos,
+      deudas,
+      totalPorPagar: totalDeudas,
+      totalPorCobrar: totalCobrar,
+      inversiones,
+      totalInvertido: invTotalInvertido,
+      totalRetornado: invTotalRetornado,
+      resultadoNeto: invResultadoNeto,
+      config,
+      historialCiclo,
+      frecuenciaPago,
+      etiquetas,
+      ciclo,
+      saldos,
+      cuadre,
+      total,
+      reservas,
+      disponibleReal,
+      proximosPagos,
+      bolsilloDeMeta,
+      cargando,
+      error,
+      hoy,
+      refrescar,
+      agregarMovimientosLocal,
+      quitarMovimientosLocal,
+      reemplazarMovimientoLocal,
+      nombreDe,
+      configValor,
+    }),
+    [
+      bolsillos, cuentas, categorias, movimientos, gastosFijos, metas, prestamos, deudas,
+      totalDeudas, totalCobrar, inversiones, invTotalInvertido, invTotalRetornado,
+      invResultadoNeto, config, historialCiclo, frecuenciaPago, etiquetas, ciclo, saldos,
+      cuadre, total, reservas, disponibleReal, proximosPagos, bolsilloDeMeta, cargando,
+      error, hoy, refrescar, agregarMovimientosLocal, quitarMovimientosLocal,
+      reemplazarMovimientoLocal, nombreDe, configValor,
+    ],
+  )
 
   return (
     <FinanzasContext.Provider value={valor}>

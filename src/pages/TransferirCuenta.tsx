@@ -8,7 +8,7 @@ import { Campo } from '@/components/ui'
 
 export default function TransferirCuenta() {
   const navigate = useNavigate()
-  const { cuentas: cuentasAll, saldos, refrescar } = useFinanzas()
+  const { cuentas: cuentasAll, saldos, refrescar, agregarMovimientosLocal } = useFinanzas()
   const cuentas = useMemo(() => cuentasAll.filter((c) => c.activo), [cuentasAll])
 
   const [monto, setMonto] = useState('')
@@ -61,8 +61,10 @@ export default function TransferirCuenta() {
         es_quincena: false,
       }
       await appendRow('Movimientos', movimiento)
-      await refrescar()
+      // Solo tras la escritura exitosa: parche local, navegar y reconciliar después.
+      agregarMovimientosLocal([movimiento])
       navigate('/cuentas', { state: { okMsg: 'Transferencia registrada.' } })
+      void refrescar({ enSegundoPlano: true })
     } catch (e) {
       setErrorGuardar(
         e instanceof Error ? e.message : 'No se pudo registrar la transferencia.',

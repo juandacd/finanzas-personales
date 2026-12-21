@@ -192,9 +192,43 @@ let mapaSheetId: Record<string, number> | null = null
  */
 let refrescarToken: (() => Promise<string | null>) | null = null
 
+/**
+ * Refresco de token en curso (single-flight): si varias peticiones reciben 401
+ * a la vez, todas esperan ESTA misma promesa en lugar de pedir un token cada una
+ * (antes, cada 401 pedía el suyo, GIS rechazaba el anterior y se cerraba sesión).
+ */
+let refrescoEnVuelo: Promise<string | null> | null = null
+
+/**
+ * true cuando el refresco silencioso falló y la sesión quedó vencida. Mientras
+ * tanto, toda llamada falla al instante con el error 'sesion' (sin gastar
+ * reintentos ni abrir popups). Se limpia al fijar un token nuevo.
+ */
+let sesionVencida = false
+/** Aviso a la UI (AuthContext) cuando la sesión pasa a vencida. */
+let alVencerSesion: (() => void) | null = null
+
 /** Establece el access token que usarán las llamadas a las APIs de Google. */
 export function setAccessToken(token: string | null): void {
   accessToken = token
+  if (token) sesionVencida = false
+}
+
+/** Marca (o desmarca) la sesión como vencida; ver `sesionVencida`. */
+export function marcarSesionVencida(vencida: boolean): void {
+  const antes = sesionVencida
+  sesionVencida = vencida
+  if (vencida && !antes) alVencerSesion?.()
+}
+
+/** ¿La sesión está marcada como vencida? */
+export function haySesionVencida(): boolean {
+  return sesionVencida
+}
+
+/** Registra quién debe enterarse cuando la sesión vence (la UI muestra el aviso). */
+export function registrarAlVencerSesion(fn: (() => void) | null): void {
+  alVencerSesion = fn
 }
 
 /** Registra la función de refresco silencioso del token. */
@@ -227,15 +261,44 @@ export function generarId(): string {
   return Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 8)
 }
 
-function parseCelda(valor: string, tipo: ColTipo): string | number | boolean {
+/** Celda numérica que no se pudo interpretar (se tomó como 0). */
+interface CeldaIlegible {
+  fila: number
+  columna: string
+  valor: string
+}
+
+/**
+ * Interpreta una celda leída con UNFORMATTED_VALUE, que puede llegar como
+ * número/booleano reales o como texto (lo que la app escribe con RAW):
+ * - number: número real, o texto numérico según `Number()` (igual que antes).
+ *   Vacío → 0 en silencio. Otro texto ("1.500.000", "$ 50.000") → 0 como antes,
+ *   pero se anota en `ilegible` para avisar en lugar de callarlo.
+ * - boolean: true o 'TRUE' (sin importar mayúsculas/espacios).
+ * - string (ids, fechas, texto libre): SIEMPRE `String()`, para que un id
+ *   "12345" o una fecha nunca se conviertan en número.
+ */
+function parseCelda(
+  valor: unknown,
+  tipo: ColTipo,
+  ilegible?: (valor: string) => void,
+): string | number | boolean {
   if (tipo === 'number') {
-    const num = Number(valor)
-    return Number.isFinite(num) ? num : 0
+    if (typeof valor === 'number') {
+      if (Number.isFinite(valor)) return valor
+      ilegible?.(String(valor))
+      return 0
+    }
+    const texto = valor === undefined || valor === null ? '' : String(valor)
+    const num = Number(texto)
+    if (Number.isFinite(num)) return num
+    ilegible?.(texto)
+    return 0
   }
   if (tipo === 'boolean') {
-    return String(valor).trim().toUpperCase() === 'TRUE'
+    return valor === true || String(valor ?? '').trim().toUpperCase() === 'TRUE'
   }
-  return valor ?? ''
+  return valor === undefined || valor === null ? '' : String(valor)
 }
 
 function formatCelda(valor: unknown, tipo: ColTipo): string {
@@ -244,10 +307,14 @@ function formatCelda(valor: unknown, tipo: ColTipo): string {
   return String(valor)
 }
 
-function objetoDesdeFila(def: HojaDef, fila: string[]): Record<string, unknown> {
+function objetoDesdeFila(
+  def: HojaDef,
+  fila: unknown[],
+  ilegible?: (columna: string, valor: string) => void,
+): Record<string, unknown> {
   const obj: Record<string, unknown> = {}
   def.columnas.forEach((col, i) => {
-    obj[col.key] = parseCelda(fila[i] ?? '', col.tipo)
+    obj[col.key] = parseCelda(fila[i] ?? '', col.tipo, (v) => ilegible?.(col.key, v))
   })
   return obj
 }
@@ -311,6 +378,8 @@ export const MENSAJES_ERROR = {
     'Permisos de Google insuficientes. Cierra sesión y vuelve a entrar para conceder el acceso a Drive.',
   no_existe: 'La hoja no existe o fue movida a la papelera.',
   sesion: 'Tu sesión de Google expiró. Vuelve a iniciar sesión.',
+  sesion_vencida:
+    'Tu sesión de Google venció y no se guardó nada. Toca "Reconectar" arriba y vuelve a intentarlo.',
   servidor: 'Google tuvo un problema al responder. Intenta de nuevo en un momento.',
   conflicto: 'Los datos cambiaron en otro dispositivo, recarga la app.',
 } as const
@@ -333,7 +402,13 @@ async function errorDesdeRespuesta(res: Response): Promise<ErrorApi> {
   const status = res.status
   const detalle = `HTTP ${status}${cuerpo ? `: ${cuerpo.slice(0, 2000)}` : ''}`
   const extra = { status, detalle }
-  if (status === 401) return new ErrorApi('sesion', MENSAJES_ERROR.sesion, extra)
+  if (status === 401) {
+    return new ErrorApi(
+      'sesion',
+      sesionVencida ? MENSAJES_ERROR.sesion_vencida : MENSAJES_ERROR.sesion,
+      extra,
+    )
+  }
   if (status === 403) {
     if (/SCOPE|insufficient/i.test(cuerpo)) {
       return new ErrorApi('permiso', MENSAJES_ERROR.permiso_scope, extra)
@@ -391,9 +466,16 @@ async function apiFetchRaw(url: string, init: RequestInit = {}): Promise<Respons
         detalle: `${metodo} ${url}: navigator.onLine = false`,
       })
     }
+    if (sesionVencida) {
+      throw new ErrorApi('sesion', MENSAJES_ERROR.sesion_vencida, {
+        detalle: `${metodo} ${url}: sesión vencida (no se envió la solicitud)`,
+      })
+    }
     if (!accessToken) {
       throw new ErrorApi('sesion', 'No hay una sesión de Google activa.')
     }
+    // Toda escritura invalida el índice id → fila (antes y después de enviarse).
+    if (!esLectura) invalidarIndice()
 
     const control = new AbortController()
     const timer = setTimeout(() => control.abort(), timeoutMs)
@@ -428,16 +510,20 @@ async function apiFetchRaw(url: string, init: RequestInit = {}): Promise<Respons
       throw new ErrorApi('tiempo_agotado', MENSAJES_ERROR.tiempo_agotado, { detalle, cause: e })
     } finally {
       clearTimeout(timer)
+      if (!esLectura) invalidarIndice()
     }
 
-    // Token expirado/invalidado: intenta refrescar una vez y repite.
+    // Token expirado/invalidado: refresca UNA vez (compartido entre todas las
+    // peticiones que reciban 401 a la vez) y repite.
     if (res.status === 401 && !refrescado && refrescarToken) {
       refrescado = true
-      const nuevo = await refrescarToken()
+      const nuevo = await refrescarCompartido()
       if (nuevo) {
         accessToken = nuevo
         continue
       }
+      // El refresco falló: la sesión queda vencida (la UI ofrece reconectar).
+      marcarSesionVencida(true)
       return res
     }
 
@@ -449,6 +535,23 @@ async function apiFetchRaw(url: string, init: RequestInit = {}): Promise<Respons
     }
     return res
   }
+}
+
+/** Ejecuta el refrescador registrado una sola vez aunque lo pidan muchas peticiones. */
+function refrescarCompartido(): Promise<string | null> {
+  if (!refrescoEnVuelo && refrescarToken) {
+    const fn = refrescarToken
+    refrescoEnVuelo = (async () => {
+      try {
+        return await fn()
+      } catch {
+        return null
+      } finally {
+        refrescoEnVuelo = null
+      }
+    })()
+  }
+  return refrescoEnVuelo ?? Promise.resolve(null)
 }
 
 /** Como apiFetchRaw pero lanza un ErrorApi con mensaje humano si la respuesta no es ok. */
@@ -624,13 +727,20 @@ export async function sincronizarEncabezados(): Promise<string[]> {
 
   // 1) Pestañas que realmente existen en el archivo.
   const meta = await apiJson<{
-    sheets?: { properties?: { title?: string } }[]
-  }>(`${SHEETS_BASE}/${id}?fields=${encodeURIComponent('sheets.properties(title)')}`)
+    sheets?: { properties?: { title?: string; sheetId?: number } }[]
+  }>(`${SHEETS_BASE}/${id}?fields=${encodeURIComponent('sheets.properties(title,sheetId)')}`)
   const existentes = new Set(
     (meta.sheets ?? [])
       .map((s) => s.properties?.title)
       .filter((t): t is string => Boolean(t)),
   )
+  // De paso guarda los gid (sirven para borrar filas sin otra consulta).
+  const gids: Record<string, number> = {}
+  for (const sh of meta.sheets ?? []) {
+    const t = sh.properties?.title
+    if (t && typeof sh.properties?.sheetId === 'number') gids[t] = sh.properties.sheetId
+  }
+  mapaSheetId = gids
 
   // 2) Crea las hojas definidas que falten.
   const faltantes = ORDEN_HOJAS.filter((h) => !existentes.has(h))
@@ -719,6 +829,9 @@ export function resetDatos(): void {
   spreadsheetId = null
   usuarioActualId = null
   mapaSheetId = null
+  invalidarIndice()
+  avisosCeldas = new Map()
+  avisosMostrados.clear()
 }
 
 /**
@@ -803,23 +916,132 @@ export async function conectarSpreadsheetId(
 // Funciones genéricas de acceso a datos
 // ---------------------------------------------------------------------------
 
+// --- Lectura (un solo values:batchGet) e índice id → fila ----------------------
+
+/** Parámetros de lectura: valores sin formato (números reales), fechas como texto. */
+const LECTURA_SIN_FORMATO =
+  'valueRenderOption=UNFORMATTED_VALUE&dateTimeRenderOption=FORMATTED_STRING'
+
+/**
+ * Índice id → fila (1-based) por hoja, construido con cada lectura completa o de
+ * la columna A. Evita releer la columna A al actualizar/borrar: se usa como
+ * pista y la guardia (relectura de la celda A justo antes de escribir) sigue
+ * vigente. Toda escritura lo invalida (ver `invalidarIndice`). Un id repetido
+ * se marca con -1 (ambiguo) para forzar la ubicación completa.
+ */
+let indiceFilas = new Map<HojaNombre, Map<string, number>>()
+/** Cambia con cada escritura: una lectura que empezó antes no reconstruye el índice. */
+let versionIndice = 0
+
+function invalidarIndice(): void {
+  indiceFilas = new Map()
+  versionIndice++
+}
+
+function construirIndice(hoja: HojaNombre, colA: unknown[]): Map<string, number> {
+  const mapa = new Map<string, number>()
+  for (let i = 1; i < colA.length; i++) {
+    const id = String(colA[i] ?? '')
+    if (!id) continue
+    if (mapa.has(id)) {
+      // En Config gana la primera clave (como al leer); en el resto, ambiguo.
+      if (hoja !== 'Config') mapa.set(id, -1)
+    } else {
+      mapa.set(id, i + 1)
+    }
+  }
+  return mapa
+}
+
+/** Avisos de celdas numéricas ilegibles de la última lectura de cada hoja. */
+export interface AvisoCeldas {
+  hoja: HojaNombre
+  celdas: number
+  ejemplos: CeldaIlegible[]
+}
+let avisosCeldas = new Map<HojaNombre, AvisoCeldas>()
+/** Último aviso mostrado en consola por hoja (para no repetirlo en cada lectura). */
+const avisosMostrados = new Map<HojaNombre, string>()
+
+/** Celdas numéricas que no se pudieron interpretar (para Diagnóstico). */
+export function obtenerAvisosCeldas(): AvisoCeldas[] {
+  return [...avisosCeldas.values()].filter((a) => a.celdas > 0)
+}
+
+/** Convierte las filas crudas de una hoja en objetos y registra los avisos. */
+function filasAObjetos<K extends HojaNombre>(hoja: K, filas: unknown[][]): RowPorHoja[K][] {
+  const def = HOJAS[hoja]
+  const ilegibles: CeldaIlegible[] = []
+  let total = 0
+  const datos = filas.slice(1).map((f, i) =>
+    objetoDesdeFila(def, f ?? [], (columna, valor) => {
+      total++
+      if (ilegibles.length < 5) ilegibles.push({ fila: i + 2, columna, valor })
+    }),
+  )
+  avisosCeldas.set(hoja, { hoja, celdas: total, ejemplos: ilegibles })
+  const firma = total > 0 ? `${total}:${JSON.stringify(ilegibles[0])}` : ''
+  if (firma && avisosMostrados.get(hoja) !== firma) {
+    console.warn(
+      `[Mis Finanzas] ${hoja}: ${total} celda(s) numérica(s) no se pudieron interpretar y se ` +
+        `tomaron como 0. Ejemplos: ` +
+        ilegibles.map((c) => `fila ${c.fila}, ${c.columna} = "${c.valor}"`).join('; '),
+    )
+  }
+  avisosMostrados.set(hoja, firma)
+  return datos as unknown as RowPorHoja[K][]
+}
+
+/** Hojas que carga el store de la app (FinanzasContext) en cada refresco. */
+export const HOJAS_DEL_STORE = [
+  'Bolsillos',
+  'Cuentas',
+  'Categorias',
+  'Movimientos',
+  'GastosFijos',
+  'Metas',
+  'Prestamos',
+  'Inversiones',
+  'Config',
+  'Deudas',
+] as const satisfies readonly HojaNombre[]
+
+/** Filas de cada hoja pedida, leídas en UN `values:batchGet`. */
+export type DatosHojas<K extends HojaNombre> = { [H in K]: RowPorHoja[H][] }
+
+/**
+ * Lee varias hojas completas en una sola petición (`values:batchGet`, rangos =
+ * nombres de hoja) con valores sin formato. Reconstruye el índice id → fila de
+ * cada hoja leída (si ninguna escritura ocurrió mientras tanto).
+ */
+export async function leerHojas<K extends HojaNombre>(hojas: readonly K[]): Promise<DatosHojas<K>> {
+  const id = requerirSpreadsheetId()
+  const version = versionIndice
+  const query = hojas.map((h) => `ranges=${encodeURIComponent(h)}`).join('&')
+  const data = await apiJson<{ valueRanges?: { values?: unknown[][] }[] }>(
+    `${SHEETS_BASE}/${id}/values:batchGet?${query}&${LECTURA_SIN_FORMATO}`,
+  )
+  const salida = {} as DatosHojas<K>
+  hojas.forEach((hoja, i) => {
+    const filas = data.valueRanges?.[i]?.values ?? []
+    salida[hoja] = filasAObjetos(hoja, filas) as DatosHojas<K>[K]
+    if (version === versionIndice) {
+      indiceFilas.set(hoja, construirIndice(hoja, filas.map((f) => f?.[0])))
+    }
+  })
+  return salida
+}
+
 /**
  * Lee todas las filas de datos de una hoja (excluye la fila de encabezados).
+ * Usa el mismo camino que `leerHojas` (valores sin formato, avisos, índice).
  * Nota: en la hoja, la primera fila de datos es la fila 2 (la 1 es encabezado);
  * por eso el índice `i` del arreglo devuelto corresponde a la fila `i + 2`.
  */
 export async function getRows<K extends HojaNombre>(
   hoja: K,
 ): Promise<RowPorHoja[K][]> {
-  const id = requerirSpreadsheetId()
-  const url = `${SHEETS_BASE}/${id}/values/${encodeURIComponent(hoja)}`
-  const data = await apiJson<{ values?: string[][] }>(url)
-  const filas = data.values ?? []
-  if (filas.length <= 1) return []
-  const def = HOJAS[hoja]
-  return filas
-    .slice(1)
-    .map((f) => objetoDesdeFila(def, f)) as unknown as RowPorHoja[K][]
+  return (await leerHojas([hoja]))[hoja]
 }
 
 /** Agrega una fila al final de la hoja. */
@@ -864,9 +1086,13 @@ export async function appendRows<K extends HojaNombre>(
 /** Columna A de una hoja: valor por fila (índice 0 = fila 1, el encabezado). */
 async function leerColumnaA(hoja: HojaNombre): Promise<string[]> {
   const id = requerirSpreadsheetId()
-  const url = `${SHEETS_BASE}/${id}/values/${encodeURIComponent(`${hoja}!A:A`)}`
-  const data = await apiJson<{ values?: string[][] }>(url)
-  return (data.values ?? []).map((f) => String(f?.[0] ?? ''))
+  const version = versionIndice
+  const url =
+    `${SHEETS_BASE}/${id}/values/${encodeURIComponent(`${hoja}!A:A`)}?${LECTURA_SIN_FORMATO}`
+  const data = await apiJson<{ values?: unknown[][] }>(url)
+  const colA = (data.values ?? []).map((f) => String(f?.[0] ?? ''))
+  if (version === versionIndice) indiceFilas.set(hoja, construirIndice(hoja, colA))
+  return colA
 }
 
 /**
@@ -919,8 +1145,8 @@ export async function asegurarFilas(
   const query = esperadas
     .map((e) => `ranges=${encodeURIComponent(`${hoja}!A${e.fila}`)}`)
     .join('&')
-  const vg = await apiJson<{ valueRanges?: { values?: string[][] }[] }>(
-    `${SHEETS_BASE}/${sp}/values:batchGet?${query}`,
+  const vg = await apiJson<{ valueRanges?: { values?: unknown[][] }[] }>(
+    `${SHEETS_BASE}/${sp}/values:batchGet?${query}&${LECTURA_SIN_FORMATO}`,
   )
   const vr = vg.valueRanges ?? []
   const coinciden = esperadas.every(
@@ -937,6 +1163,41 @@ export async function asegurarFilas(
       throw errorConflicto(`"${e.id}" ya no está en ${hoja} (se esperaba en la fila ${e.fila}).`)
     }
     mapa.set(e.id, fila)
+  }
+  return mapa
+}
+
+/**
+ * Ubica las filas de varios ids justo antes de escribir.
+ * - Si el índice id → fila tiene a todos, relee solo sus celdas A (guardia) y,
+ *   si coinciden, listo (1 lectura pequeña en vez de la columna A completa).
+ * - Si falta alguno o algo se movió, lee la columna A y ubica de nuevo.
+ * Un id ausente lanza 'conflicto', salvo con `omitirFaltantes` (se omite).
+ */
+async function ubicarFilas(
+  hoja: HojaNombre,
+  ids: string[],
+  omitirFaltantes = false,
+): Promise<Map<string, number>> {
+  const idx = indiceFilas.get(hoja)
+  const pistas = ids.map((id) => ({ id, fila: idx?.get(id) ?? 0 }))
+  if (pistas.length > 0 && pistas.every((p) => p.fila > 1)) {
+    try {
+      return await asegurarFilas(hoja, pistas)
+    } catch (e) {
+      if (!(omitirFaltantes && e instanceof ErrorApi && e.codigo === 'conflicto')) throw e
+      // Para borrar, un id ausente no es error: se resuelve abajo con la columna A.
+    }
+  }
+  const colA = await leerColumnaA(hoja)
+  const mapa = new Map<string, number>()
+  for (const id of ids) {
+    const fila = filaEnColumna(hoja, colA, id)
+    if (fila === null) {
+      if (omitirFaltantes) continue
+      throw errorConflicto(`"${id}" ya no está en ${hoja}.`)
+    }
+    mapa.set(id, fila)
   }
   return mapa
 }
@@ -987,10 +1248,7 @@ export async function updateRowById<K extends HojaNombre>(
   id: string,
   datos: RowPorHoja[K],
 ): Promise<void> {
-  const fila = await buscarFilaPorId(hoja, id)
-  if (fila === null) {
-    throw errorConflicto(`No se encontró el registro ${id} en "${hoja}".`)
-  }
+  const fila = (await ubicarFilas(hoja, [id])).get(id)!
   await updateRow(hoja, fila, datos)
 }
 
@@ -1013,14 +1271,11 @@ export async function actualizarCamposPorId<K extends HojaNombre>(
   if (cambios.length === 0) return
   const sp = requerirSpreadsheetId()
   const def = HOJAS[hoja]
-  const colA = await leerColumnaA(hoja)
+  const filas = await ubicarFilas(hoja, cambios.map((c) => c.id))
 
   const data: { range: string; values: string[][] }[] = []
   for (const c of cambios) {
-    const fila = filaEnColumna(hoja, colA, c.id)
-    if (fila === null) {
-      throw errorConflicto(`"${c.id}" ya no está en ${hoja}.`)
-    }
+    const fila = filas.get(c.id)!
     for (const [clave, valor] of Object.entries(c.valores as Record<string, unknown>)) {
       const indice = def.columnas.findIndex((col) => col.key === clave)
       if (indice < 0) throw new Error(`La hoja ${hoja} no tiene la columna "${clave}".`)
@@ -1211,12 +1466,7 @@ export async function deleteRowsByIds<K extends HojaNombre>(
   // El gid se obtiene ANTES de ubicar, para que entre ubicar y borrar no haya
   // ninguna otra petición.
   const sheetId = await sheetIdDe(hoja)
-  const colA = await leerColumnaA(hoja)
-  const filas: number[] = []
-  for (const id of new Set(ids)) {
-    const fila = filaEnColumna(hoja, colA, id)
-    if (fila !== null) filas.push(fila)
-  }
+  const filas = [...(await ubicarFilas(hoja, [...new Set(ids)], true)).values()]
   if (filas.length === 0) return 0
   await borrarFilas(sheetId, filas)
   return filas.length
@@ -1319,6 +1569,9 @@ export const __pruebas = {
     timeoutMs = TIMEOUT_MS
     accessToken = null
     refrescarToken = null
+    refrescoEnVuelo = null
+    sesionVencida = false
+    alVencerSesion = null
     resetDatos()
   },
 }

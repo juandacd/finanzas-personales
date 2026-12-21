@@ -73,8 +73,16 @@ export default function Movimientos() {
   const stateMsg = (location.state as { okMsg?: string } | null)?.okMsg ?? null
   const [okMsg, setOkMsg] = useState<string | null>(stateMsg)
 
-  const { movimientos, bolsillos, gastosFijos, nombreDe, refrescar, cargando, error } =
-    useFinanzas()
+  const {
+    movimientos,
+    bolsillos,
+    gastosFijos,
+    nombreDe,
+    refrescar,
+    quitarMovimientosLocal,
+    cargando,
+    error,
+  } = useFinanzas()
 
   const [filtroTipo, setFiltroTipo] = useState<'' | TipoMovimiento>('')
   const [filtroBolsillo, setFiltroBolsillo] = useState('')
@@ -119,6 +127,7 @@ export default function Movimientos() {
     setBorrando(true)
     setErrorBorrar(null)
     try {
+      let borrados: string[] = [confirmar.id]
       if (enlaceConfirmar?.enlazado) {
         // Defensa: los enlazados solo se borran desde su página, salvo el pago de
         // un gasto fijo, que restaura su último/próximo pago antes de borrarse.
@@ -144,12 +153,16 @@ export default function Movimientos() {
       } else if (!soloEste && confirmar.grupo_id) {
         const ids = grupoDe(confirmar).map((m) => m.id)
         await deleteRowsByIds('Movimientos', ids)
+        borrados = ids
       } else {
         await deleteRowById('Movimientos', confirmar.id)
       }
-      await refrescar()
+      // Solo tras el borrado exitoso: se quita de la lista al instante y se
+      // reconcilia en segundo plano (incluye el gasto fijo restaurado, si hubo).
+      quitarMovimientosLocal(borrados)
       setConfirmar(null)
       setOkMsg('Movimiento eliminado.')
+      void refrescar({ enSegundoPlano: true })
     } catch (e) {
       setErrorBorrar(
         e instanceof Error ? e.message : 'No se pudo borrar el movimiento.',

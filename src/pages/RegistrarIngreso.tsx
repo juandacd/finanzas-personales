@@ -40,7 +40,7 @@ const CATEGORIAS_PAGO_PRINCIPAL = ['quincena', 'salario', 'sueldo', 'pago princi
 
 export default function RegistrarIngreso() {
   const navigate = useNavigate()
-  const { bolsillos: bolsillosAll, cuentas: cuentasAll, categorias: categoriasAll, refrescar, frecuenciaPago, configValor } =
+  const { bolsillos: bolsillosAll, cuentas: cuentasAll, categorias: categoriasAll, refrescar, agregarMovimientosLocal, frecuenciaPago, configValor } =
     useFinanzas()
   const esLibre = frecuenciaPago === 'libre'
   const location = useLocation()
@@ -254,32 +254,28 @@ export default function RegistrarIngreso() {
     setGuardando(true)
     setErrorGuardar(null)
     try {
+      let filas: MovimientoRow[]
       if (multi) {
         // Mismas fecha, tipo y grupo_id; todo en UNA llamada.
         const grupoId = generarId()
-        await appendRows(
-          'Movimientos',
-          planes.flatMap((p) =>
-            p.partes.map((x) => nuevoMovimiento(x.id, x.monto, grupoId, p.linea.cuentaId)),
-          ),
+        filas = planes.flatMap((p) =>
+          p.partes.map((x) => nuevoMovimiento(x.id, x.monto, grupoId, p.linea.cuentaId)),
         )
       } else if (modo === 'reparto') {
         const grupoId = generarId()
         const entradas = bolsillosReparto
           .map((b) => ({ id: b.id, monto: parseMontoInput(reparto[b.id] ?? '') }))
           .filter((e) => e.monto !== 0)
-        // Una sola petición: o se escriben todas las filas o ninguna.
-        await appendRows(
-          'Movimientos',
-          entradas.map((e) => nuevoMovimiento(e.id, e.monto, grupoId)),
-        )
+        filas = entradas.map((e) => nuevoMovimiento(e.id, e.monto, grupoId))
       } else {
-        await appendRows('Movimientos', [
-          nuevoMovimiento(bolsilloCompletoId, montoNum, ''),
-        ])
+        filas = [nuevoMovimiento(bolsilloCompletoId, montoNum, '')]
       }
-      await refrescar()
+      // Una sola petición: o se escriben todas las filas o ninguna.
+      await appendRows('Movimientos', filas)
+      // Solo tras la escritura exitosa: parche local, navegar y reconciliar después.
+      agregarMovimientosLocal(filas)
       navigate('/movimientos', { state: { okMsg: 'Ingreso registrado.' } })
+      void refrescar({ enSegundoPlano: true })
     } catch (e) {
       setErrorGuardar(
         e instanceof Error ? e.message : 'No se pudo guardar el ingreso.',

@@ -8,7 +8,8 @@ import {
   deleteRow,
   detalleError,
   generarId,
-  getRows,
+  leerHojas,
+  obtenerAvisosCeldas,
   obtenerResumenHojas,
   type ResumenSpreadsheet,
 } from '@/lib/sheets'
@@ -80,13 +81,10 @@ export default function Diagnostico() {
 
   const cargarSaldos = () => {
     setErrorSaldos(null)
-    Promise.all([
-      getRows('Bolsillos'),
-      getRows('Cuentas'),
-      getRows('Movimientos'),
-    ])
-      .then(([bolsillosRows, cuentasRows, movimientos]) => {
-        const saldos = calcularSaldosDesde(bolsillosRows, cuentasRows, movimientos)
+    // Una sola petición para las tres hojas.
+    leerHojas(['Bolsillos', 'Cuentas', 'Movimientos'])
+      .then((d) => {
+        const saldos = calcularSaldosDesde(d.Bolsillos, d.Cuentas, d.Movimientos)
         setCuadre(cuadreDesde(saldos))
         setTotal(sumarSaldos(saldos.cuentas))
       })
@@ -188,6 +186,11 @@ export default function Diagnostico() {
         ) : (
           <p className="text-sm text-slate-500 dark:text-slate-400">Sin sesión.</p>
         )}
+      </Tarjeta>
+
+      {/* Celdas numéricas ilegibles (de la última lectura) */}
+      <Tarjeta titulo="Celdas que no se pudieron leer">
+        <CeldasIlegibles />
       </Tarjeta>
 
       {/* Spreadsheet */}
@@ -362,6 +365,40 @@ function Cargando({ texto }: { texto: string }) {
     <div className="flex items-center gap-3 text-sm text-slate-500 dark:text-slate-400">
       <span className="h-4 w-4 animate-spin rounded-full border-2 border-slate-300 dark:border-slate-600 border-t-brand-500" />
       {texto}
+    </div>
+  )
+}
+
+/**
+ * Celdas numéricas que no se pudieron interpretar en la última lectura (p. ej.
+ * "1.500.000" escrito a mano en la hoja) y que la app tomó como 0.
+ */
+function CeldasIlegibles() {
+  // Se lee al montar; el store ya leyó las hojas al abrir la app.
+  const [avisos] = useState(() => obtenerAvisosCeldas())
+  if (avisos.length === 0) {
+    return (
+      <p className="text-sm text-green-700 dark:text-green-400">
+        ✓ Todas las celdas numéricas se leyeron bien.
+      </p>
+    )
+  }
+  return (
+    <div className="space-y-2 text-sm">
+      <p className="text-amber-800 dark:text-amber-300">
+        Estas celdas tienen texto que no es un número y se tomaron como 0. Corrígelas en la
+        hoja (solo dígitos, sin puntos de miles ni símbolos) y recarga.
+      </p>
+      <ul className="space-y-1">
+        {avisos.map((a) => (
+          <li key={a.hoja}>
+            <span className="font-medium">{a.hoja}</span>: {a.celdas} celda(s).{' '}
+            <span className="text-slate-500 dark:text-slate-400">
+              {a.ejemplos.map((c) => `fila ${c.fila}, ${c.columna} = "${c.valor}"`).join('; ')}
+            </span>
+          </li>
+        ))}
+      </ul>
     </div>
   )
 }

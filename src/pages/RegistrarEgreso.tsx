@@ -16,6 +16,7 @@ export default function RegistrarEgreso() {
     reservas,
     disponibleReal,
     refrescar,
+    agregarMovimientosLocal,
   } = useFinanzas()
 
   const cuentas = useMemo(() => cuentasAll.filter((c) => c.activo), [cuentasAll])
@@ -114,8 +115,11 @@ export default function RegistrarEgreso() {
         es_quincena: false,
       }
       await appendRow('Movimientos', movimiento)
-      await refrescar()
+      // La escritura ya terminó bien: se refleja al instante, se navega y se
+      // reconcilia con la hoja en segundo plano (un fallo arriba no parchea nada).
+      agregarMovimientosLocal([movimiento])
       navigate('/movimientos', { state: { okMsg: 'Gasto registrado.' } })
+      void refrescar({ enSegundoPlano: true })
     } catch (e) {
       setErrorGuardar(
         e instanceof Error ? e.message : 'No se pudo guardar el gasto.',

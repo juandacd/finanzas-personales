@@ -4,10 +4,13 @@ import { DataProvider } from '@/lib/DataContext'
 import { FinanzasProvider } from '@/lib/FinanzasContext'
 import { router } from './router'
 import Login from './pages/Login'
+import SesionVencidaBanner from './components/SesionVencidaBanner'
 
 /**
  * Puerta de acceso:
- * - Sin sesión → pantalla de login.
+ * - Sin sesión (nunca la hubo, o se cerró) → pantalla de login.
+ * - Sesión vencida que no se pudo renovar sola → la app sigue montada y un
+ *   aviso arriba permite reconectar (ver SesionVencidaBanner).
  * - Con sesión → se ejecuta el bootstrap de datos (DataProvider) y luego se
  *   monta la aplicación completa.
  */
@@ -31,6 +34,7 @@ export default function App() {
   return (
     <DataProvider>
       <FinanzasProvider>
+        <SesionVencidaBanner />
         <RouterProvider router={router} />
       </FinanzasProvider>
     </DataProvider>

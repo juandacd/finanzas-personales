@@ -10,7 +10,7 @@ import { Campo } from '@/components/ui'
 export default function EditarMovimiento() {
   const { id } = useParams<{ id: string }>()
   const navigate = useNavigate()
-  const { movimientos, bolsillos: bolsillosAll, cuentas: cuentasAll, categorias, refrescar } = useFinanzas()
+  const { movimientos, bolsillos: bolsillosAll, cuentas: cuentasAll, categorias, refrescar, reemplazarMovimientoLocal } = useFinanzas()
   const bolsillos = useMemo(() => bolsillosAll.filter((b) => b.activo), [bolsillosAll])
   const cuentas = useMemo(() => cuentasAll.filter((c) => c.activo), [cuentasAll])
 
@@ -125,8 +125,10 @@ export default function EditarMovimiento() {
         cuenta_destino_id: cuentaDestinoId,
       }
       await updateRowById('Movimientos', original.id, actualizado)
-      await refrescar()
+      // Solo tras la escritura exitosa: parche local, navegar y reconciliar después.
+      reemplazarMovimientoLocal(actualizado)
       navigate('/movimientos', { state: { okMsg: 'Movimiento actualizado.' } })
+      void refrescar({ enSegundoPlano: true })
     } catch (e) {
       setErrorGuardar(
         e instanceof Error ? e.message : 'No se pudo guardar el cambio.',

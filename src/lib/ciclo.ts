@@ -223,7 +223,25 @@ function normalizarRegimen(raw: unknown): Regimen | null {
  * JSON malformado, vacío o sin entradas válidas => []. Entradas inválidas se
  * ignoran; si dos tienen el mismo `desde`, gana la última.
  */
+/**
+ * Historial ya parseado por arreglo de Config (C-13): `regimenEn` se llama
+ * muchas veces por render y antes hacía JSON.parse en cada llamada. Los arreglos
+ * de Config del store no se mutan (cada lectura crea uno nuevo), así que el
+ * arreglo sirve de clave. Se devuelven copias para que nadie altere el caché.
+ */
+const historialPorConfig = new WeakMap<ConfigRow[], Regimen[]>()
+
 export function leerHistorial(config?: ConfigRow[]): Regimen[] {
+  if (!config) return parsearHistorial(config)
+  let h = historialPorConfig.get(config)
+  if (!h) {
+    h = parsearHistorial(config)
+    historialPorConfig.set(config, h)
+  }
+  return h.map((r) => ({ ...r }))
+}
+
+function parsearHistorial(config?: ConfigRow[]): Regimen[] {
   const raw = valorConfig(config, 'historial_ciclo')
   if (raw === '') return []
   let parsed: unknown

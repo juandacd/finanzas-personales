@@ -4,6 +4,16 @@
  * access token que se guarda en memoria y se usa para llamar a las APIs de
  * Google (Sheets, Drive). El token expira (~1 hora) y se refresca de forma
  * silenciosa cuando es posible.
+ *
+ * Restricción real (no se puede "arreglar" sin backend): en este flujo, solo de
+ * navegador, NO existen refresh tokens. "Refrescar" es pedir otro access token
+ * a GIS, que puede necesitar abrir un popup; los navegadores bloquean popups que
+ * no nacen de un gesto del usuario (un setTimeout o un 401 no lo son), y en el
+ * móvil los temporizadores se congelan en segundo plano. Por eso el refresco
+ * silencioso puede fallar, y entonces la app NO cierra la sesión: muestra
+ * "Toca para reconectar" y pide el token dentro del clic (gesto permitido).
+ * Sesiones largas sin interrupción requerirían el flujo de código con un
+ * backend mínimo que guarde el refresh token.
  */
 
 import type { Usuario } from '@/types'
@@ -30,11 +40,41 @@ export interface TokenResult {
 let gisPromise: Promise<void> | null = null
 let tokenClient: GisTokenClient | null = null
 
-/** Solicitud en curso: enlaza el callback de GIS con la promesa que devolvemos. */
+/** Error al pedir un token, con el motivo para decidir qué hacer en la UI. */
+export class ErrorToken extends Error {
+  /** 'tiempo': GIS no respondió (popup bloqueado o pestaña congelada). */
+  motivo: 'tiempo' | 'oauth' | 'gis'
+  constructor(motivo: 'tiempo' | 'oauth' | 'gis', mensaje: string) {
+    super(mensaje)
+    this.name = 'ErrorToken'
+    this.motivo = motivo
+  }
+}
+
+/** Tiempo máximo de espera de un intento silencioso (sin gesto del usuario). */
+export const TIMEOUT_SILENCIOSO_MS = 20_000
+
+/**
+ * Solicitud en curso. GIS tiene UN solo callback por cliente, así que todas las
+ * peticiones simultáneas comparten la misma respuesta: si llega otra del mismo
+ * tipo, se une a esta (misma promesa); si llega una interactiva mientras hay una
+ * silenciosa, se relanza como interactiva y los que esperaban reciben su
+ * resultado. Nunca se rechaza una solicitud por haber sido "reemplazada".
+ */
 let solicitudPendiente: {
+  interactiva: boolean
+  promesa: Promise<TokenResult>
   resolve: (r: TokenResult) => void
   reject: (e: Error) => void
+  timer: ReturnType<typeof setTimeout> | null
 } | null = null
+
+function terminarPendiente(): NonNullable<typeof solicitudPendiente> | null {
+  const p = solicitudPendiente
+  solicitudPendiente = null
+  if (p?.timer) clearTimeout(p.timer)
+  return p
+}
 
 /** Carga el script de Google Identity Services una sola vez. */
 export function cargarGis(): Promise<void> {
@@ -76,12 +116,11 @@ async function obtenerTokenClient(): Promise<GisTokenClient> {
       client_id: GOOGLE_CLIENT_ID,
       scope: GOOGLE_SCOPES.join(' '),
       callback: (resp) => {
-        const pendiente = solicitudPendiente
-        solicitudPendiente = null
+        const pendiente = terminarPendiente()
         if (!pendiente) return
         if (resp.error) {
           pendiente.reject(
-            new Error(resp.error_description || resp.error),
+            new ErrorToken('oauth', resp.error_description || resp.error),
           )
           return
         }
@@ -92,9 +131,8 @@ async function obtenerTokenClient(): Promise<GisTokenClient> {
         })
       },
       error_callback: (err) => {
-        const pendiente = solicitudPendiente
-        solicitudPendiente = null
-        pendiente?.reject(new Error(err.type || 'error_oauth'))
+        // p. ej. popup_failed_to_open (bloqueado) o popup_closed (cerrado).
+        terminarPendiente()?.reject(new ErrorToken('gis', err.type || 'error_oauth'))
       },
     })
   }
@@ -106,24 +144,68 @@ async function obtenerTokenClient(): Promise<GisTokenClient> {
  * Solicita un access token.
  * @param opciones.silencioso Si es `true`, intenta obtener el token sin mostrar
  *   interfaz (reutilizando la sesión de Google existente). Úsalo para refrescar.
+ *   Tiene un tiempo máximo: si GIS no responde (popup bloqueado), se rechaza
+ *   con `ErrorToken('tiempo')` en vez de quedar colgado.
+ * @param opciones.consentimiento Solo interactivo: `true` (por defecto) fuerza
+ *   la pantalla de consentimiento (login); `false` reutiliza el consentimiento
+ *   previo (reconectar tras un vencimiento, dentro de un clic).
  */
 export async function solicitarToken(
-  opciones: { silencioso?: boolean } = {},
+  opciones: { silencioso?: boolean; consentimiento?: boolean } = {},
 ): Promise<TokenResult> {
   const client = await obtenerTokenClient()
+  const interactiva = !opciones.silencioso
+  const prompt = opciones.silencioso || opciones.consentimiento === false ? '' : 'consent'
 
-  return new Promise<TokenResult>((resolve, reject) => {
-    // Si ya hay una solicitud en curso, la cancelamos para evitar cuelgues.
-    if (solicitudPendiente) {
-      solicitudPendiente.reject(
-        new Error('Solicitud de token reemplazada por otra.'),
-      )
-    }
-    solicitudPendiente = { resolve, reject }
-    // prompt: '' permite que Google reutilice el consentimiento previo y no
-    // muestre interfaz si ya fue concedido (clave para el refresco silencioso).
-    client.requestAccessToken({ prompt: opciones.silencioso ? '' : 'consent' })
+  const actual = solicitudPendiente
+  if (actual && (actual.interactiva || !interactiva)) {
+    // Ya hay una del mismo tipo (o una interactiva, que sirve para todos): unirse.
+    return actual.promesa
+  }
+  if (actual && interactiva) {
+    // Había una silenciosa (sin gesto, quizá bloqueada): se relanza como
+    // interactiva; quienes esperaban la silenciosa reciben este resultado.
+    if (actual.timer) clearTimeout(actual.timer)
+    actual.timer = null
+    actual.interactiva = true
+    client.requestAccessToken({ prompt })
+    return actual.promesa
+  }
+
+  let resolve!: (r: TokenResult) => void
+  let reject!: (e: Error) => void
+  const promesa = new Promise<TokenResult>((res, rej) => {
+    resolve = res
+    reject = rej
   })
+  const pendiente: NonNullable<typeof solicitudPendiente> = {
+    interactiva,
+    promesa,
+    resolve,
+    reject,
+    timer: null,
+  }
+  if (!interactiva) {
+    pendiente.timer = setTimeout(() => {
+      if (solicitudPendiente === pendiente) {
+        terminarPendiente()?.reject(
+          new ErrorToken('tiempo', 'Google no respondió al renovar la sesión.'),
+        )
+      }
+    }, TIMEOUT_SILENCIOSO_MS)
+  }
+  solicitudPendiente = pendiente
+  // prompt: '' permite que Google reutilice el consentimiento previo y no
+  // muestre interfaz si ya fue concedido (clave para el refresco silencioso).
+  client.requestAccessToken({ prompt })
+  return promesa
+}
+
+/** Solo para pruebas: olvida el cliente y la solicitud en curso. */
+export function __reiniciarGoogleAuth(): void {
+  terminarPendiente()
+  tokenClient = null
+  gisPromise = null
 }
 
 /** Obtiene el perfil (nombre, correo, foto) usando el access token. */
