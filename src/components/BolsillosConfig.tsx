@@ -9,12 +9,9 @@ import {
 import { ejecutarConCompensacion, type Paso } from '@/lib/transacciones'
 import { useFinanzas } from '@/lib/FinanzasContext'
 import { formatCOP, hoyLocal } from '@/lib/format'
+import { PALETA } from '@/lib/paleta'
 import type { MovimientoRow, BolsilloRow, TipoBolsillo } from '@/types/sheets'
 
-const PALETA = [
-  '#6366f1', '#10b981', '#f59e0b', '#3b82f6', '#ef4444',
-  '#8b5cf6', '#ec4899', '#14b8a6', '#f97316', '#0ea5e9',
-]
 
 /** Porcentaje desde texto (admite decimales con , o .). */
 function parsePct(t: string): number {

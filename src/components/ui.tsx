@@ -4,6 +4,7 @@
 
 import { useEffect, useRef } from 'react'
 import { createPortal } from 'react-dom'
+import { Link } from 'react-router-dom'
 
 export const inputCls =
   'w-full rounded-md border border-slate-300 bg-white px-3 py-2 text-slate-900 focus:border-brand-500 focus:outline-none focus:ring-1 focus:ring-brand-500 dark:border-slate-600 dark:bg-slate-700 dark:text-slate-100'
@@ -91,6 +92,36 @@ export function Acciones({
       >
         {cargando ? 'Guardando…' : textoConfirmar}
       </button>
+    </div>
+  )
+}
+
+/** Estado vacío de una lista: qué falta, una acción y el enlace a Configuración. */
+export function EstadoVacio({
+  titulo,
+  texto,
+  accion,
+  configuracion,
+}: {
+  titulo: string
+  texto: string
+  accion?: { to: string; texto: string }
+  configuracion: string
+}) {
+  return (
+    <div className="mt-6 rounded-xl border border-dashed border-slate-300 p-6 text-center dark:border-slate-600">
+      <p className="font-medium text-slate-800 dark:text-slate-200">{titulo}</p>
+      <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">{texto}</p>
+      <div className="mt-3 flex flex-wrap items-center justify-center gap-3 text-sm">
+        {accion && (
+          <Link to={accion.to} className="rounded-lg bg-brand-500 px-4 py-2 font-medium text-white hover:bg-brand-600">
+            {accion.texto}
+          </Link>
+        )}
+        <Link to={configuracion} className="font-medium text-brand-600 hover:underline dark:text-brand-400">
+          Editar en Configuración
+        </Link>
+      </div>
     </div>
   )
 }

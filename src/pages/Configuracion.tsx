@@ -1,4 +1,5 @@
-import { Link } from 'react-router-dom'
+import { useEffect } from 'react'
+import { Link, useLocation } from 'react-router-dom'
 import CambioSituacion from '@/components/CambioSituacion'
 import FrecuenciaPagoConfig from '@/components/FrecuenciaPagoConfig'
 import SaldosIniciales from '@/components/SaldosIniciales'
@@ -9,7 +10,36 @@ import PrestamosIniciales from '@/components/PrestamosIniciales'
 import DeudasIniciales from '@/components/DeudasIniciales'
 import InversionesIniciales from '@/components/InversionesIniciales'
 
+/** Tarjeta de una sección: título, cuándo usarla y el contenido. `id` sirve de ancla (#id). */
+function Tarjeta({
+  id,
+  titulo,
+  cuando,
+  children,
+}: {
+  id: string
+  titulo: string
+  cuando: string
+  children: React.ReactNode
+}) {
+  return (
+    <div id={id} className="scroll-mt-20 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 p-5 shadow-sm">
+      <h2 className="text-lg font-semibold text-slate-900 dark:text-slate-100">{titulo}</h2>
+      <p className="mb-4 mt-1 text-sm text-slate-500 dark:text-slate-400">{cuando}</p>
+      {children}
+    </div>
+  )
+}
+
 export default function Configuracion() {
+  // Enlaces como /configuracion#cuentas: la página se carga en diferido, así que
+  // el desplazamiento al ancla se hace aquí, con la página ya montada.
+  const { hash } = useLocation()
+  useEffect(() => {
+    if (!hash) return
+    document.getElementById(hash.slice(1))?.scrollIntoView({ block: 'start' })
+  }, [hash])
+
   return (
     <section className="space-y-6">
       <div>
@@ -19,102 +49,77 @@ export default function Configuracion() {
         </p>
       </div>
 
-      {/* Cambió mi situación laboral */}
-      <div className="rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 p-5 shadow-sm">
-        <h2 className="text-lg font-semibold text-slate-900 dark:text-slate-100">
-          Cambió mi situación laboral
-        </h2>
-        <p className="mb-4 mt-1 text-sm text-slate-500 dark:text-slate-400">
-          Nuevo trabajo, perdiste tu ingreso fijo o ahora eres independiente: el
-          cambio rige desde la fecha que elijas y el pasado no se modifica.
-        </p>
-        <CambioSituacion />
-      </div>
-
-      {/* Frecuencia de pago */}
-      <div className="rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 p-5 shadow-sm">
-        <h2 className="text-lg font-semibold text-slate-900 dark:text-slate-100">
-          Frecuencia de pago
-        </h2>
-        <p className="mb-4 mt-1 text-sm text-slate-500 dark:text-slate-400">
-          Define cada cuánto recibes tu dinero. De esto depende el ciclo con el que
-          se calculan presupuestos, ritmo de gasto y estadísticas.
-        </p>
-        <FrecuenciaPagoConfig />
-      </div>
-
-      {/* Saldos iniciales */}
-      <div className="rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 p-5 shadow-sm">
-        <h2 className="text-lg font-semibold text-slate-900 dark:text-slate-100">
-          Saldos iniciales
-        </h2>
-        <p className="mb-4 mt-1 text-sm text-slate-500 dark:text-slate-400">
-          Fija el saldo con el que arranca cada cuenta y cada bolsillo. El total
-          de cuentas debe cuadrar con el total de bolsillos.
-        </p>
-        <SaldosIniciales />
-      </div>
-
-      {/* Bolsillos (definición) */}
-      <div className="rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 p-5 shadow-sm">
-        <h2 className="text-lg font-semibold text-slate-900 dark:text-slate-100">Bolsillos</h2>
-        <p className="mb-4 mt-1 text-sm text-slate-500 dark:text-slate-400">
-          Define nombre, porcentaje de reparto, color y tipo de cada bolsillo. La
-          suma de porcentajes debe ser 100%. (Los saldos iniciales se editan
-          arriba; las metas, en su propia página.)
-        </p>
-        <BolsillosConfig />
-      </div>
-
-      {/* Cuentas (definición) */}
-      <div className="rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 p-5 shadow-sm">
-        <h2 className="text-lg font-semibold text-slate-900 dark:text-slate-100">Cuentas</h2>
-        <p className="mb-4 mt-1 text-sm text-slate-500 dark:text-slate-400">
-          Administra tus cuentas (banco, efectivo u otro). Los saldos iniciales se
-          ajustan arriba en "Saldos iniciales".
-        </p>
+      <Tarjeta
+        id="cuentas"
+        titulo="Cuentas"
+        cuando="Úsalo cuando abras o cierres una cuenta, o quieras cambiarle el nombre. Los saldos con los que arrancan se ajustan en «Saldos iniciales»."
+      >
         <CuentasConfig />
-      </div>
+      </Tarjeta>
 
-      {/* Categorías */}
-      <div className="rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 p-5 shadow-sm">
-        <h2 className="text-lg font-semibold text-slate-900 dark:text-slate-100">Categorías</h2>
-        <p className="mb-4 mt-1 text-sm text-slate-500 dark:text-slate-400">
-          Gestiona las categorías de ingreso y egreso. El bolsillo por defecto es
-          opcional.
-        </p>
+      <Tarjeta
+        id="bolsillos"
+        titulo="Bolsillos"
+        cuando="Úsalo para cambiar cómo se reparte cada ingreso: nombre, porcentaje, color y tipo. La suma de porcentajes debe ser 100 %. (Las metas tienen su propia página.)"
+      >
+        <BolsillosConfig />
+      </Tarjeta>
+
+      <Tarjeta
+        id="saldos"
+        titulo="Saldos iniciales"
+        cuando="Úsalo una sola vez, al empezar, para decir cuánto tienes hoy en cada cuenta y en cada bolsillo. El total de cuentas debe cuadrar con el total de bolsillos."
+      >
+        <SaldosIniciales />
+      </Tarjeta>
+
+      <Tarjeta
+        id="frecuencia"
+        titulo="Frecuencia de pago"
+        cuando="Úsalo para decir cada cuánto recibes tu dinero. De esto depende el ciclo con el que se calculan presupuestos, ritmo de gasto y estadísticas."
+      >
+        <FrecuenciaPagoConfig />
+      </Tarjeta>
+
+      <Tarjeta
+        id="categorias"
+        titulo="Categorías"
+        cuando="Úsalo para crear o ajustar las categorías de ingreso y de gasto. El bolsillo por defecto de cada una es opcional."
+      >
         <Categorias />
-      </div>
+      </Tarjeta>
 
-      {/* Préstamos iniciales */}
-      <div className="rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 p-5 shadow-sm">
-        <h2 className="text-lg font-semibold text-slate-900 dark:text-slate-100">Préstamos iniciales</h2>
-        <p className="mb-4 mt-1 text-sm text-slate-500 dark:text-slate-400">
-          Dinero que ya te debían antes de empezar a usar la app (no descuenta
-          saldo). Se gestionan luego en la página Préstamos.
-        </p>
+      <Tarjeta
+        id="prestamos"
+        titulo="Préstamos iniciales"
+        cuando="Úsalo si ya le habías prestado plata a alguien antes de empezar con la app (no descuenta saldo). Los nuevos préstamos se registran en la página Préstamos."
+      >
         <PrestamosIniciales />
-      </div>
+      </Tarjeta>
 
-      {/* Deudas iniciales */}
-      <div className="rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 p-5 shadow-sm">
-        <h2 className="text-lg font-semibold text-slate-900 dark:text-slate-100">Deudas iniciales</h2>
-        <p className="mb-4 mt-1 text-sm text-slate-500 dark:text-slate-400">
-          Plata que ya debías antes de empezar a usar la app (no cambia tus
-          saldos). Se gestionan luego en la página Deudas.
-        </p>
+      <Tarjeta
+        id="deudas"
+        titulo="Deudas iniciales"
+        cuando="Úsalo si ya debías plata antes de empezar con la app (no cambia tus saldos). Las nuevas deudas se registran en la página Deudas."
+      >
         <DeudasIniciales />
-      </div>
+      </Tarjeta>
 
-      {/* Inversiones iniciales */}
-      <div className="rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 p-5 shadow-sm">
-        <h2 className="text-lg font-semibold text-slate-900 dark:text-slate-100">Inversiones iniciales</h2>
-        <p className="mb-4 mt-1 text-sm text-slate-500 dark:text-slate-400">
-          Inversiones que ya tenías antes de empezar a usar la app (no descuenta
-          saldo). Se gestionan luego en la página Inversiones.
-        </p>
+      <Tarjeta
+        id="inversiones"
+        titulo="Inversiones iniciales"
+        cuando="Úsalo si ya tenías inversiones antes de empezar con la app (no descuenta saldo). Las nuevas se registran en la página Inversiones."
+      >
         <InversionesIniciales />
-      </div>
+      </Tarjeta>
+
+      <Tarjeta
+        id="situacion"
+        titulo="Cambió mi situación laboral"
+        cuando="Úsalo si cambió tu forma de recibir ingresos (nuevo trabajo, perdiste tu ingreso fijo o ahora eres independiente): el cambio rige desde la fecha que elijas y el pasado no se modifica."
+      >
+        <CambioSituacion />
+      </Tarjeta>
 
       {/* Diagnóstico */}
       <div className="rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 shadow-sm">
@@ -125,7 +130,7 @@ export default function Configuracion() {
           <div>
             <p className="font-medium text-slate-900 dark:text-slate-100">Diagnóstico</p>
             <p className="text-sm text-slate-500 dark:text-slate-400">
-              Verifica la conexión con Google (lectura y escritura).
+              Úsalo si algo no guarda o no carga: verifica la conexión con Google (lectura y escritura).
             </p>
           </div>
           <span className="text-slate-400 dark:text-slate-500">→</span>

@@ -5,6 +5,7 @@ import { FinanzasProvider } from '@/lib/FinanzasContext'
 import { router } from './router'
 import Login from './pages/Login'
 import SesionVencidaBanner from './components/SesionVencidaBanner'
+import Asistente from './components/onboarding/Asistente'
 
 /**
  * Puerta de acceso:
@@ -36,6 +37,7 @@ export default function App() {
       <FinanzasProvider>
         <SesionVencidaBanner />
         <RouterProvider router={router} />
+        <Asistente onIr={(ruta) => void router.navigate(ruta)} />
       </FinanzasProvider>
     </DataProvider>
   )

@@ -5,7 +5,9 @@ import { formatCOP } from '@/lib/format'
 import { patrimonioNeto } from '@/lib/deudas'
 import AutonomiaCard from '@/components/AutonomiaCard'
 import CicloActualCard from '@/components/CicloActualCard'
-import OnboardingFrecuencia from '@/components/OnboardingFrecuencia'
+import PrimerosPasos from '@/components/onboarding/PrimerosPasos'
+import { useAuth } from '@/lib/AuthContext'
+import { saludoInicio } from '@/lib/onboarding'
 import { useOkMsg } from '@/lib/useOkMsg'
 
 /** Página de inicio / dashboard mínimo. */
@@ -24,7 +26,9 @@ export default function Inicio() {
     totalPorPagar,
     cargando,
     error,
+    movimientos,
   } = useFinanzas()
+  const { usuario } = useAuth()
   const activos = bolsillos.filter((b) => b.activo && b.tipo !== 'meta')
   const metasActivas = metas.filter((m) => !m.progreso.cumplida).slice(0, 3)
 
@@ -43,9 +47,11 @@ export default function Inicio() {
   return (
     <section>
       <h1 className="text-3xl font-bold text-slate-900 dark:text-slate-100">Mis Finanzas</h1>
-      <p className="mt-1 text-slate-600 dark:text-slate-400">Bienvenido. Este es el resumen de tu dinero.</p>
+      <p className="mt-1 text-slate-600 dark:text-slate-400">
+        {saludoInicio(usuario?.nombre, movimientos.length > 0)}. Este es el resumen de tu dinero.
+      </p>
 
-      <OnboardingFrecuencia />
+      <PrimerosPasos />
 
       {okMsg && (
         <p className="mt-4 rounded-lg bg-green-50 dark:bg-green-900/30 px-3 py-2 text-sm font-medium text-green-700 dark:text-green-400" role="status">

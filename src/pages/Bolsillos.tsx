@@ -3,6 +3,7 @@ import { cicloActual, resumenCicloBolsillo } from '@/lib/calculos'
 import { gastoMesVsPromedio } from '@/lib/autonomia'
 import { etiquetasPeriodo } from '@/lib/ciclo'
 import { formatCOP } from '@/lib/format'
+import { EstadoVacio } from '@/components/ui'
 import type { BolsilloRow } from '@/types/sheets'
 
 export default function Bolsillos() {
@@ -58,6 +59,13 @@ export default function Bolsillos() {
           <span className="h-5 w-5 animate-spin rounded-full border-2 border-slate-300 dark:border-slate-600 border-t-brand-500" />
           Cargando bolsillos…
         </div>
+      ) : activos.length === 0 ? (
+        <EstadoVacio
+          titulo="Aún no tienes bolsillos"
+          texto="Un bolsillo es como un sobre: apartas una parte de cada ingreso para algo. Crea el primero para repartir tu dinero."
+          accion={{ to: '/ingreso', texto: 'Registrar un ingreso' }}
+          configuracion="/configuracion#bolsillos"
+        />
       ) : (
         <ul className="mt-6 space-y-3">
           {activos.map((b) => (

@@ -2,6 +2,7 @@ import { Link } from 'react-router-dom'
 import { useFinanzas } from '@/lib/FinanzasContext'
 import { formatCOP } from '@/lib/format'
 import { useOkMsg } from '@/lib/useOkMsg'
+import { EstadoVacio } from '@/components/ui'
 
 export default function Cuentas() {
   const { cuentas, saldos, cargando, error } = useFinanzas()
@@ -37,6 +38,12 @@ export default function Cuentas() {
           <span className="h-5 w-5 animate-spin rounded-full border-2 border-slate-300 dark:border-slate-600 border-t-brand-500" />
           Cargando cuentas…
         </div>
+      ) : activas.length === 0 ? (
+        <EstadoVacio
+          titulo="Aún no tienes cuentas"
+          texto="Crea la cuenta donde guardas tu plata (banco, efectivo…) para empezar a registrar movimientos."
+          configuracion="/configuracion#cuentas"
+        />
       ) : (
         <ul className="mt-6 space-y-3">
           {activas.map((c) => (

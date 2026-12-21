@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { actualizarCamposPorId, detalleError } from '@/lib/sheets'
 import { useFinanzas } from '@/lib/FinanzasContext'
 import { formatCOP, parseMontoInput } from '@/lib/format'
+import { repartirSaldo } from '@/lib/onboarding'
 
 /**
  * Edición de los saldos iniciales de cuentas y bolsillos.
@@ -36,6 +37,31 @@ export default function SaldosIniciales() {
   )
   const diferencia = totalCuentas - totalBolsillos
   const cuadrado = diferencia === 0
+
+  // Bolsillos que pueden recibir saldo repartido (activos y no metas). Los demás
+  // conservan su valor; el reparto usa lo que sobra del total de cuentas, así el
+  // resultado cuadra exactamente.
+  const elegibles = bolsillos.filter((b) => b.activo && b.tipo !== 'meta')
+  const primeroGasto = elegibles.find((b) => b.tipo === 'gasto') ?? elegibles[0]
+
+  function aplicarReparto(modo: 'porcentaje' | 'todo') {
+    if (elegibles.length === 0 || !primeroGasto) return
+    const fijos = bolsillos
+      .filter((b) => !elegibles.includes(b))
+      .reduce((acc, b) => acc + parseMontoInput(texto(b.id, b.saldo_inicial)), 0)
+    const reparto = repartirSaldo(
+      totalCuentas - fijos,
+      elegibles,
+      modo === 'porcentaje' ? { tipo: 'porcentaje' } : { tipo: 'bolsillo', id: primeroGasto.id },
+    )
+    setGuardadoOk(false)
+    setAvisoDescuadre(false)
+    setEditados((prev) => {
+      const sig = { ...prev }
+      for (const b of elegibles) sig[b.id] = String(reparto[b.id])
+      return sig
+    })
+  }
 
   function cambiarValor(id: string, t: string) {
     setGuardadoOk(false)
@@ -122,6 +148,24 @@ export default function SaldosIniciales() {
           ))}
         </div>
         <TotalLinea label="Total bolsillos" valor={totalBolsillos} />
+        {primeroGasto && (
+          <div className="mt-3 flex flex-wrap gap-2">
+            <button
+              type="button"
+              onClick={() => aplicarReparto('porcentaje')}
+              className="rounded-lg border border-slate-300 px-3 py-1.5 text-sm text-slate-700 hover:bg-slate-50 dark:border-slate-600 dark:text-slate-200 dark:hover:bg-slate-700"
+            >
+              Repartir según mis %
+            </button>
+            <button
+              type="button"
+              onClick={() => aplicarReparto('todo')}
+              className="rounded-lg border border-slate-300 px-3 py-1.5 text-sm text-slate-700 hover:bg-slate-50 dark:border-slate-600 dark:text-slate-200 dark:hover:bg-slate-700"
+            >
+              Todo a «{primeroGasto.nombre}»
+            </button>
+          </div>
+        )}
       </div>
 
       {/* Indicador de cuadre */}

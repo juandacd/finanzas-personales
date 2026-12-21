@@ -1,5 +1,6 @@
-import { NavLink, Outlet } from 'react-router-dom'
+import { Link, NavLink, Outlet } from 'react-router-dom'
 import { navItems } from './navItems'
+import { IconConfiguracion } from './icons'
 import { useAuth } from '@/lib/AuthContext'
 import { useTema } from '@/lib/useTema'
 
@@ -57,6 +58,13 @@ function MobileHeader() {
         </span>
       </div>
       <div className="flex items-center gap-2">
+        <Link
+          to="/configuracion"
+          aria-label="Ajustes"
+          className="flex items-center rounded-lg px-2.5 py-2 text-slate-600 transition-colors hover:bg-slate-100 hover:text-slate-900 dark:text-slate-400 dark:hover:bg-slate-700 dark:hover:text-slate-200"
+        >
+          <IconConfiguracion className="h-5 w-5" />
+        </Link>
         <BotonTema />
         <button
           type="button"
