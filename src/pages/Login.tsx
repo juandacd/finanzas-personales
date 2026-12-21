@@ -39,7 +39,16 @@ export default function Login() {
             Mis Finanzas
           </h1>
           <p className="mt-2 text-sm text-slate-500 dark:text-slate-400">
-            Inicia sesión con tu cuenta de Google para acceder a tus finanzas.
+            Organiza tu plata en bolsillos (ahorro, gastos del día a día, metas…) y mira
+            cuánto tienes disponible en cada uno.
+          </p>
+        </div>
+
+        <div className="mt-6 flex gap-3 rounded-lg bg-slate-50 px-4 py-3 text-left text-sm text-slate-600 dark:bg-slate-700/50 dark:text-slate-300">
+          <span aria-hidden="true">🔒</span>
+          <p>
+            Tus datos se guardan en una hoja de cálculo en tu propio Google Drive. La app solo
+            puede ver los archivos que ella misma crea.
           </p>
         </div>
 
@@ -47,10 +56,10 @@ export default function Login() {
           type="button"
           onClick={login}
           disabled={cargando}
-          className="mt-8 flex w-full items-center justify-center gap-3 rounded-lg border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-800 px-4 py-3 text-sm font-medium text-slate-700 dark:text-slate-300 transition-colors hover:bg-slate-50 dark:hover:bg-slate-700/50 active:bg-slate-100 disabled:cursor-not-allowed disabled:opacity-60"
+          className="mt-6 flex w-full items-center justify-center gap-3 rounded-lg border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-800 px-4 py-3 text-sm font-medium text-slate-700 dark:text-slate-300 transition-colors hover:bg-slate-50 dark:hover:bg-slate-700/50 active:bg-slate-100 disabled:cursor-not-allowed disabled:opacity-60"
         >
           <GoogleLogo />
-          {cargando ? 'Conectando…' : 'Entrar con Google'}
+          {cargando ? 'Conectando…' : 'Continuar con Google'}
         </button>
 
         {error && (
@@ -63,7 +72,8 @@ export default function Login() {
         )}
 
         <p className="mt-6 text-center text-xs text-slate-400 dark:text-slate-500">
-          Se solicitará acceso a Google Sheets y Drive para guardar tus datos.
+          Google te pedirá permiso para que la app cree y use su propia hoja. No es
+          acceso a todo tu Drive ni a tus otros documentos.
         </p>
       </div>
     </div>

@@ -246,7 +246,7 @@ export function getSpreadsheetId(): string | null {
 function requerirSpreadsheetId(): string {
   if (!spreadsheetId) {
     throw new Error(
-      'La base de datos aún no está inicializada. Llama a inicializarDatos() primero.',
+      'La base de datos aún no está inicializada. Llama a prepararArranque() primero.',
     )
   }
   return spreadsheetId
@@ -580,20 +580,21 @@ function jsonBody(body: unknown): RequestInit {
 // Datos iniciales
 // ---------------------------------------------------------------------------
 
+/**
+ * Semilla NEUTRA de una hoja NUEVA (A-01): un solo bolsillo de gasto al 100 %,
+ * sin bolsillos religiosos ni bancos con nombre propio. Solo se usa al crear un
+ * archivo (o una pestaña que falte): nunca se aplica a pestañas con datos.
+ */
 function bolsillosIniciales(): BolsilloRow[] {
   const base: Omit<BolsilloRow, 'id'>[] = [
-    { nombre: 'Diezmo', porcentaje: 10, tipo: 'acumula', color: '#6366f1', saldo_inicial: 0, activo: true },
-    { nombre: 'Inversión', porcentaje: 10, tipo: 'acumula', color: '#10b981', saldo_inicial: 0, activo: true },
-    { nombre: 'Ofrenda', porcentaje: 5, tipo: 'acumula', color: '#f59e0b', saldo_inicial: 0, activo: true },
-    { nombre: 'Ahorro', porcentaje: 5, tipo: 'acumula', color: '#3b82f6', saldo_inicial: 0, activo: true },
-    { nombre: 'Gastos generales', porcentaje: 70, tipo: 'gasto', color: '#ef4444', saldo_inicial: 0, activo: true },
+    { nombre: 'Gastos del día a día', porcentaje: 100, tipo: 'gasto', color: '#ef4444', saldo_inicial: 0, activo: true },
   ]
   return base.map((x) => ({ id: generarId(), ...x }))
 }
 
 function cuentasIniciales(): CuentaRow[] {
   const base: Omit<CuentaRow, 'id'>[] = [
-    { nombre: 'Bancolombia', tipo: 'banco', saldo_inicial: 0, activo: true, bolsillo_fijo_id: '' },
+    { nombre: 'Cuenta principal', tipo: 'banco', saldo_inicial: 0, activo: true, bolsillo_fijo_id: '' },
     { nombre: 'Efectivo', tipo: 'efectivo', saldo_inicial: 0, activo: true, bolsillo_fijo_id: '' },
   ]
   return base.map((x) => ({ id: generarId(), ...x }))
@@ -636,13 +637,13 @@ function configInicial(): ConfigRow[] {
   const hoy = hoyLocal()
   return [
     { clave: 'moneda', valor: 'COP' },
-    { clave: 'ciclo', valor: 'quincenal' },
+    { clave: 'ciclo', valor: 'mensual' },
     { clave: 'fecha_inicio_ciclo', valor: hoy },
   ]
 }
 
 /** Filas iniciales por hoja (las que no aparecen arrancan solo con encabezados). */
-function datosIniciales(): Partial<Record<HojaNombre, Record<string, unknown>[]>> {
+export function datosIniciales(): Partial<Record<HojaNombre, Record<string, unknown>[]>> {
   return {
     Bolsillos: bolsillosIniciales(),
     Cuentas: cuentasIniciales(),
@@ -704,7 +705,81 @@ async function crearArchivo(userId: string): Promise<string> {
     ...jsonBody(body),
   })
   guardarIdLocal(userId, data.spreadsheetId)
+  // Marca el archivo como de la app para encontrarlo en otros dispositivos aunque
+  // lo renombren. Es opcional: si falla, el arranque sigue igual.
+  await etiquetarArchivo(data.spreadsheetId)
   return data.spreadsheetId
+}
+
+/** Propiedad privada de la app con la que se marcan los archivos que crea. */
+const PROPIEDAD_APP = { app: 'mis-finanzas' } as const
+
+/** files.patch con appProperties; nunca lanza (lo hace todo lo posible y ya). */
+async function etiquetarArchivo(id: string): Promise<void> {
+  try {
+    await apiFetch(`${DRIVE_FILES}/${encodeURIComponent(id)}?fields=id`, {
+      method: 'PATCH',
+      ...jsonBody({ appProperties: PROPIEDAD_APP }),
+    })
+  } catch {
+    /* Sin etiqueta el archivo se sigue encontrando por nombre. */
+  }
+}
+
+/** Un archivo de la app encontrado en el Drive del usuario. */
+export interface ArchivoEncontrado {
+  id: string
+  nombre: string
+  /** Fecha de última modificación (ISO 8601, de Drive). */
+  modificado: string
+  /** true si lleva la etiqueta appProperties de la app (archivos nuevos). */
+  etiquetado: boolean
+}
+
+/**
+ * Busca en Drive las hojas de la app (drive.files.list). Con el scope
+ * drive.file, Drive solo devuelve archivos a los que la app tiene acceso (los
+ * que ella creó o que el usuario abrió con ella): por eso se puede listar sin
+ * pedir más permisos. Busca por nombre o por la etiqueta appProperties (si el
+ * usuario renombró una hoja nueva), sin las de la papelera, de la más reciente
+ * a la más antigua; las etiquetadas primero.
+ */
+export async function buscarArchivosDeLaApp(): Promise<ArchivoEncontrado[]> {
+  const q =
+    `(name = '${NOMBRE_ARCHIVO}' or appProperties has { key='app' and value='${PROPIEDAD_APP.app}' })` +
+    ` and mimeType = 'application/vnd.google-apps.spreadsheet' and trashed = false`
+  const params = new URLSearchParams({
+    q,
+    fields: 'files(id,name,modifiedTime,appProperties)',
+    orderBy: 'modifiedTime desc',
+    pageSize: '20',
+    spaces: 'drive',
+  })
+  const data = await apiJson<{
+    files?: { id: string; name?: string; modifiedTime?: string; appProperties?: Record<string, string> }[]
+  }>(`${DRIVE_FILES}?${params.toString()}`)
+  const archivos = (data.files ?? []).map((f) => ({
+    id: f.id,
+    nombre: f.name ?? NOMBRE_ARCHIVO,
+    modificado: f.modifiedTime ?? '',
+    etiquetado: f.appProperties?.app === PROPIEDAD_APP.app,
+  }))
+  // Orden estable: etiquetados primero, cada grupo por fecha descendente.
+  return [...archivos.filter((a) => a.etiquetado), ...archivos.filter((a) => !a.etiquetado)]
+}
+
+/**
+ * Extrae el id de una hoja a partir de lo que pegue el usuario: una URL de
+ * Google Sheets (https://docs.google.com/spreadsheets/d/<id>/edit…) o el id
+ * solo. Devuelve null si no parece ninguno de los dos.
+ */
+export function extraerIdHoja(texto: string): string | null {
+  const t = texto.trim()
+  if (!t) return null
+  const enUrl = t.match(/\/spreadsheets\/(?:u\/\d+\/)?d\/([A-Za-z0-9_-]{10,})/)
+  if (enUrl) return enUrl[1]
+  if (/^[A-Za-z0-9_-]{10,}$/.test(t)) return t
+  return null
 }
 
 /**
@@ -835,44 +910,31 @@ export function resetDatos(): void {
 }
 
 /**
- * Bootstrap de la base de datos SIN usar drive.files.list (con scope drive.file
- * no se puede buscar por nombre). El id del spreadsheet se guarda por usuario
- * en localStorage:
- * 1) Si hay id guardado para el usuario, se verifica con drive.files.get; si
- *    existe, se usa.
- * 2) Si no hay id guardado, o el archivo ya no existe (404), se crea uno nuevo
- *    (y su id se guarda en cuanto existe, antes de sembrarlo).
- * 3) `sincronizarEncabezados` siembra el archivo si está vacío (también si una
- *    siembra anterior falló) y migra encabezados.
- *
- * @param userId Identificador estable del usuario (sub/id de Google).
+ * Resultado del arranque (DataProvider decide qué pantalla mostrar):
+ * - 'listo': hay una hoja conectada y preparada. `conectadaAutomaticamente`
+ *   indica que se encontró UNA hoja en Drive y se conectó sola (aviso único).
+ * - 'eleccion': no hay id válido en este dispositivo y hay que preguntar:
+ *   `archivos` con 2+ hojas encontradas (elegir una o empezar de cero), o vacío
+ *   (ninguna encontrada, o `motivo: 'fallo'` si no se pudo buscar): pantalla
+ *   "¿Ya usas Mis Finanzas en otro dispositivo?". Nada se crea sin que el
+ *   usuario lo pida.
  */
-export async function inicializarDatos(userId: string): Promise<string> {
-  if (spreadsheetId && usuarioActualId === userId) return spreadsheetId
+export type ResultadoArranque =
+  | { tipo: 'listo'; id: string; conectadaAutomaticamente?: ArchivoEncontrado }
+  | { tipo: 'eleccion'; archivos: ArchivoEncontrado[]; motivo: 'varias' | 'ninguna' | 'fallo'; detalle?: string }
 
-  const cacheado =
-    typeof localStorage !== 'undefined'
-      ? localStorage.getItem(claveUsuario(userId))
-      : null
-
-  let id: string | null = null
-  if (cacheado && (await verificarArchivo(cacheado)) === 'ok') {
-    id = cacheado
-  } else {
-    // No hay id válido guardado para este usuario/dispositivo: crea uno nuevo.
-    id = await crearArchivo(userId)
-  }
-
+/** Fija la hoja como la actual del usuario, la guarda y la prepara (siembra/migra). */
+async function usarHoja(userId: string, id: string): Promise<string> {
   spreadsheetId = id
   usuarioActualId = userId
   mapaSheetId = null
-
+  guardarIdLocal(userId, id)
   try {
     await sincronizarEncabezados()
   } catch (e) {
-    // El archivo ya existe y su id está guardado en localStorage: el próximo
-    // intento lo reutiliza. Se olvida en memoria para que ese intento vuelva a
-    // pasar por la preparación en lugar de dar el archivo por listo.
+    // El id ya quedó guardado en localStorage: el próximo intento lo reutiliza.
+    // Se olvida en memoria para que ese intento vuelva a pasar por la
+    // preparación en lugar de dar el archivo por listo.
     resetDatos()
     if (e instanceof ErrorApi) {
       throw new ErrorApi(
@@ -883,33 +945,77 @@ export async function inicializarDatos(userId: string): Promise<string> {
     }
     throw e
   }
-
   return id
 }
 
 /**
- * Conecta manualmente una hoja existente (creada por la app) pegando su id.
- * Verifica el acceso con drive.files.get y lo guarda para el usuario actual,
- * evitando crear un archivo duplicado al cambiar de dispositivo.
+ * Arranque de la base de datos (A-02). Nunca crea un archivo por su cuenta:
+ * 1) Si este dispositivo ya tiene un id guardado y el archivo existe, lo usa
+ *    (cero llamadas extra para usuarios existentes).
+ * 2) Si no (dispositivo nuevo, otro navegador, incógnito, o el archivo está en
+ *    la papelera), busca las hojas de la app en Drive:
+ *    - exactamente una → la conecta sola;
+ *    - varias, ninguna, o la búsqueda falla → 'eleccion' (pregunta al usuario).
+ * Para crear una hoja nueva, el usuario lo pide explícitamente: `crearHojaNueva`.
+ *
+ * @param userId Identificador estable del usuario (sub/id de Google).
  */
-export async function conectarSpreadsheetId(
-  userId: string,
-  id: string,
-): Promise<void> {
-  const limpio = id.trim()
-  if (!limpio) throw new Error('Pega un id de hoja válido.')
-  const estado = await verificarArchivo(limpio)
-  if (estado !== 'ok') {
+export async function prepararArranque(userId: string): Promise<ResultadoArranque> {
+  if (spreadsheetId && usuarioActualId === userId) return { tipo: 'listo', id: spreadsheetId }
+
+  const cacheado =
+    typeof localStorage !== 'undefined' ? localStorage.getItem(claveUsuario(userId)) : null
+  if (cacheado && (await verificarArchivo(cacheado)) === 'ok') {
+    return { tipo: 'listo', id: await usarHoja(userId, cacheado) }
+  }
+
+  let archivos: ArchivoEncontrado[]
+  try {
+    archivos = await buscarArchivosDeLaApp()
+  } catch (e) {
+    return { tipo: 'eleccion', archivos: [], motivo: 'fallo', detalle: detalleError(e) }
+  }
+  if (archivos.length === 1) {
+    const [unico] = archivos
+    return { tipo: 'listo', id: await usarHoja(userId, unico.id), conectadaAutomaticamente: unico }
+  }
+  return { tipo: 'eleccion', archivos, motivo: archivos.length > 1 ? 'varias' : 'ninguna' }
+}
+
+/**
+ * Crea una hoja nueva (solo cuando el usuario lo elige) y la prepara. El id se
+ * guarda apenas existe el archivo, antes de sembrar, así un fallo a mitad nunca
+ * lleva a crear un segundo archivo: el reintento entra por el id guardado.
+ */
+export async function crearHojaNueva(userId: string): Promise<string> {
+  const id = await crearArchivo(userId)
+  return usarHoja(userId, id)
+}
+
+/**
+ * Conecta una hoja existente elegida de la lista o pegada por el usuario (URL
+ * completa de Google Sheets o id). Verifica el acceso con drive.files.get: solo
+ * funciona con hojas creadas por esta app (scope drive.file).
+ */
+export async function conectarSpreadsheetId(userId: string, texto: string): Promise<string> {
+  const id = extraerIdHoja(texto)
+  if (!id) {
     throw new Error(
-      'No se encontró esa hoja o la app no tiene acceso a ella (debe haber ' +
-        'sido creada por esta app).',
+      'Eso no parece un enlace de Google Sheets. Copia la dirección completa de la hoja ' +
+        '(empieza por https://docs.google.com/spreadsheets/d/…) o solo su id.',
     )
   }
-  spreadsheetId = limpio
-  usuarioActualId = userId
-  mapaSheetId = null
-  guardarIdLocal(userId, limpio)
-  await sincronizarEncabezados()
+  const estado = await verificarArchivo(id).catch((e) => {
+    if (e instanceof ErrorApi && (e.codigo === 'permiso' || e.codigo === 'no_existe')) return 'no_existe' as const
+    throw e
+  })
+  if (estado !== 'ok') {
+    throw new Error(
+      'No encontramos esa hoja, está en la papelera, o la app no tiene acceso a ella. ' +
+        'Solo se pueden conectar hojas creadas por Mis Finanzas con esta misma cuenta de Google.',
+    )
+  }
+  return usarHoja(userId, id)
 }
 
 // ---------------------------------------------------------------------------

@@ -1,6 +1,6 @@
 /**
  * Llamadas a Google por acción, medidas con el servidor falso. Reproduce lo que
- * hace la app: DataProvider (inicializarDatos) + FinanzasContext.refrescar
+ * hace la app: DataProvider (prepararArranque) + FinanzasContext.refrescar
  * (leerHojas de las hojas del store) + la escritura de cada flujo.
  *
  * Antes de la Fase 3 (medido con el mismo método sobre el commit a60ee00):
@@ -13,7 +13,8 @@ import {
   appendRow,
   deleteRowById,
   HOJAS_DEL_STORE,
-  inicializarDatos,
+  crearHojaNueva,
+  prepararArranque,
   leerHojas,
   resetDatos,
   setAccessToken,
@@ -32,7 +33,7 @@ beforeEach(async () => {
   __pruebas.fijarEspera(async () => {})
   setAccessToken('t')
   // Usuario que vuelve: el archivo existe y su id está guardado.
-  const id = await inicializarDatos('u')
+  const id = await crearHojaNueva('u')
   for (let i = 0; i < 50; i++) g.filas(id, 'Movimientos').push([`m${i}`, '2026-01-01', 'egreso', '1000'])
   resetDatos()
   g.peticiones = []
@@ -45,13 +46,13 @@ afterEach(() => {
 
 describe('llamadas por acción (después de la Fase 3)', () => {
   it('abrir la app: 4 (verificar archivo, pestañas+gid, encabezados, 1 batchGet)', async () => {
-    await inicializarDatos('u')
+    await prepararArranque('u')
     await refrescar()
     expect(g.peticiones).toHaveLength(4)
   })
 
   it('guardar gasto: 1 antes de navegar + 1 en segundo plano', async () => {
-    await inicializarDatos('u')
+    await prepararArranque('u')
     const d = await refrescar()
     g.peticiones = []
     await appendRow('Movimientos', { ...d.Movimientos[0], id: 'nuevo' })
@@ -61,7 +62,7 @@ describe('llamadas por acción (después de la Fase 3)', () => {
   })
 
   it('editar movimiento: 2 antes de navegar (comprobar celda + escribir) + 1 en segundo plano', async () => {
-    await inicializarDatos('u')
+    await prepararArranque('u')
     const d = await refrescar()
     g.peticiones = []
     await updateRowById('Movimientos', 'm10', { ...d.Movimientos[10], monto: 5 })
@@ -71,7 +72,7 @@ describe('llamadas por acción (después de la Fase 3)', () => {
   })
 
   it('borrar movimiento: 2 antes de cerrar el diálogo + 1 en segundo plano', async () => {
-    await inicializarDatos('u')
+    await prepararArranque('u')
     await refrescar()
     g.peticiones = []
     await deleteRowById('Movimientos', 'm10')

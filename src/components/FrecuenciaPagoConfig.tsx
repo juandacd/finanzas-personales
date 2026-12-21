@@ -11,7 +11,7 @@ import {
   type FrecuenciaPago,
   type Regimen,
 } from '@/lib/ciclo'
-import { hoyLocal } from '@/lib/format'
+import { formatFecha, hoyLocal } from '@/lib/format'
 import { Alerta, Campo, inputCls } from '@/components/ui'
 import type { ConfigRow } from '@/types/sheets'
 
@@ -240,8 +240,8 @@ export default function FrecuenciaPagoConfig({
         {diaValido ? (
           <>
             <p>
-              Tu ciclo actual: <strong>{cicloPrevio.etiqueta}</strong> ({cicloPrevio.inicio} –{' '}
-              {cicloPrevio.fin})
+              Tu ciclo actual: <strong>{cicloPrevio.etiqueta}</strong> (
+              {formatFecha(cicloPrevio.inicio)} – {formatFecha(cicloPrevio.fin)})
             </p>
             {proximo && (
               <p className="mt-0.5">
@@ -317,11 +317,15 @@ export default function FrecuenciaPagoConfig({
         </details>
       )}
 
-      <p className="text-xs text-slate-400 dark:text-slate-500">
-        Guardar aquí cambia tu frecuencia desde hoy; lo anterior se conserva tal cual.
-        Para un cambio con otra fecha (nuevo trabajo, quedarte sin ingreso fijo) usa
-        «Cambió mi situación laboral», arriba.
-      </p>
+      {/* En el asistente de primer uso no hay historial que conservar ni existe la
+          sección «Cambió mi situación laboral»: este texto solo aplica en Configuración. */}
+      {!onboarding && (
+        <p className="text-xs text-slate-400 dark:text-slate-500">
+          Guardar aquí cambia tu frecuencia desde hoy; lo anterior se conserva tal cual.
+          Para un cambio con otra fecha (nuevo trabajo, quedarte sin ingreso fijo) usa
+          «Cambió mi situación laboral», arriba.
+        </p>
+      )}
 
       {error && <Alerta>{error}</Alerta>}
       {okMsg && (

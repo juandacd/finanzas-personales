@@ -146,16 +146,17 @@ async function obtenerTokenClient(): Promise<GisTokenClient> {
  *   interfaz (reutilizando la sesión de Google existente). Úsalo para refrescar.
  *   Tiene un tiempo máximo: si GIS no responde (popup bloqueado), se rechaza
  *   con `ErrorToken('tiempo')` en vez de quedar colgado.
- * @param opciones.consentimiento Solo interactivo: `true` (por defecto) fuerza
- *   la pantalla de consentimiento (login); `false` reutiliza el consentimiento
- *   previo (reconectar tras un vencimiento, dentro de un clic).
+ * @param opciones.prompt Solo interactivo. Por defecto 'select_account' (login):
+ *   muestra el selector de cuenta y Google pide el consentimiento solo si aún
+ *   no se concedió (antes se forzaba 'consent' en cada login). '' reutiliza la
+ *   cuenta y el consentimiento previos (reconectar dentro de un clic).
  */
 export async function solicitarToken(
-  opciones: { silencioso?: boolean; consentimiento?: boolean } = {},
+  opciones: { silencioso?: boolean; prompt?: '' | 'select_account' | 'consent' } = {},
 ): Promise<TokenResult> {
   const client = await obtenerTokenClient()
   const interactiva = !opciones.silencioso
-  const prompt = opciones.silencioso || opciones.consentimiento === false ? '' : 'consent'
+  const prompt = opciones.silencioso ? '' : (opciones.prompt ?? 'select_account')
 
   const actual = solicitudPendiente
   if (actual && (actual.interactiva || !interactiva)) {
@@ -206,6 +207,62 @@ export function __reiniciarGoogleAuth(): void {
   terminarPendiente()
   tokenClient = null
   gisPromise = null
+}
+
+/** Scope sin el cual la app no puede guardar nada. */
+export const SCOPE_DRIVE_FILE = 'https://www.googleapis.com/auth/drive.file'
+
+/** ¿El token incluye el permiso de Drive? (con consentimiento granular se puede desmarcar). */
+export function tieneScopeDrive(token: TokenResult): boolean {
+  return token.scope.split(/\s+/).includes(SCOPE_DRIVE_FILE)
+}
+
+/**
+ * Traduce un error de Google Identity Services / OAuth a un mensaje claro en
+ * español con lo que se puede hacer (A-06). Los códigos llegan como
+ * `ErrorToken.message` (p. ej. 'popup_closed', 'access_denied').
+ */
+export function mensajeErrorGoogle(e: unknown): string {
+  const codigo = e instanceof Error ? e.message : String(e ?? '')
+  if (e instanceof ErrorToken && e.motivo === 'tiempo') {
+    return 'Google no respondió. Revisa tu conexión a internet y vuelve a intentarlo.'
+  }
+  switch (codigo) {
+    case 'popup_closed':
+      return 'Cerraste la ventana de Google antes de terminar. Vuelve a intentarlo cuando quieras.'
+    case 'popup_failed_to_open':
+      return (
+        'Tu navegador bloqueó la ventana de Google. Permite las ventanas emergentes para este ' +
+        'sitio (en la barra de direcciones) y vuelve a intentarlo.'
+      )
+    case 'access_denied':
+      return (
+        'No se concedió el permiso. La app lo necesita para crear y usar su propia hoja en tu ' +
+        'Drive; no puede ver tus otros archivos. Vuelve a intentarlo y acepta el permiso.'
+      )
+    case 'interaction_required':
+    case 'login_required':
+    case 'consent_required':
+      return 'Google necesita que confirmes tu cuenta. Vuelve a intentarlo.'
+    case 'invalid_client':
+    case 'unauthorized_client':
+    case 'idpiframe_initialization_failed':
+    case 'origin_mismatch':
+      return (
+        'La app no está bien configurada en Google para esta dirección. Avisa a quien la ' +
+        'administra.'
+      )
+    case 'No se pudo cargar Google Identity Services.':
+    case 'Google Identity Services no está disponible.':
+      return (
+        'No se pudo cargar el inicio de sesión de Google. Revisa tu conexión o desactiva los ' +
+        'bloqueadores de anuncios para este sitio y recarga la página.'
+      )
+    case 'No se pudo obtener el perfil del usuario.':
+      return 'Entraste, pero no pudimos leer tu perfil de Google. Vuelve a intentarlo.'
+    default:
+      return `No se pudo iniciar sesión con Google${codigo ? ` (${codigo})` : ''}. Vuelve a intentarlo.`
+  }
 }
 
 /** Obtiene el perfil (nombre, correo, foto) usando el access token. */

@@ -60,3 +60,21 @@ export function hoyLocal(): string {
   const dd = String(d.getDate()).padStart(2, '0')
   return `${d.getFullYear()}-${mm}-${dd}`
 }
+
+const MESES_CORTOS = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic']
+
+/**
+ * Fecha corta legible: "21 dic" (con el año si no es el actual: "21 dic 2025").
+ * Acepta `yyyy-mm-dd` (se toma como fecha LOCAL, sin desfase de zona) o una
+ * fecha ISO completa con hora (p. ej. `modifiedTime` de Drive), que se muestra
+ * en la zona local. Si no se puede interpretar, devuelve el texto tal cual.
+ */
+export function formatFecha(iso: string, hoy: Date = new Date()): string {
+  const soloFecha = /^(\d{4})-(\d{2})-(\d{2})$/.exec(iso.trim())
+  const d = soloFecha
+    ? new Date(Number(soloFecha[1]), Number(soloFecha[2]) - 1, Number(soloFecha[3]))
+    : new Date(iso)
+  if (Number.isNaN(d.getTime())) return iso
+  const base = `${d.getDate()} ${MESES_CORTOS[d.getMonth()]}`
+  return d.getFullYear() === hoy.getFullYear() ? base : `${base} ${d.getFullYear()}`
+}

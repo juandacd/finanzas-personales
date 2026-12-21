@@ -15,7 +15,8 @@ import {
   getRows,
   getSpreadsheetIdPara,
   guardarHistorialCiclo,
-  inicializarDatos,
+  crearHojaNueva,
+  prepararArranque,
   MENSAJES_ERROR,
   registrarRefrescador,
   reinsertarSiFaltan,
@@ -26,6 +27,13 @@ import {
   updateRowById,
 } from './sheets'
 import { GoogleFalso, localStorageFalso, type Peticion } from './pruebas/googleFalso'
+
+/** Arranque con id guardado: debe quedar 'listo' (devuelve el id). */
+async function arrancarListo(userId: string): Promise<string> {
+  const r = await prepararArranque(userId)
+  if (r.tipo !== 'listo') throw new Error(`se esperaba 'listo', llegó ${r.tipo}`)
+  return r.id
+}
 
 const ENC_BOLSILLOS = ['id', 'nombre', 'porcentaje', 'tipo', 'color', 'saldo_inicial', 'activo']
 const ENC_CUENTAS_MIN = ['id', 'nombre']
@@ -419,7 +427,7 @@ describe('bootstrap', () => {
         idAlSembrar = localStorage.getItem('mf_spreadsheet_id:u1')
       }
     }
-    const id = await inicializarDatos('u1')
+    const id = await crearHojaNueva('u1')
     expect(idAlSembrar).toBe(id)
     expect(g.filas(id, 'Bolsillos')[0]).toEqual(ENC_BOLSILLOS)
     expect(g.filas(id, 'Bolsillos').length).toBeGreaterThan(1) // datos iniciales
@@ -434,7 +442,7 @@ describe('bootstrap', () => {
         return { status: 500 }
       }
     }
-    const err = await inicializarDatos('u1').catch((e) => e)
+    const err = (await crearHojaNueva('u1').catch((e: unknown) => e)) as ErrorApi
     expect(err).toBeInstanceOf(ErrorApi)
     expect(err.message).toMatch(/al reintentar se terminará de preparar sin crear otra/)
     expect(g.archivos.size).toBe(1)
@@ -442,14 +450,14 @@ describe('bootstrap', () => {
     expect(localStorage.getItem('mf_spreadsheet_id:u1')).toBe(idCreado)
     expect(getSpreadsheetIdPara('u1')).toBeNull() // no se da por listo
 
-    const id = await inicializarDatos('u1')
+    const id = await arrancarListo('u1')
     expect(id).toBe(idCreado)
     expect(g.archivos.size).toBe(1) // no se creó otro
     expect(g.filas(id, 'Bolsillos').length).toBeGreaterThan(1)
   })
 
   it('la siembra es idempotente: una segunda pasada no escribe nada', async () => {
-    const id = await inicializarDatos('u1')
+    const id = await crearHojaNueva('u1')
     const copia = JSON.stringify([...g.archivos.get(id)!.pestanas.entries()].map(([t, p]) => [t, p.filas]))
     g.peticiones = []
     expect(await sincronizarEncabezados()).toEqual([])
@@ -458,7 +466,7 @@ describe('bootstrap', () => {
   })
 
   it('una hoja con datos nunca se toca (ni se siembra aunque otras estén vacías)', async () => {
-    const id = await inicializarDatos('u1')
+    const id = await crearHojaNueva('u1')
     // El usuario borró todos los bolsillos de ejemplo salvo uno propio, vació
     // Categorias (solo encabezado) y una pestaña desapareció.
     const pest = g.archivos.get(id)!.pestanas
@@ -469,7 +477,7 @@ describe('bootstrap', () => {
 
     resetDatos()
     g.peticiones = []
-    await inicializarDatos('u1')
+    await arrancarListo('u1')
 
     // Solo se recrea Deudas (encabezado); nada más cambia.
     expect(pest.get('Deudas')!.filas).toHaveLength(1)
@@ -485,7 +493,7 @@ describe('bootstrap', () => {
       Bolsillos: [],
     })
     localStorage.setItem('mf_spreadsheet_id:u1', 'sp-viejo')
-    await inicializarDatos('u1')
+    await arrancarListo('u1')
     // Bolsillos recibe encabezado (estaba vacía) pero no datos de ejemplo.
     expect(g.filas('sp-viejo', 'Bolsillos')).toEqual([ENC_BOLSILLOS])
     expect(g.filas('sp-viejo', 'Movimientos')[1]).toEqual(['m1'])
@@ -498,7 +506,7 @@ describe('bootstrap', () => {
 
 describe('cambio de usuario', () => {
   it('login A, logout, login B: B no reutiliza el archivo de A', async () => {
-    const idA = await inicializarDatos('A')
+    const idA = await crearHojaNueva('A')
     expect(getSpreadsheetIdPara('A')).toBe(idA)
     expect(getSpreadsheetIdPara('B')).toBeNull()
 
@@ -508,7 +516,8 @@ describe('cambio de usuario', () => {
     expect(getSpreadsheetIdPara('A')).toBeNull()
 
     setAccessToken('token-B')
-    const idB = await inicializarDatos('B')
+    // (El Drive falso es uno solo; en la realidad cada cuenta tiene el suyo.)
+    const idB = await crearHojaNueva('B')
     expect(idB).not.toBe(idA)
     expect(getSpreadsheetIdPara('B')).toBe(idB)
     // Las escrituras de B van a su archivo.
@@ -518,8 +527,12 @@ describe('cambio de usuario', () => {
   })
 
   it('aun sin reset, otro usuario no hereda el archivo en memoria', async () => {
-    const idA = await inicializarDatos('A')
-    const idB = await inicializarDatos('B')
-    expect(idB).not.toBe(idA)
+    const idA = await crearHojaNueva('A')
+    expect(getSpreadsheetIdPara('B')).toBeNull()
+    // B tiene su id guardado: prepararArranque no reutiliza el archivo en memoria de A.
+    const idB = await crearHojaNueva('B')
+    resetDatos()
+    __pruebas.fijarSpreadsheet(idA, 'A')
+    expect(await arrancarListo('B')).toBe(idB)
   })
 })

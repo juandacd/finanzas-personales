@@ -5,7 +5,9 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import {
   __reiniciarGoogleAuth,
   ErrorToken,
+  mensajeErrorGoogle,
   solicitarToken,
+  tieneScopeDrive,
   TIMEOUT_SILENCIOSO_MS,
 } from './googleAuth'
 import type { GisTokenClientConfig, GisTokenResponse } from '@/types/gsi'
@@ -58,7 +60,7 @@ describe('solicitarToken (C-01)', () => {
   it('un pedido interactivo durante uno silencioso no rechaza a nadie ("reemplazada")', async () => {
     const silencioso = solicitarToken({ silencioso: true })
     await new Promise((r) => setTimeout(r, 0))
-    const interactivo = solicitarToken({ consentimiento: false })
+    const interactivo = solicitarToken({ prompt: '' })
     await new Promise((r) => setTimeout(r, 0))
     expect(prompts).toEqual(['', '']) // se relanzó dentro del gesto
     responder('del-clic')
@@ -66,16 +68,16 @@ describe('solicitarToken (C-01)', () => {
     expect((await interactivo).accessToken).toBe('del-clic')
   })
 
-  it('el login fuerza consentimiento; reconectar no', async () => {
+  it('el login muestra el selector de cuenta (sin forzar consentimiento); reconectar no muestra nada', async () => {
     const login = solicitarToken()
     await new Promise((r) => setTimeout(r, 0))
     responder('t1')
     await login
-    const reconectar = solicitarToken({ consentimiento: false })
+    const reconectar = solicitarToken({ prompt: '' })
     await new Promise((r) => setTimeout(r, 0))
     responder('t2')
     await reconectar
-    expect(prompts).toEqual(['consent', ''])
+    expect(prompts).toEqual(['select_account', ''])
   })
 
   it('un silencioso sin respuesta (popup bloqueado) se rechaza por tiempo, no queda colgado', async () => {
@@ -101,5 +103,27 @@ describe('solicitarToken (C-01)', () => {
     expect(ea).toBe(eb)
     expect(ea.motivo).toBe('gis')
     expect(prompts).toHaveLength(1)
+  })
+})
+
+describe('mensajes de error de Google (A-06)', () => {
+  it.each([
+    ['popup_closed', /Cerraste la ventana de Google/],
+    ['popup_failed_to_open', /bloqueó la ventana de Google/],
+    ['access_denied', /No se concedió el permiso/],
+    ['interaction_required', /confirmes tu cuenta/],
+    ['codigo_raro', /No se pudo iniciar sesión con Google \(codigo_raro\)/],
+  ])('%s → mensaje claro', (codigo, esperado) => {
+    expect(mensajeErrorGoogle(new ErrorToken('gis', codigo))).toMatch(esperado)
+  })
+
+  it('tiempo agotado', () => {
+    expect(mensajeErrorGoogle(new ErrorToken('tiempo', 'x'))).toMatch(/Google no respondió/)
+  })
+
+  it('detecta si falta el permiso de Drive', () => {
+    const base = { accessToken: 't', expiraEn: 0 }
+    expect(tieneScopeDrive({ ...base, scope: 'openid email https://www.googleapis.com/auth/drive.file' })).toBe(true)
+    expect(tieneScopeDrive({ ...base, scope: 'openid email profile' })).toBe(false)
   })
 })

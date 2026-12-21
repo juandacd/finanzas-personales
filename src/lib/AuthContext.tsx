@@ -11,8 +11,10 @@ import type { Usuario } from '@/types'
 import {
   cargarGis,
   obtenerPerfil,
+  mensajeErrorGoogle,
   revocarToken,
   solicitarToken,
+  tieneScopeDrive,
 } from './googleAuth'
 import {
   marcarSesionVencida,
@@ -225,7 +227,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const reconectar = useCallback(async (): Promise<boolean> => {
     setError(null)
     try {
-      const res = await solicitarToken({ consentimiento: false })
+      const res = await solicitarToken({ prompt: '' })
       // Comprueba que sea la misma cuenta: con otra, la hoja no sería accesible
       // (scope drive.file) y se mezclarían sesiones.
       const perfil = await obtenerPerfil(res.accessToken)
@@ -242,11 +244,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       programarRefresco(res.expiraEn)
       return true
     } catch (e) {
-      setError(
-        e instanceof Error && e.message === 'popup_closed'
-          ? 'Se cerró la ventana de Google antes de terminar. Toca de nuevo para reconectar.'
-          : 'No se pudo reconectar con Google. Toca de nuevo para intentarlo.',
-      )
+      setError(mensajeErrorGoogle(e))
       return false
     }
   }, [aplicarSesion, programarRefresco])
@@ -255,12 +253,24 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setCargando(true)
     setError(null)
     try {
-      const res = await solicitarToken({ silencioso: false })
+      // 'select_account': selector de cuenta; el consentimiento solo aparece si
+      // todavía no se había concedido (antes se forzaba en cada login).
+      const res = await solicitarToken({ prompt: 'select_account' })
+      if (!tieneScopeDrive(res)) {
+        // Con el consentimiento granular se puede desmarcar el permiso de Drive.
+        void revocarToken(res.accessToken)
+        setError(
+          'Falta el permiso de Google Drive. Vuelve a entrar y deja marcada la casilla de ' +
+            'Drive: la app solo podrá ver la hoja que ella misma crea.',
+        )
+        cerrarLocal()
+        return
+      }
       const perfil = await obtenerPerfil(res.accessToken)
       aplicarSesion(res.accessToken, res.expiraEn, perfil)
       programarRefresco(res.expiraEn)
     } catch (e) {
-      setError(e instanceof Error ? e.message : 'No se pudo iniciar sesión.')
+      setError(mensajeErrorGoogle(e))
       cerrarLocal()
     } finally {
       setCargando(false)

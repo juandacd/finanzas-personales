@@ -23,18 +23,38 @@ interface Pestana {
 }
 
 export class GoogleFalso {
-  archivos = new Map<string, { titulo: string; pestanas: Map<string, Pestana>; trashed: boolean }>()
+  archivos = new Map<
+    string,
+    {
+      titulo: string
+      pestanas: Map<string, Pestana>
+      trashed: boolean
+      /** Fecha de modificación (ISO) que devuelve files.list. */
+      modificado: string
+      appProperties: Record<string, string>
+    }
+  >()
   peticiones: Peticion[] = []
   interceptor: Interceptor | null = null
   private sig = 1
 
   /** Crea un archivo con pestañas y filas dadas. */
-  crearArchivo(id: string, pestanas: Record<string, string[][]>): void {
+  crearArchivo(
+    id: string,
+    pestanas: Record<string, string[][]>,
+    meta: { titulo?: string; modificado?: string; trashed?: boolean; appProperties?: Record<string, string> } = {},
+  ): void {
     const mapa = new Map<string, Pestana>()
     for (const [t, filas] of Object.entries(pestanas)) {
       mapa.set(t, { sheetId: this.sig++, filas: filas.map((f) => [...f]) })
     }
-    this.archivos.set(id, { titulo: 'Mis Finanzas - Datos', pestanas: mapa, trashed: false })
+    this.archivos.set(id, {
+      titulo: meta.titulo ?? 'Mis Finanzas - Datos',
+      pestanas: mapa,
+      trashed: meta.trashed ?? false,
+      modificado: meta.modificado ?? '2026-01-01T00:00:00.000Z',
+      appProperties: { ...(meta.appProperties ?? {}) },
+    })
   }
 
   filas(id: string, pestana: string): string[][] {
@@ -63,11 +83,37 @@ export class GoogleFalso {
 
   private manejar(metodo: string, url: string, cuerpo: any): Respuesta {
     const u = new URL(url)
-    // Drive: files.get
+    // Drive: files.list (solo lo que usa la app: nombre o appProperties, trashed = false)
+    if (u.hostname === 'www.googleapis.com' && u.pathname === '/drive/v3/files' && metodo === 'GET') {
+      const q = u.searchParams.get('q') ?? ''
+      const nombre = q.match(/name = '([^']+)'/)?.[1]
+      const prop = q.match(/appProperties has \{ key='([^']+)' and value='([^']+)' \}/)
+      const sinPapelera = q.includes('trashed = false')
+      const files = [...this.archivos.entries()]
+        .filter(([, a]) => !(sinPapelera && a.trashed))
+        .filter(
+          ([, a]) =>
+            (nombre !== undefined && a.titulo === nombre) ||
+            (prop !== null && a.appProperties[prop[1]] === prop[2]),
+        )
+        .sort(([, x], [, y]) => (x.modificado < y.modificado ? 1 : -1))
+        .map(([id, a]) => ({
+          id,
+          name: a.titulo,
+          modifiedTime: a.modificado,
+          ...(Object.keys(a.appProperties).length ? { appProperties: a.appProperties } : {}),
+        }))
+      return { status: 200, body: { files } }
+    }
+    // Drive: files.get / files.patch (appProperties)
     if (u.hostname === 'www.googleapis.com' && u.pathname.startsWith('/drive/v3/files/')) {
       const id = decodeURIComponent(u.pathname.split('/').pop()!)
       const a = this.archivos.get(id)
       if (!a) return { status: 404, body: { error: { code: 404 } } }
+      if (metodo === 'PATCH') {
+        Object.assign(a.appProperties, cuerpo?.appProperties ?? {})
+        return { status: 200, body: { id } }
+      }
       return { status: 200, body: { id, trashed: a.trashed } }
     }
     const m = u.pathname.match(/^\/v4\/spreadsheets(?:\/([^/:]+))?(.*)$/)

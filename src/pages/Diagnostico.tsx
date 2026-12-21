@@ -49,7 +49,7 @@ export default function Diagnostico() {
     setConectarMsg(null)
     setConectarError(null)
     try {
-      await conectarSpreadsheetId(usuario.id, idManual.trim())
+      await conectarSpreadsheetId(usuario.id, idManual)
       await refrescar()
       cargarResumen()
       cargarSaldos()
@@ -223,20 +223,20 @@ export default function Diagnostico() {
         )}
       </Tarjeta>
 
-      {/* Conectar hoja existente por ID */}
-      <Tarjeta titulo="Conectar hoja existente por ID">
+      {/* Conectar hoja existente por enlace o ID (A-02: acepta la URL completa) */}
+      <Tarjeta titulo="Conectar otra hoja">
         <p className="text-sm text-slate-500 dark:text-slate-400">
-          ¿Ya tienes tu hoja en otro dispositivo? Pega su ID (lo ves en la URL de
-          Google Sheets, entre <code className="rounded bg-slate-100 dark:bg-slate-700 px-1">/d/</code>
-          y <code className="rounded bg-slate-100 dark:bg-slate-700 px-1">/edit</code>) para usarla
-          aquí y no crear un archivo duplicado.
+          ¿Ya tienes tu hoja en otro dispositivo, o quieres cambiar de hoja? Pega el enlace
+          de la hoja en Google Sheets (https://docs.google.com/spreadsheets/d/…) o solo su ID.
+          Solo funciona con hojas creadas por esta app con tu misma cuenta de Google. La hoja
+          actual no se borra ni se modifica.
         </p>
         <div className="mt-3 flex flex-col gap-2 sm:flex-row">
           <input
             type="text"
             value={idManual}
             onChange={(e) => setIdManual(e.target.value)}
-            placeholder="ID de la hoja"
+            placeholder="Enlace o ID de la hoja"
             className="min-w-0 flex-1 rounded-md border border-slate-300 dark:border-slate-600 px-3 py-2 text-sm focus:border-brand-500 focus:outline-none focus:ring-1 focus:ring-brand-500 dark:bg-slate-700 dark:text-slate-100"
           />
           <button
