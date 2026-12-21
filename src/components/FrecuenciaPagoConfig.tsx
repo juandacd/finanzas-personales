@@ -182,7 +182,7 @@ export default function FrecuenciaPagoConfig({
 
   return (
     <div className="space-y-4">
-      <div role="radiogroup" aria-label="Frecuencia de pago" className="grid gap-2 sm:grid-cols-2" onKeyDown={alTeclearRadios}>
+      <div role="radiogroup" aria-label="Frecuencia de pago" className="grid gap-2 sm:grid-cols-2" tabIndex={-1} onKeyDown={alTeclearRadios}>
         {OPCIONES.map((o, i) => {
           const activo = frecuencia === o.value
           return (

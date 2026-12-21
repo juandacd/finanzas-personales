@@ -235,7 +235,7 @@ function fechaModificacion(iso: string): string {
 }
 
 /**
- * Paso "¿Ya usas Mis Finanzas en otro dispositivo?" (AUDITORIA 3.2, paso 1).
+ * Paso "¿Ya usas Mis Finanzas en otro dispositivo?" (docs/AUDITORIA.md 3.2, paso 1).
  * Aparece cuando no se encontró ninguna hoja o no se pudo buscar.
  */
 function YaUsasLaApp({
@@ -289,6 +289,8 @@ function YaUsasLaApp({
             <input aria-label="Enlace o ID de tu hoja de Google"
               id="enlace-hoja"
               type="text"
+              // El campo aparece solo después de tocar "pegar el enlace": llevar el foco ahí es lo esperado.
+              // eslint-disable-next-line jsx-a11y/no-autofocus
               autoFocus
               value={enlace}
               onChange={(e) => setEnlace(e.target.value)}

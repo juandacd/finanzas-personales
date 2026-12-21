@@ -393,7 +393,7 @@ export default function RegistrarIngreso() {
         </Campo>
 
         {!esLibre && (
-          <div role="radiogroup" aria-label="Tipo de ingreso" className="grid gap-2" onKeyDown={alTeclearRadios}>
+          <div role="radiogroup" aria-label="Tipo de ingreso" className="grid gap-2" tabIndex={-1} onKeyDown={alTeclearRadios}>
             {TIPOS_PAGO.map((o, i) => {
               const activo = tipoPagoSel === o.value
               return (

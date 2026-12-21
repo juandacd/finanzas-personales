@@ -43,7 +43,7 @@ describe('unaALaVez', () => {
 
 describe('leerSinCambiosLocales', () => {
   it('sin parches durante la lectura → devuelve el resultado', async () => {
-    let version = 0
+    const version = 0
     expect(await leerSinCambiosLocales(async () => 'datos', () => version)).toBe('datos')
   })
 

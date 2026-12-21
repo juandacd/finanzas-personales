@@ -48,13 +48,19 @@ export default function HojaAcciones({ onCerrar }: { onCerrar: () => void }) {
   }, [onCerrar])
 
   return createPortal(
-    <div className="fixed inset-0 z-50 flex items-end bg-black/40" onClick={onCerrar}>
+    <div
+      role="presentation"
+      className="fixed inset-0 z-50 flex items-end bg-black/40"
+      onClick={(e) => {
+        // Solo el toque en el fondo cierra (Escape y el botón Cancelar son la vía de teclado).
+        if (e.target === e.currentTarget) onCerrar()
+      }}
+    >
       <div
         ref={ref}
         role="dialog"
         aria-modal="true"
         aria-label="Acciones rápidas"
-        onClick={(e) => e.stopPropagation()}
         className="w-full rounded-t-2xl bg-white p-4 pb-[calc(1rem+env(safe-area-inset-bottom))] shadow-xl dark:bg-slate-800"
       >
         <div className="mx-auto mb-3 h-1 w-10 rounded-full bg-slate-300 dark:bg-slate-600" aria-hidden="true" />

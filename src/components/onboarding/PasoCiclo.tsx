@@ -55,7 +55,7 @@ export default function PasoCiclo({
         Un <strong>ciclo</strong> es el tiempo entre un pago y el siguiente: la app lo usa para tus
         presupuestos y estadísticas.
       </p>
-      <div role="radiogroup" aria-label="Frecuencia de pago" className="grid gap-2" onKeyDown={alTeclearRadios}>
+      <div role="radiogroup" aria-label="Frecuencia de pago" className="grid gap-2" tabIndex={-1} onKeyDown={alTeclearRadios}>
         {OPCIONES.map((o, i) => {
           const activo = frecuencia === o.value
           return (

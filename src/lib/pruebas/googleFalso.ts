@@ -81,6 +81,8 @@ export class GoogleFalso {
     return responder(this.manejar(metodo, url, cuerpo))
   }
 
+  // El cuerpo es JSON libre que cada rama del falso interpreta a su manera.
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
   private manejar(metodo: string, url: string, cuerpo: any): Respuesta {
     const u = new URL(url)
     // Drive: files.list (solo lo que usa la app: nombre o appProperties, trashed = false)

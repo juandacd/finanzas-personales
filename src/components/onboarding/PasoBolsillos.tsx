@@ -88,7 +88,7 @@ export default function PasoBolsillos({
         )}
       </div>
 
-      <div role="radiogroup" aria-label="Plantilla de bolsillos" className="grid gap-2" onKeyDown={alTeclearRadios}>
+      <div role="radiogroup" aria-label="Plantilla de bolsillos" className="grid gap-2" tabIndex={-1} onKeyDown={alTeclearRadios}>
         {PLANTILLAS.map((p, i) => {
           const activo = id === p.id
           return (

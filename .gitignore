@@ -26,3 +26,10 @@ dist-ssr
 .env
 .env.local
 .env.*.local
+
+# Artefactos de TypeScript
+*.tsbuildinfo
+
+# Salida local de herramientas
+dev-dist
+coverage

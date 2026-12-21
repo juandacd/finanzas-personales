@@ -226,7 +226,7 @@ export default function CambioSituacion() {
 
   return (
     <div className="space-y-4">
-      <div role="radiogroup" aria-label="Qué cambió" className="grid gap-2 sm:grid-cols-3" onKeyDown={alTeclearRadios}>
+      <div role="radiogroup" aria-label="Qué cambió" className="grid gap-2 sm:grid-cols-3" tabIndex={-1} onKeyDown={alTeclearRadios}>
         {ESCENARIOS.map((o, i) => {
           const activo = escenario === o.value
           return (
