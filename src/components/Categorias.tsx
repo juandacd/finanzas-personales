@@ -1,10 +1,18 @@
 import { useMemo, useState } from 'react'
-import { appendRow, deleteRowById, generarId, updateRowById } from '@/lib/sheets'
+import { appendRow, generarId, updateRowById } from '@/lib/sheets'
+import {
+  TAMANO_LOTE,
+  destinosCategoria,
+  eliminarCategoria,
+  usosCategoria,
+  type Progreso,
+} from '@/lib/borrados'
+import { Acciones, Alerta, Modal, inputCls } from '@/components/ui'
 import { useFinanzas } from '@/lib/FinanzasContext'
-import type { CategoriaRow, TipoCategoria } from '@/types/sheets'
+import type { CategoriaRow, GastoFijoRow, MovimientoRow, TipoCategoria } from '@/types/sheets'
 
 export default function Categorias() {
-  const { categorias, bolsillos, movimientos, refrescar } = useFinanzas()
+  const { categorias, bolsillos, movimientos, gastosFijos, refrescar } = useFinanzas()
   const bolsillosActivos = useMemo(
     () => bolsillos.filter((b) => b.activo),
     [bolsillos],
@@ -28,9 +36,6 @@ export default function Categorias() {
     bolsillos.find((b) => b.id === id)?.nombre ?? ''
   const colorDeBolsillo = (id: string) =>
     bolsillos.find((b) => b.id === id)?.color
-
-  const usosDe = (id: string) =>
-    movimientos.filter((m) => m.categoria_id === id).length
 
   async function crear() {
     if (!nombre.trim() || creando) return
@@ -67,21 +72,6 @@ export default function Categorias() {
       setEditar(null)
     } catch (e) {
       setError(e instanceof Error ? e.message : 'No se pudo guardar.')
-    } finally {
-      setOcupado(false)
-    }
-  }
-
-  async function eliminar() {
-    if (!confirmar) return
-    setOcupado(true)
-    setError(null)
-    try {
-      await deleteRowById('Categorias', confirmar.id)
-      await refrescar()
-      setConfirmar(null)
-    } catch (e) {
-      setError(e instanceof Error ? e.message : 'No se pudo eliminar.')
     } finally {
       setOcupado(false)
     }
@@ -167,10 +157,14 @@ export default function Categorias() {
       {confirmar && (
         <ModalBorrar
           categoria={confirmar}
-          usos={usosDe(confirmar.id)}
-          ocupado={ocupado}
+          categorias={categorias}
+          movimientos={movimientos}
+          gastosFijos={gastosFijos}
           onCancelar={() => setConfirmar(null)}
-          onConfirmar={eliminar}
+          onHecho={async () => {
+            await refrescar()
+            setConfirmar(null)
+          }}
         />
       )}
     </div>
@@ -310,51 +304,101 @@ function ModalEditar({
 
 function ModalBorrar({
   categoria,
-  usos,
-  ocupado,
+  categorias,
+  movimientos,
+  gastosFijos,
   onCancelar,
-  onConfirmar,
+  onHecho,
 }: {
   categoria: CategoriaRow
-  usos: number
-  ocupado: boolean
+  categorias: CategoriaRow[]
+  movimientos: MovimientoRow[]
+  gastosFijos: GastoFijoRow[]
   onCancelar: () => void
-  onConfirmar: () => void
+  onHecho: () => void | Promise<void>
 }) {
+  const destinos = destinosCategoria(categoria, categorias)
+  const usos = usosCategoria(categoria.id, movimientos, gastosFijos)
+  const enUso = usos.movimientos + usos.gastosFijos > 0
+  /** Por defecto: mover a otra categoría del mismo tipo (si hay); '' = sin categoría. */
+  const [destinoId, setDestinoId] = useState(destinos[0]?.id ?? '')
+  const [borrando, setBorrando] = useState(false)
+  const [progreso, setProgreso] = useState<Progreso | null>(null)
+  const [error, setError] = useState<string | null>(null)
+  const muchas = usos.movimientos + usos.gastosFijos > TAMANO_LOTE
+
+  async function confirmar() {
+    if (borrando) return
+    setBorrando(true)
+    setError(null)
+    setProgreso(null)
+    try {
+      await eliminarCategoria(categoria, destinoId, movimientos, gastosFijos, setProgreso)
+      await onHecho()
+    } catch (e) {
+      setError(e instanceof Error ? e.message : 'No se pudo borrar la categoría.')
+      setBorrando(false)
+    }
+  }
+
+  const partes: string[] = []
+  if (usos.movimientos > 0) partes.push(`${usos.movimientos} ${usos.movimientos === 1 ? 'movimiento' : 'movimientos'}`)
+  if (usos.gastosFijos > 0) partes.push(`${usos.gastosFijos} ${usos.gastosFijos === 1 ? 'gasto fijo' : 'gastos fijos'}`)
+
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4" role="dialog" aria-modal="true">
-      <div className="w-full max-w-sm rounded-xl bg-white dark:bg-slate-800 p-6 shadow-lg">
-        <h2 className="text-lg font-semibold text-slate-900 dark:text-slate-100">Borrar categoría</h2>
-        <p className="mt-2 text-sm text-slate-600 dark:text-slate-400">{categoria.nombre}</p>
-        {usos > 0 ? (
+    <Modal titulo="Borrar categoría">
+      <p className="text-sm text-slate-600 dark:text-slate-400">{categoria.nombre}</p>
+      {enUso ? (
+        <>
           <p className="mt-3 rounded-lg bg-amber-50 dark:bg-amber-900/30 px-3 py-2 text-sm text-amber-800 dark:text-amber-300">
-            {usos} {usos === 1 ? 'movimiento usa' : 'movimientos usan'} esta
-            categoría. No se borrarán, pero quedarán <strong>sin categoría</strong>.
+            La usan {partes.join(' y ')}. No se borran: elige a dónde pasan antes de borrar la categoría.
           </p>
-        ) : (
-          <p className="mt-3 text-sm text-slate-500 dark:text-slate-400">
-            Ningún movimiento usa esta categoría.
-          </p>
-        )}
-        <div className="mt-6 flex justify-end gap-2">
-          <button
-            type="button"
-            onClick={onCancelar}
-            disabled={ocupado}
-            className="px-4 py-2 text-sm font-medium text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-slate-200"
-          >
-            Cancelar
-          </button>
-          <button
-            type="button"
-            onClick={onConfirmar}
-            disabled={ocupado}
-            className="rounded-lg bg-red-600 px-4 py-2 text-sm font-medium text-white hover:bg-red-700 disabled:opacity-50"
-          >
-            {ocupado ? 'Borrando…' : 'Borrar'}
-          </button>
-        </div>
-      </div>
-    </div>
+          <label className="mt-3 block">
+            <span className="mb-1 block text-sm font-medium text-slate-700 dark:text-slate-300">Pasarlos a</span>
+            <select
+              value={destinoId}
+              onChange={(e) => setDestinoId(e.target.value)}
+              disabled={borrando}
+              className={inputCls}
+            >
+              {destinos.map((c) => (
+                <option key={c.id} value={c.id}>
+                  Mover a «{c.nombre}»
+                </option>
+              ))}
+              <option value="">Dejar sin categoría</option>
+            </select>
+          </label>
+          {destinos.length === 0 && (
+            <p className="mt-2 text-xs text-slate-500 dark:text-slate-400">
+              No hay otra categoría de {categoria.tipo === 'egreso' ? 'egreso' : 'ingreso'}; quedarán sin categoría.
+            </p>
+          )}
+          {muchas && !borrando && (
+            <p className="mt-2 text-xs text-slate-500 dark:text-slate-400">
+              Son muchos registros: se actualizan por partes y puede tardar un poco.
+            </p>
+          )}
+          {borrando && progreso && (
+            <p className="mt-2 text-sm text-slate-600 dark:text-slate-300" role="status">
+              Actualizando {progreso.hechos} de {progreso.total}…
+            </p>
+          )}
+        </>
+      ) : (
+        <p className="mt-3 text-sm text-slate-500 dark:text-slate-400">
+          Ningún movimiento ni gasto fijo usa esta categoría.
+        </p>
+      )}
+      {error && <Alerta>{error}</Alerta>}
+      <Acciones
+        onCancelar={onCancelar}
+        onConfirmar={confirmar}
+        cargando={borrando}
+        deshabilitado={borrando}
+        textoConfirmar="Borrar"
+        peligro
+      />
+    </Modal>
   )
 }

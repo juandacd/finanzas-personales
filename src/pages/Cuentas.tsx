@@ -3,6 +3,7 @@ import { useFinanzas } from '@/lib/FinanzasContext'
 import { formatCOP } from '@/lib/format'
 import { useOkMsg } from '@/lib/useOkMsg'
 import { EstadoVacio } from '@/components/ui'
+import AvisoArchivados from '@/components/AvisoArchivados'
 
 export default function Cuentas() {
   const { cuentas, saldos, cargando, error } = useFinanzas()
@@ -20,6 +21,8 @@ export default function Cuentas() {
           Transferir / Retiro
         </Link>
       </div>
+
+      <AvisoArchivados />
 
       {okMsg && (
         <p className="mt-4 rounded-lg bg-green-50 dark:bg-green-900/30 px-3 py-2 text-sm font-medium text-green-700 dark:text-green-400" role="status">

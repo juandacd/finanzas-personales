@@ -1,15 +1,11 @@
 import { useEffect, useMemo, useState } from 'react'
-import {
-  appendRow,
-  deleteRowById,
-  generarId,
-  reinsertarSiFaltan,
-  updateRowById,
-} from '@/lib/sheets'
-import { ejecutarConCompensacion, type Paso } from '@/lib/transacciones'
+import { appendRow, generarId, updateRowById } from '@/lib/sheets'
+import { cerrarCuenta, trasladoParaCerrar } from '@/lib/borrados'
+import { Acciones, Alerta, Modal, inputCls } from '@/components/ui'
+import ArchivadosConSaldo from '@/components/ArchivadosConSaldo'
 import { useFinanzas } from '@/lib/FinanzasContext'
-import { formatCOP, hoyLocal, parseMontoInput } from '@/lib/format'
-import type { MovimientoRow, CuentaRow } from '@/types/sheets'
+import { formatCOP, parseMontoInput } from '@/lib/format'
+import type { CuentaRow } from '@/types/sheets'
 
 const TIPOS = ['banco', 'efectivo', 'otro']
 
@@ -134,6 +130,8 @@ export default function CuentasConfig() {
 
   return (
     <div className="space-y-4">
+      <ArchivadosConSaldo clase="cuenta" />
+
       {/* Lista editable */}
       <div className="space-y-2">
         {filas.map((f) => (
@@ -275,6 +273,7 @@ export default function CuentasConfig() {
           cuenta={aEliminar}
           cuentas={cuentas}
           saldo={saldos.cuentas[aEliminar.id] ?? 0}
+          saldos={saldos.cuentas}
           tieneMovimientos={movimientos.some(
             (m) =>
               m.cuenta_id === aEliminar.id || m.cuenta_destino_id === aEliminar.id,
@@ -294,6 +293,7 @@ function ModalEliminar({
   cuenta,
   cuentas,
   saldo,
+  saldos,
   tieneMovimientos,
   onCerrar,
   onHecho,
@@ -301,6 +301,7 @@ function ModalEliminar({
   cuenta: CuentaRow
   cuentas: CuentaRow[]
   saldo: number
+  saldos: Record<string, number>
   tieneMovimientos: boolean
   onCerrar: () => void
   onHecho: () => void | Promise<void>
@@ -310,9 +311,11 @@ function ModalEliminar({
   const [guardando, setGuardando] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
-  const debeMover = saldo > 0
-  const borradoFisico = saldo === 0 && !tieneMovimientos
-  const faltaDestino = debeMover && !destinoId
+  // Regla (E-04): solo se cierra con saldo 0; positivo o negativo, se traslada.
+  const destino = destinos.find((c) => c.id === destinoId)
+  const traslado = trasladoParaCerrar(saldo, saldos[destinoId] ?? 0)
+  const borradoFisico = !traslado && !tieneMovimientos
+  const faltaDestino = !!traslado && !destino
   const puede = !faltaDestino && !guardando
 
   async function confirmar() {
@@ -320,50 +323,7 @@ function ModalEliminar({
     setGuardando(true)
     setError(null)
     try {
-      const pasos: Paso[] = []
-      if (debeMover) {
-        // Traslada el saldo antes de cerrar (id generado antes de escribir).
-        const traslado: MovimientoRow = {
-          id: generarId(),
-          fecha: hoyLocal(),
-          tipo: 'transferencia_cuenta',
-          monto: saldo,
-          bolsillo_id: '',
-          bolsillo_destino_id: '',
-          cuenta_id: cuenta.id,
-          cuenta_destino_id: destinoId,
-          categoria_id: '',
-          descripcion: `Cierre de cuenta ${cuenta.nombre}`,
-          gasto_fijo_id: '',
-          origen: 'manual',
-          conciliado: false,
-          grupo_id: '',
-          es_quincena: false,
-        }
-        pasos.push({
-          nombre: 'trasladar el saldo',
-          hacer: () => appendRow('Movimientos', traslado),
-          deshacer: () => deleteRowById('Movimientos', traslado.id),
-          pendiente: `Borra en Movimientos "${traslado.descripcion}" de ${formatCOP(saldo)}.`,
-        })
-      }
-      if (borradoFisico) {
-        pasos.push({
-          nombre: 'eliminar la cuenta',
-          hacer: () => deleteRowById('Cuentas', cuenta.id),
-          deshacer: () => reinsertarSiFaltan('Cuentas', [cuenta]),
-          pendiente: `Revisa en Configuración si la cuenta "${cuenta.nombre}" sigue o no.`,
-        })
-      } else {
-        // Conserva el historial: se marca inactiva (con saldo ya en 0).
-        pasos.push({
-          nombre: 'desactivar la cuenta',
-          hacer: () => updateRowById('Cuentas', cuenta.id, { ...cuenta, activo: false }),
-          deshacer: () => updateRowById('Cuentas', cuenta.id, cuenta),
-          pendiente: `Reactiva la cuenta "${cuenta.nombre}" en Configuración.`,
-        })
-      }
-      await ejecutarConCompensacion(pasos)
+      await cerrarCuenta({ cuenta, saldo, destinoId, tieneMovimientos })
       await onHecho()
     } catch (e) {
       setError(e instanceof Error ? e.message : 'No se pudo eliminar la cuenta.')
@@ -372,26 +332,34 @@ function ModalEliminar({
   }
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4" role="dialog" aria-modal="true">
-      <div className="w-full max-w-sm rounded-xl bg-white dark:bg-slate-800 p-6 shadow-lg">
-        <h2 className="text-lg font-semibold text-slate-900 dark:text-slate-100">Eliminar cuenta</h2>
-        <p className="mt-2 text-sm text-slate-600 dark:text-slate-400">{cuenta.nombre}</p>
+    <Modal titulo="Eliminar cuenta">
+      <p className="text-sm text-slate-600 dark:text-slate-400">
+        {cuenta.nombre} · saldo {formatCOP(saldo)}
+      </p>
 
-        {debeMover ? (
-          <>
-            <p className="mt-3 rounded-lg bg-amber-50 dark:bg-amber-900/30 px-3 py-2 text-sm text-amber-800 dark:text-amber-300">
-              Tiene {formatCOP(saldo)}. Se moverán a otra cuenta antes de
-              eliminarla (no se pierde dinero).
-            </p>
-            {destinos.length > 0 ? (
+      {traslado ? (
+        <>
+          <p className="mt-3 rounded-lg bg-amber-50 dark:bg-amber-900/30 px-3 py-2 text-sm text-amber-800 dark:text-amber-300">
+            {traslado.sentido === 'salida' ? (
+              <>Tiene {formatCOP(saldo)}. Para cerrarla, esa plata pasa a otra cuenta (no se pierde dinero).</>
+            ) : (
+              <>
+                Está en negativo ({formatCOP(saldo)}). Para cerrarla en 0, otra cuenta debe cubrir esa
+                diferencia: se registra un traslado de {formatCOP(traslado.monto)} desde la cuenta que
+                elijas hacia esta.
+              </>
+            )}
+          </p>
+          {destinos.length > 0 ? (
+            <>
               <label className="mt-3 block">
                 <span className="mb-1 block text-sm font-medium text-slate-700 dark:text-slate-300">
-                  Mover el saldo a
+                  {traslado.sentido === 'salida' ? 'Mover el saldo a' : 'Cubrir el negativo con'}
                 </span>
                 <select
                   value={destinoId}
                   onChange={(e) => setDestinoId(e.target.value)}
-                  className="w-full rounded-md border border-slate-300 dark:border-slate-600 px-3 py-2 dark:bg-slate-700 dark:text-slate-100 focus:border-brand-500 focus:outline-none focus:ring-1 focus:ring-brand-500"
+                  className={inputCls}
                 >
                   {destinos.map((c) => (
                     <option key={c.id} value={c.id}>
@@ -400,49 +368,42 @@ function ModalEliminar({
                   ))}
                 </select>
               </label>
-            ) : (
-              <p className="mt-3 text-sm text-red-700 dark:text-red-400">
-                No hay otra cuenta activa a la que mover el saldo. Crea otra cuenta
-                primero.
-              </p>
-            )}
-          </>
-        ) : borradoFisico ? (
-          <p className="mt-3 text-sm text-slate-500 dark:text-slate-400">
-            No tiene saldo ni movimientos. Se eliminará por completo.
+              {destino && (
+                <p className="mt-2 text-xs text-slate-500 dark:text-slate-400">
+                  Después: {cuenta.nombre} {formatCOP(0)} · {destino.nombre}{' '}
+                  {formatCOP(saldos[destino.id] ?? 0)} → <strong>{formatCOP(traslado.saldoDestino)}</strong>
+                </p>
+              )}
+            </>
+          ) : (
+            <p className="mt-3 text-sm text-red-700 dark:text-red-400">
+              No hay otra cuenta activa para {traslado.sentido === 'salida' ? 'recibir el saldo' : 'cubrir el negativo'}.
+              Crea otra cuenta primero.
+            </p>
+          )}
+          <p className="mt-2 text-xs text-slate-500 dark:text-slate-400">
+            Tu total no cambia. La cuenta queda archivada para conservar el historial.
           </p>
-        ) : (
-          <p className="mt-3 text-sm text-slate-500 dark:text-slate-400">
-            No tiene saldo pero sí movimientos históricos. Se marcará como inactiva
-            para conservar el historial.
-          </p>
-        )}
+        </>
+      ) : borradoFisico ? (
+        <p className="mt-3 text-sm text-slate-500 dark:text-slate-400">
+          No tiene saldo ni movimientos. Se eliminará por completo.
+        </p>
+      ) : (
+        <p className="mt-3 text-sm text-slate-500 dark:text-slate-400">
+          No tiene saldo pero sí movimientos históricos. Se archivará para conservar el historial.
+        </p>
+      )}
 
-        {error && (
-          <p className="mt-3 rounded-lg bg-red-50 dark:bg-red-900/30 px-3 py-2 text-sm text-red-700 dark:text-red-400" role="alert">
-            {error}
-          </p>
-        )}
-
-        <div className="mt-6 flex justify-end gap-2">
-          <button
-            type="button"
-            onClick={onCerrar}
-            disabled={guardando}
-            className="px-4 py-2 text-sm font-medium text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-slate-200"
-          >
-            Cancelar
-          </button>
-          <button
-            type="button"
-            onClick={confirmar}
-            disabled={!puede}
-            className="rounded-lg bg-red-600 px-4 py-2 text-sm font-medium text-white hover:bg-red-700 disabled:cursor-not-allowed disabled:opacity-50"
-          >
-            {guardando ? 'Eliminando…' : 'Eliminar'}
-          </button>
-        </div>
-      </div>
-    </div>
+      {error && <Alerta>{error}</Alerta>}
+      <Acciones
+        onCancelar={onCerrar}
+        onConfirmar={confirmar}
+        cargando={guardando}
+        deshabilitado={!puede}
+        textoConfirmar="Eliminar"
+        peligro
+      />
+    </Modal>
   )
 }

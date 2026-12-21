@@ -1,16 +1,12 @@
 import { useEffect, useMemo, useState } from 'react'
-import {
-  appendRow,
-  deleteRowById,
-  generarId,
-  reinsertarSiFaltan,
-  updateRowById,
-} from '@/lib/sheets'
-import { ejecutarConCompensacion, type Paso } from '@/lib/transacciones'
+import { appendRow, generarId, updateRowById } from '@/lib/sheets'
+import { cerrarBolsillo, esUltimoGasto, reasignarPorcentaje, trasladoParaCerrar } from '@/lib/borrados'
+import { Acciones, Alerta, Modal, inputCls } from '@/components/ui'
+import ArchivadosConSaldo from '@/components/ArchivadosConSaldo'
 import { useFinanzas } from '@/lib/FinanzasContext'
-import { formatCOP, hoyLocal } from '@/lib/format'
+import { formatCOP } from '@/lib/format'
 import { PALETA } from '@/lib/paleta'
-import type { MovimientoRow, BolsilloRow, TipoBolsillo } from '@/types/sheets'
+import type { BolsilloRow, TipoBolsillo } from '@/types/sheets'
 
 
 /** Porcentaje desde texto (admite decimales con , o .). */
@@ -150,6 +146,8 @@ export default function BolsillosConfig() {
 
   return (
     <div className="space-y-4">
+      <ArchivadosConSaldo clase="bolsillo" />
+
       <p className="rounded-lg bg-slate-50 dark:bg-slate-700/50 px-3 py-2 text-xs text-slate-500 dark:text-slate-400">
         Cambiar un porcentaje solo afecta el reparto de <strong>ingresos futuros</strong>;
         los movimientos ya registrados no se recalculan (son históricos).
@@ -272,15 +270,12 @@ export default function BolsillosConfig() {
           bolsillo={aEliminar.original}
           bolsillos={bolsillos}
           saldo={saldos.bolsillos[aEliminar.id] ?? 0}
+          saldos={saldos.bolsillos}
           tieneMovimientos={movimientos.some(
             (m) =>
               m.bolsillo_id === aEliminar.id ||
               m.bolsillo_destino_id === aEliminar.id,
           )}
-          esUltimoGasto={
-            aEliminar.original.tipo === 'gasto' &&
-            participantes.filter((b) => b.tipo === 'gasto').length <= 1
-          }
           onCerrar={() => setAEliminar(null)}
           onHecho={async () => {
             await refrescar()
@@ -296,16 +291,16 @@ function ModalEliminar({
   bolsillo,
   bolsillos,
   saldo,
+  saldos,
   tieneMovimientos,
-  esUltimoGasto,
   onCerrar,
   onHecho,
 }: {
   bolsillo: BolsilloRow
   bolsillos: BolsilloRow[]
   saldo: number
+  saldos: Record<string, number>
   tieneMovimientos: boolean
-  esUltimoGasto: boolean
   onCerrar: () => void
   onHecho: () => void | Promise<void>
 }) {
@@ -313,62 +308,37 @@ function ModalEliminar({
     (b) => b.activo && b.tipo !== 'meta' && b.id !== bolsillo.id,
   )
   const [destinoId, setDestinoId] = useState(destinos[0]?.id ?? '')
+  /** '' = proporcional; un id = todo a ese bolsillo. */
+  const [pctDestino, setPctDestino] = useState('')
   const [guardando, setGuardando] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
-  const debeMover = saldo > 0
-  const borradoFisico = saldo === 0 && !tieneMovimientos
-  const puede = !esUltimoGasto && (!debeMover || !!destinoId) && !guardando
+  const ultimoGasto = esUltimoGasto(bolsillos, bolsillo.id)
+  const pctPropio = Number(bolsillo.porcentaje) || 0
+  const reparto = reasignarPorcentaje(
+    bolsillos,
+    bolsillo.id,
+    pctDestino ? { tipo: 'uno', id: pctDestino } : { tipo: 'proporcional' },
+  )
+  // Regla (E-04): solo se cierra con saldo 0; positivo o negativo, se traslada.
+  const destino = destinos.find((b) => b.id === destinoId)
+  const traslado = trasladoParaCerrar(saldo, saldos[destinoId] ?? 0)
+  const borradoFisico = !traslado && !tieneMovimientos
+  const puede = !ultimoGasto && reparto.ok && (!traslado || !!destino) && !guardando
 
   async function confirmar() {
     if (!puede) return
     setGuardando(true)
     setError(null)
     try {
-      const pasos: Paso[] = []
-      if (debeMover) {
-        // Traslada el saldo antes de cerrar (id generado antes de escribir).
-        const traslado: MovimientoRow = {
-          id: generarId(),
-          fecha: hoyLocal(),
-          tipo: 'transferencia_bolsillo',
-          monto: saldo,
-          bolsillo_id: bolsillo.id,
-          bolsillo_destino_id: destinoId,
-          cuenta_id: '',
-          cuenta_destino_id: '',
-          categoria_id: '',
-          descripcion: `Cierre de bolsillo ${bolsillo.nombre}`,
-          gasto_fijo_id: '',
-          origen: 'manual',
-          conciliado: false,
-          grupo_id: '',
-          es_quincena: false,
-        }
-        pasos.push({
-          nombre: 'trasladar el saldo',
-          hacer: () => appendRow('Movimientos', traslado),
-          deshacer: () => deleteRowById('Movimientos', traslado.id),
-          pendiente: `Borra en Movimientos "${traslado.descripcion}" de ${formatCOP(saldo)}.`,
-        })
-      }
-      if (borradoFisico) {
-        pasos.push({
-          nombre: 'eliminar el bolsillo',
-          hacer: () => deleteRowById('Bolsillos', bolsillo.id),
-          deshacer: () => reinsertarSiFaltan('Bolsillos', [bolsillo]),
-          pendiente: `Revisa en Configuración si el bolsillo "${bolsillo.nombre}" sigue o no.`,
-        })
-      } else {
-        // Conserva el historial: se marca inactivo (con saldo ya en 0).
-        pasos.push({
-          nombre: 'desactivar el bolsillo',
-          hacer: () => updateRowById('Bolsillos', bolsillo.id, { ...bolsillo, activo: false }),
-          deshacer: () => updateRowById('Bolsillos', bolsillo.id, bolsillo),
-          pendiente: `Reactiva el bolsillo "${bolsillo.nombre}" en Configuración.`,
-        })
-      }
-      await ejecutarConCompensacion(pasos)
+      await cerrarBolsillo({
+        bolsillo,
+        bolsillos,
+        saldo,
+        destinoSaldoId: destinoId,
+        destinoPorcentaje: pctDestino ? { tipo: 'uno', id: pctDestino } : { tipo: 'proporcional' },
+        tieneMovimientos,
+      })
       await onHecho()
     } catch (e) {
       setError(e instanceof Error ? e.message : 'No se pudo eliminar el bolsillo.')
@@ -377,81 +347,126 @@ function ModalEliminar({
   }
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4" role="dialog" aria-modal="true">
-      <div className="w-full max-w-sm rounded-xl bg-white dark:bg-slate-800 p-6 shadow-lg">
-        <h2 className="text-lg font-semibold text-slate-900 dark:text-slate-100">Eliminar bolsillo</h2>
-        <p className="mt-2 text-sm text-slate-600 dark:text-slate-400">{bolsillo.nombre}</p>
+    <Modal titulo="Eliminar bolsillo">
+      <p className="text-sm text-slate-600 dark:text-slate-400">
+        {bolsillo.nombre} · {pctPropio} % · saldo {formatCOP(saldo)}
+      </p>
 
-        {esUltimoGasto ? (
-          <p className="mt-3 rounded-lg bg-amber-50 dark:bg-amber-900/30 px-3 py-2 text-sm text-amber-800 dark:text-amber-300">
-            No puedes eliminarlo: es el único bolsillo de tipo <strong>gasto</strong>.
-            Crea otro de tipo gasto primero.
-          </p>
-        ) : (
-          <>
-            {debeMover ? (
-              <>
-                <p className="mt-3 rounded-lg bg-amber-50 dark:bg-amber-900/30 px-3 py-2 text-sm text-amber-800 dark:text-amber-300">
-                  Tiene {formatCOP(saldo)} guardados. Se moverán a otro bolsillo
-                  antes de eliminarlo (no se pierde dinero).
+      {ultimoGasto ? (
+        <p className="mt-3 rounded-lg bg-amber-50 dark:bg-amber-900/30 px-3 py-2 text-sm text-amber-800 dark:text-amber-300">
+          No puedes eliminarlo: es el único bolsillo de tipo <strong>gasto</strong>.
+          Crea otro de tipo gasto primero.
+        </p>
+      ) : (
+        <>
+          {/* Porcentaje (E-05) */}
+          {pctPropio > 0 && (
+            <div className="mt-3 rounded-lg bg-slate-50 dark:bg-slate-700/50 p-3 text-sm">
+              <label className="block">
+                <span className="mb-1 block font-medium text-slate-700 dark:text-slate-300">
+                  ¿A dónde va su {pctPropio} % de cada ingreso?
+                </span>
+                <select value={pctDestino} onChange={(e) => setPctDestino(e.target.value)} className={inputCls}>
+                  <option value="">Repartirlo entre los demás según sus %</option>
+                  {destinos.map((b) => (
+                    <option key={b.id} value={b.id}>
+                      Todo a {b.nombre}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <ul className="mt-2 space-y-0.5 text-xs text-slate-600 dark:text-slate-300">
+                {destinos.map((b) => (
+                  <li key={b.id} className="flex justify-between">
+                    <span>{b.nombre}</span>
+                    <span>
+                      {Number(b.porcentaje) || 0} % → <strong>{reparto.porcentajes[b.id] ?? 0} %</strong>
+                    </span>
+                  </li>
+                ))}
+                <li className="flex justify-between border-t border-slate-200 pt-0.5 font-medium dark:border-slate-600">
+                  <span>Total</span>
+                  <span>{reparto.suma} %</span>
+                </li>
+              </ul>
+            </div>
+          )}
+          {!reparto.ok && reparto.motivo && (
+            <p className="mt-3 rounded-lg bg-red-50 dark:bg-red-900/30 px-3 py-2 text-sm text-red-700 dark:text-red-400">
+              {reparto.motivo}
+            </p>
+          )}
+
+          {/* Saldo (E-04) */}
+          {traslado ? (
+            <>
+              <p className="mt-3 rounded-lg bg-amber-50 dark:bg-amber-900/30 px-3 py-2 text-sm text-amber-800 dark:text-amber-300">
+                {traslado.sentido === 'salida' ? (
+                  <>Tiene {formatCOP(saldo)} guardados. Para cerrarlo, esa plata pasa a otro bolsillo (no se pierde dinero).</>
+                ) : (
+                  <>
+                    Está en negativo ({formatCOP(saldo)}). Para cerrarlo en 0, otro bolsillo debe cubrir esa
+                    diferencia: se registra un traslado de {formatCOP(traslado.monto)} desde el bolsillo que
+                    elijas hacia este.
+                  </>
+                )}
+              </p>
+              <label className="mt-3 block">
+                <span className="mb-1 block text-sm font-medium text-slate-700 dark:text-slate-300">
+                  {traslado.sentido === 'salida' ? 'Mover el saldo a' : 'Cubrir el negativo con'}
+                </span>
+                <select value={destinoId} onChange={(e) => setDestinoId(e.target.value)} className={inputCls}>
+                  {destinos.map((b) => (
+                    <option key={b.id} value={b.id}>
+                      {b.nombre}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              {destino && (
+                <p className="mt-2 text-xs text-slate-500 dark:text-slate-400">
+                  Después: {bolsillo.nombre} {formatCOP(0)} · {destino.nombre}{' '}
+                  {formatCOP(saldos[destino.id] ?? 0)} → <strong>{formatCOP(traslado.saldoDestino)}</strong>
                 </p>
-                <label className="mt-3 block">
-                  <span className="mb-1 block text-sm font-medium text-slate-700 dark:text-slate-300">
-                    Mover el saldo a
-                  </span>
-                  <select
-                    value={destinoId}
-                    onChange={(e) => setDestinoId(e.target.value)}
-                    className="w-full rounded-md border border-slate-300 dark:border-slate-600 px-3 py-2 dark:bg-slate-700 dark:text-slate-100 focus:border-brand-500 focus:outline-none focus:ring-1 focus:ring-brand-500"
-                  >
-                    {destinos.map((b) => (
-                      <option key={b.id} value={b.id}>
-                        {b.nombre}
-                      </option>
-                    ))}
-                  </select>
-                </label>
-              </>
-            ) : borradoFisico ? (
-              <p className="mt-3 text-sm text-slate-500 dark:text-slate-400">
-                No tiene saldo ni movimientos. Se eliminará por completo.
+              )}
+              <p className="mt-2 text-xs text-slate-500 dark:text-slate-400">
+                Se archivará para conservar el historial.
               </p>
-            ) : (
-              <p className="mt-3 text-sm text-slate-500 dark:text-slate-400">
-                No tiene saldo pero sí movimientos históricos. Se marcará como
-                inactivo para conservar el historial.
-              </p>
-            )}
-          </>
-        )}
+            </>
+          ) : borradoFisico ? (
+            <p className="mt-3 text-sm text-slate-500 dark:text-slate-400">
+              No tiene saldo ni movimientos. Se eliminará por completo.
+            </p>
+          ) : (
+            <p className="mt-3 text-sm text-slate-500 dark:text-slate-400">
+              No tiene saldo pero sí movimientos históricos. Se archivará para conservar el historial.
+            </p>
+          )}
+        </>
+      )}
 
-        {error && (
-          <p className="mt-3 rounded-lg bg-red-50 dark:bg-red-900/30 px-3 py-2 text-sm text-red-700 dark:text-red-400" role="alert">
-            {error}
-          </p>
-        )}
-
-        <div className="mt-6 flex justify-end gap-2">
+      {error && <Alerta>{error}</Alerta>}
+      {ultimoGasto ? (
+        <div className="mt-6 flex justify-end">
           <button
             type="button"
+            data-cancelar
             onClick={onCerrar}
-            disabled={guardando}
             className="px-4 py-2 text-sm font-medium text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-slate-200"
           >
-            Cancelar
+            Cerrar
           </button>
-          {!esUltimoGasto && (
-            <button
-              type="button"
-              onClick={confirmar}
-              disabled={!puede}
-              className="rounded-lg bg-red-600 px-4 py-2 text-sm font-medium text-white hover:bg-red-700 disabled:opacity-50"
-            >
-              {guardando ? 'Eliminando…' : 'Eliminar'}
-            </button>
-          )}
         </div>
-      </div>
-    </div>
+      ) : (
+        <Acciones
+          onCancelar={onCerrar}
+          onConfirmar={confirmar}
+          cargando={guardando}
+          deshabilitado={!puede}
+          textoConfirmar="Eliminar"
+          peligro
+        />
+      )}
+    </Modal>
   )
 }
